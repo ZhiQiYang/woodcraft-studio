@@ -12,5 +12,19 @@
     "url": "/room-space/",
     "stage": "active",
     "cover": "/images/room-space.webp"
+  },
+  {
+    "id": "mingjian-ceiling",
+    "name": "名間茶舍｜木作天花板",
+    "url": "/apps/mingjian-ceiling/",
+    "stage": "trial",
+    "description": "幾何圖紙與施工圖冊 · V18.1"
+  },
+  {
+    "id": "gouzuo",
+    "name": "構作｜截面設計與結構生成",
+    "url": "/apps/gouzuo/",
+    "stage": "trial",
+    "description": "從截面配置材料、生成結構 · v1.16.20"
   }
 ]
