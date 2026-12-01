@@ -1655,7 +1655,38 @@ function initBoard(){
  function getRoomSheets(id){const z=zmap.get(id),all=[...new Set(z.pages)].filter(p=>p!==5),elev=all.filter(p=>p>=10);return [...elev,...all.filter(p=>p<10)].slice(0,2);}
  function roomSet(id){if(!zmap.has(id))return;if(selectionCtl.room!==id||selectionCtl.id!=='z:'+id)select('z:'+id,false);if(scene.owner!==id)configureRoom(id,getRoomSheets(id));renderRoomSet();jump('roomset');if(innerWidth<=850&&!closed)$('#bcInspectorToggle').click();}
  function fitDrawingElement(node){if(!node)return;layout();const r=node.getBoundingClientRect(),wr=world.getBoundingClientRect();if(!r.width||!r.height)return;focusRect((r.left-wr.left)/cameraCtl.pose.k,(r.top-wr.top)/cameraCtl.pose.k,r.width/cameraCtl.pose.k,r.height/cameraCtl.pose.k,16,3.2);}
- function fitRoomPlan(){const node=bZones.get(selectionCtl.room);if(!node){fitDrawingElement(groupMap.get('plan').e);return;}layout();const b=node.getBBox(),mat=node.getScreenCTM(),wr=world.getBoundingClientRect();if(!mat||!b.width||!b.height){fitDrawingElement(groupMap.get('plan').e);return;}const pts=[new DOMPoint(b.x,b.y),new DOMPoint(b.x+b.width,b.y+b.height)].map(p=>p.matrixTransform(mat));let x=(Math.min(...pts.map(p=>p.x))-wr.left)/cameraCtl.pose.k,y=(Math.min(...pts.map(p=>p.y))-wr.top)/cameraCtl.pose.k,w=Math.abs(pts[1].x-pts[0].x)/cameraCtl.pose.k,h=Math.abs(pts[1].y-pts[0].y)/cameraCtl.pose.k,margin=Math.max(18,Math.min(36,Math.max(w,h)*.12));focusRect(x-margin,y-margin,w+margin*2,h+margin*2,16,3.8);}
+ // The plan is the first block in its HTML drawing container. Use the same
+ // HTML coordinate space for both rectangles, and the SVG viewBox for geometry.
+ function planWorldProjection() {
+   const frame = plan.parentElement.getBoundingClientRect();
+   const origin = world.getBoundingClientRect();
+   const renderedScale = origin.width / world.offsetWidth;
+   const box = plan.viewBox.baseVal;
+   const width = plan.clientWidth, height = plan.clientHeight;
+   if (!(renderedScale > 0 && width > 0 && height > 0 && box.width > 0 && box.height > 0)) return null;
+   const scale = Math.min(width / box.width, height / box.height);
+   const border = getComputedStyle(plan);
+   const x = (frame.left - origin.left) / renderedScale + parseFloat(border.borderLeftWidth) + (width - box.width * scale) / 2;
+   const y = (frame.top - origin.top) / renderedScale + parseFloat(border.borderTopWidth) + (height - box.height * scale) / 2;
+   return (px, py) => ({x:x+(px-box.x)*scale,y:y+(py-box.y)*scale});
+ }
+ function roomWorldRect(node, project) {
+   const box = node.getBBox();
+   if (!box.width || !box.height) return null;
+   const start = project(box.x, box.y);
+   const end = project(box.x + box.width, box.y + box.height);
+   const width = end.x - start.x, height = end.y - start.y;
+   const margin = Math.max(18,Math.min(36,Math.max(width,height)*.12));
+   return {x:start.x-margin,y:start.y-margin,w:width+margin*2,h:height+margin*2};
+ }
+ function fitRoomPlan(){
+   layout();
+   const node = bZones.get(selectionCtl.room);
+   const project = planWorldProjection();
+   const rect = node && project && roomWorldRect(node, project);
+   if (!rect) { fitDrawingElement(groupMap.get('plan').e); return; }
+   focusRect(rect.x,rect.y,rect.w,rect.h,16,3.8);
+ }
  function fitRoomOverview(){spotlight=null;applySheetLayers();layout();focusRect(40,42,bounds.w-80,bounds.h-84,16,1.8);}
  function fitRoomSheet(p){roomHidden.delete(p);spotlight=p;applySheetLayers();fitDrawingElement(groupMap.get('roomset').body.querySelector('[data-sheet-page="'+p+'"]'));$('#bcStatusLine').textContent='本區圖組 · '+refText(p);}
  const heightNames=['完成面高度','窗簾盒剖面','天井造型','設備開孔','承重加強'];
@@ -1678,7 +1709,17 @@ function initBoard(){
  function renderCamera(){cameraCtl.flush();}
  function renderCameraPose(camera){world.style.transform=`translate(${camera.x}px,${camera.y}px) scale(${camera.k})`;$('#bcScale').textContent=Math.round(camera.k*100)+'%';const z=Math.max(.035,camera.k);plan.style.setProperty('--v10-font',Math.max(5,Math.min(55,16/z))+'px');plan.style.setProperty('--v10-line',(1.7/z)+'px');plan.style.setProperty('--v10-ext',(1.1/z)+'px');plan.style.setProperty('--v10-tick',(2/z)+'px');plan.style.setProperty('--v10-hit',(16/z)+'px');plan.style.setProperty('--v10-halo',(3/z)+'px');miniFrame();if(innerWidth<=850){const k=Math.max(0.15,camera.k);for(const e of bMarkers.values()){const c=e.querySelector('circle'),f=fmap.get(e.dataset.sceneId);if(!c||!f)continue;const scale=Math.max(1,Math.min(1.7,.48/k));e.setAttribute('transform',`translate(${f.x} ${f.y}) scale(${scale}) translate(${-f.x} ${-f.y})`);}}else for(const e of bMarkers.values())e.removeAttribute('transform');drawings.sync();}
  function zoomAt(k,x=vp.clientWidth/2,y=vp.clientHeight/2){clearMapFocus(false);cameraCtl.zoom(k,x,y);}
- function focusRect(x,y,w,h,pad=18,max=3.2){const W=vp.clientWidth,H=vp.clientHeight;if(!W||!H)return;lastW=W;lastH=H;cameraCtl.fit({x,y,w,h},{w:W,h:H},{pad,top:scene.active==='plan'&&innerWidth<=850?(innerHeight<=480?48:106):innerWidth<=1050&&!drawingNav.hidden?100:58,bottom:scene.active==='plan'&&innerWidth<=850&&innerHeight>480?134:pad,max});}
+ function focusRect(x,y,w,h,pad=18,max=3.2){
+   const W=vp.clientWidth,H=vp.clientHeight;
+   if(!W||!H)return;
+   lastW=W;lastH=H;
+   const mobilePlan = scene.active === 'plan' && innerWidth <= 850;
+   const top = mobilePlan
+     ? (full && innerHeight > 480 ? 106 : root.classList.contains('p2-tools-open') ? 90 : 48)
+     : innerWidth <= 1050 && !drawingNav.hidden ? 100 : 58;
+   const bottom = mobilePlan && full && innerHeight > 480 ? 134 : pad;
+   cameraCtl.fit({x,y,w,h},{w:W,h:H},{pad,top,bottom,max});
+ }
  function activateGroup(id){vp.dataset.scene=id;if(id!=='roomset'){cancelFreeDrag();setFreeMode('pan',false);}if(id!=='sheetview')cancelCalibration();scene.activate(id);$('#bcCompareControls').hidden=scene.active!=='compare';renderDrawingNav();updateTabs();}
  function fitActive(){layout();const g=groupMap.get(scene.active);if(scene.active==='plan'&&innerWidth<=850){const W=vp.clientWidth,H=vp.clientHeight;if(!W||!H)return;lastW=W;lastH=H;cameraCtl.fit({x:g.x,y:g.y,w:g.w,h:g.h},{w:W,h:H},{pad:5,top:full?(innerHeight<=480?48:106):8,bottom:full?(innerHeight<=480?10:134):8,max:1.8});return;}if(scene.active==='roomset'){if(innerWidth<=850)fitRoomPlan();else fitRoomOverview();}else if(scene.active==='heights'){focusRect(g.x,g.y,g.w,g.h,18,1.8);}else{focusRect(g.x,g.y,g.w,g.h,18,1.8);} }
  function jump(id){if(dataGroups.has(id)){if(drawerGroup===id)closeDrawer();else openDrawer(id);return;}if(!geoGroups.has(id))return;closeDrawer();clearMapFocus();if((dimCtl.mode||moveOffset)&&id!=='plan')cancelDim();closeDimMenu();activateGroup(id);fitActive();const g=groupMap.get(id);$('#bcStatusLine').textContent=g.e.querySelector('h3').textContent+' · '+g.meta.textContent;}
@@ -1693,12 +1734,30 @@ function initBoard(){
    if(changed)filterEntries();return true;
  }
  function mapRectFor(id,navigate=true){const e=entries.get(id),node=id.startsWith('z:')?bZones.get(id.slice(2)):bMarkers.get(id);if(!e||!node||!vp.clientWidth||!vp.clientHeight)return false;if(navigate){if(!revealMapTarget(id))return false;}else if(scene.active!=='plan'||node.classList.contains('bc-off')||node.classList.contains('bc-dim'))return false;
-   // Convert the actual SVG geometry to world coordinates, respecting the viewBox, borders and current camera.
-   if(navigate){closeDrawer();activateGroup('plan');}layout();const wr=world.getBoundingClientRect(),mat=(e.kind==='zone'?node:plan).getScreenCTM();if(!mat)return false;
-   const point=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform(mat);return {x:(p.x-wr.left)/cameraCtl.pose.k,y:(p.y-wr.top)/cameraCtl.pose.k};};
-   let x,y,w,h;if(e.kind==='zone'){const b=node.getBBox();if(!b.width||!b.height)return false;const pts=[point(b.x,b.y),point(b.x+b.width,b.y),point(b.x,b.y+b.height),point(b.x+b.width,b.y+b.height)];x=Math.min(...pts.map(p=>p.x));y=Math.min(...pts.map(p=>p.y));w=Math.max(...pts.map(p=>p.x))-x;h=Math.max(...pts.map(p=>p.y))-y;const margin=Math.max(18,Math.min(36,Math.max(w,h)*.12));x-=margin;y-=margin;w+=margin*2;h+=margin*2;}else{const f=fmap.get(id),p=point(f.x,f.y);x=p.x-128;y=p.y-96;w=256;h=192;}
-   if(![x,y,w,h].every(Number.isFinite))return false;
-   if(navigate){if(miniBeforeFocus===null)miniBeforeFocus=!$('#bcMiniWrap').hidden;setMiniVisible(false);}focusRect(x,y,w,h,16,3.8);mapFocusId=id;const label=$('#bcFocusLabel');label.textContent=(e.kind==='zone'?'房間視野 · ':'工項位置 · ')+e.title;label.hidden=false;$('#bcStatusLine').textContent=label.textContent;return true;
+   if (navigate) { closeDrawer(); activateGroup('plan'); }
+   layout();
+   const project = planWorldProjection();
+   if (!project) return false;
+   let rect;
+   if (e.kind === 'zone') {
+     rect = roomWorldRect(node, project);
+   } else {
+     const feature = fmap.get(id);
+     const point = project(feature.x,feature.y);
+     rect = {x:point.x-128,y:point.y-96,w:256,h:192};
+   }
+   if (!rect || ![rect.x,rect.y,rect.w,rect.h].every(Number.isFinite)) return false;
+   if (navigate) {
+     if (miniBeforeFocus === null) miniBeforeFocus = !$('#bcMiniWrap').hidden;
+     setMiniVisible(false);
+   }
+   focusRect(rect.x,rect.y,rect.w,rect.h,16,3.8);
+   mapFocusId = id;
+   const label = $('#bcFocusLabel');
+   label.textContent = (e.kind === 'zone' ? '房間視野 · ' : '工項位置 · ') + e.title;
+   label.hidden = false;
+   $('#bcStatusLine').textContent = label.textContent;
+   return true;
  }
  function focusOnMap(id,scroll=true){if(!id||!entries.has(id))return false;const e=entries.get(id);if(e.kind!=='zone'&&e.kind!=='feature')return focusCard(id);if(selectionCtl.id!==id)select(id,false);if(!mapRectFor(id))return false;if(scroll&&!full&&innerWidth<=850)vp.scrollIntoView({block:'start',behavior:'instant'});return true;}
  function openScopedList(zone,kind){if(selectionCtl.room!==zone){selectionCtl.setRoom(zone);$('#bcRoom').value=selectionCtl.room;}openDrawer(kindGroup[kind],true);}
