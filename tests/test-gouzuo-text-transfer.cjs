@@ -3,32 +3,33 @@
 // No external fixture or browser dependency. node this-file.cjs [HTML override].
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict'),test=require('node:test');
-const defaultFile=process.argv[2]||path.resolve(__dirname,'../public/apps/gouzuo/index.html');
+const defaultFile=process.argv[2]||path.resolve(__dirname,fs.existsSync(path.join(__dirname,'index.html'))?'index.html':'../public/apps/gouzuo/index.html');
 function fixture(file=defaultFile){
  const source=fs.readFileSync(file,'utf8'),scripts=[...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
  const actual=name=>{const m=new RegExp('(?:async )?function '+name+'\\(').exec(source);assert(m,'missing '+name);for(let p=source.indexOf('}',m.index);p>=0;p=source.indexOf('}',p+1)){const s=source.slice(m.index,p+1);try{new vm.Script('('+s+')');return s;}catch{}}throw Error(name);};
  const start=source.indexOf('  // Text uses the same validated'),end=source.indexOf("  let scriptImportRuntime='interactive';",start);assert(start>=0&&end>start);
+ const observer=source.match(/^    onSuccess: (.+),$/m)?.[1]||'recorderCapture';
  const ctx={console,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,Blob,assert};ctx.window=ctx;vm.createContext(ctx);
  for(const marker of ['root.WoodCore = api','root.WoodGeneration=api','root.GouzuoCameraMath=','root.WoodRender = Object.freeze','root.WoodView = Object.freeze','root.WoodProjection = Object.freeze','root.GouzuoCommand = API']){const s=scripts.find(s=>s[2].includes(marker));assert(s,marker);vm.runInContext(s[2],ctx);}
  vm.runInContext(`
  const C=WoodCore,CMD=GouzuoCommand,R=WoodRender,esc=R.escape;
  const nodes=new Map(),document={activeElement:null},dialog={open:false,dataset:{}};
  const $=selector=>nodes.get(selector.slice(1))||null;
- function node(id,attrs=''){return {id,value:'',textContent:'',hidden:/\\bhidden\\b/.test(attrs),disabled:/\\bdisabled\\b/.test(attrs),readonly:/\\breadonly\\b/.test(attrs),children:[],focus(){document.activeElement=this;},select(){this.selectionStart=0;this.selectionEnd=this.value.length;}};}
- nodes.set('saveState',node('saveState'));
+ function node(id,attrs=''){return {id,dataset:{},listeners:{},setAttribute(key,value){this[key]=String(value);},addEventListener(type,fn){this.listeners[type]=fn;},value:'',textContent:'',hidden:/\\bhidden\\b/.test(attrs),disabled:/\\bdisabled\\b/.test(attrs),readonly:/\\breadonly\\b/.test(attrs),children:[],focus(){document.activeElement=this;},select(){this.selectionStart=0;this.selectionEnd=this.value.length;}};}
+ nodes.set('saveState',node('saveState'));nodes.set('referenceLineBar',node('referenceLineBar'));nodes.set('finishLinesOpen',node('finishLinesOpen'));
  function openDialog(title,html,options={}){for(const id of [...nodes.keys()])if(id.startsWith('textTransfer'))nodes.delete(id);dialog.open=true;dialog.dataset.surface=options.surface;dialog.title=title;for(const m of (html+(options.actions||'')).matchAll(/<[^>]*\\bid="([^"]+)"[^>]*>/g))nodes.set(m[1],node(m[1],m[0]));if(options.initialFocus&&html.includes('id="'+options.initialFocus.slice(1)+'"'))$(options.initialFocus)?.focus();}
  function closeDialog(){dialog.open=false;}
  let doc=C.makeDocument('wall-ceiling',C.clone({projectId:'text-current'})),committedDoc=C.clone(doc),history=[],future=[],serial=0;
  let scriptReplayActive=false,scriptReplayCommittedSnapshot=null,presentationRetry=false,presentationRecovering=false,presentationWarning=null,seedError=null,regionZoom=null,panelDrag=null;
  const commandRecorder={active:false,lastReplay:null},shortcutController={hasComposition:false};
  const sectionEdit={selected:[],referencePathTool:null,referenceTool:null},sectionInput={},modelInput={},radialGestureSession={};
- const generationState={draft:null,fieldEdits:new Map(),composingFields:new Set()};let elevationActive=false;
+ const generationState={draft:null,fieldEdits:new Map(),composingFields:new Set()};let elevationActive=false,generationActive=false;
  const calls=[],messages=[],counts={flush:0,apply:0,fit:0,tab:0,closePath:[],closeLine:[]};
  const draftController={markLoaded(){},markReplacement(){}},prefs={};
  function status(text,error){messages.push({text,error});}function documentEditForms(){return [];}function documentEditControls(){return [];}
  function commandViewSnapshot(){return null;}function outputRuntimeServices(){return {};}
  function finishCommittedPresentation(fn){fn();}function refreshSpaceAfterEnvironmentEdit(){}function generationSyncFromDocument(){}function resetHistoryInteraction(){}
- function updateHeader(){}function renderPanel(){}function draw(){}function recorderRefreshUI(){}function recorderScript(){return null;}
+ function updateHeader(){}function renderPanel(){}function draw(){if(sectionEdit.referencePathTool)syncReferencePathTool();}function recorderCapture(){}function recorderRefreshUI(){}function recorderScript(){return null;}
  function finishMaterialPlacement(){}function clearNoteInputDraft(){}function flushPendingDraftSave(){}
  function flushGeometryEdit(){counts.flush++;return true;}function generationIOFlush(){counts.flush++;return true;}function applyReferencePathTool(){counts.apply++;return true;}
  function setTab(){counts.tab++;}function fit(){counts.fit++;}function leaveElevation(){elevationActive=false;return true;}
@@ -36,15 +37,15 @@ function fixture(file=defaultFile){
  function closeReferenceTool(options){counts.closeLine.push(options);sectionEdit.referenceTool=null;}
  function withProjectIdentity(raw){return CMD.normalizeImportedDocument(raw);}
  function currentOutputRecipe(){return {view:'section',detail:false,environmentDisplay:'boundary',date:null};}
- const commandExecutor=CMD.createExecutor({enableOrthogonalRC:true,snapshot:()=>({document:C.clone(doc),view:null,meta:{history:history.length,future:future.length}}),exportRecipe:(d,a,o)=>GouzuoOutput.commandExportRecipe(d,a,o),control:(control,context)=>{if(control.type==='script.replay')return replayCommandScript(control.args.script,{verifyHashes:control.args.verifyHashes,runtime:control.args.runtime},context.owner).then(value=>({changed:value.published!==false,value}));throw Error(control.type);},commit:(state,tx)=>{doc=CMD.prepareDocumentCommit(doc,state.document,{loadExisting:tx.commands[0].op==='project.import'});committedDoc=C.clone(doc);}});
+ const commandExecutor=CMD.createExecutor({enableOrthogonalRC:true,onSuccess:${observer},snapshot:()=>({document:C.clone(doc),view:null,meta:{history:history.length,future:future.length}}),exportRecipe:(d,a,o)=>GouzuoOutput.commandExportRecipe(d,a,o),control:(control,context)=>{if(control.type==='script.replay')return replayCommandScript(control.args.script,{verifyHashes:control.args.verifyHashes,runtime:control.args.runtime},context.owner).then(value=>({changed:value.published!==false,value}));throw Error(control.type);},commit:(state,tx)=>{doc=CMD.prepareDocumentCommit(doc,state.document,{loadExisting:tx.commands[0].op==='project.import'});publishCommittedDocument();}});
  function makeCommand(op,args={}){return CMD.createCommand(op,C.clone(args),C.clone({commandId:'text-test-'+(++serial),source:'test'}));}
  function runGuiCommandSync(op,args,options){calls.push({op,args:C.clone(args),options,dialogOpen:dialog.open});const r=commandExecutor.executeSync(makeCommand(op,args));if(!r.ok)throw new CMD.CommandError(r.error.code,r.error.message,r.error.details);return r;}
  async function runGuiCommand(op,args,options){calls.push({op,args:C.clone(args),options,dialogOpen:dialog.open});const r=await commandExecutor.execute(makeCommand(op,args));if(!r.ok)throw new CMD.CommandError(r.error.code,r.error.message,r.error.details);return r;}
  function makeScript(commands,meta){return {schema:'gouzuo-script',version:1,appVersion:'1.17.21',commands,...(meta?{meta}:{})};}
  function blankProject(){return C.makeDocument('blank',C.clone({projectId:'text-incoming'}));}
  function prepareUI(text,runtime='auto'){openTextTransferDialog();$('#textTransferInput').value=text;$('#textTransferInput').oninput();$('#textTransferRuntime').value=runtime;$('#textTransferRuntime').onchange();$('#textTransferInspect').onclick();}
- `+[actual('commandHistoryBusyReason'),actual('documentRuntimePlan'),actual('artifactManifestEntry'),actual('replayIsolatedDocument'),actual('replayCommandScript')].join('\n')+'\n'+source.slice(start,end),ctx);
- return {source,ctx,run:code=>vm.runInContext(code,ctx)};
+ `+[actual('publishCommittedDocument'),actual('syncReferencePathTool'),actual('commandHistoryBusyReason'),actual('documentRuntimePlan'),actual('artifactManifestEntry'),actual('replayIsolatedDocument'),actual('replayCommandScript')].join('\n')+'\n'+source.slice(start,end),ctx);
+ return {source,ctx,actual,run:code=>vm.runInContext(code,ctx)};
 }
 module.exports={fixture};
 if(require.main===module){
