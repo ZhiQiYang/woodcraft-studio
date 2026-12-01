@@ -1,0 +1,11 @@
+{
+  "version": "1.17.24",
+  "updatedAt": "2026-12-02T07:06:01+08:00",
+  "timezone": "Asia/Taipei",
+  "mergedFrom": [
+    "deployed-v1.17.22",
+    "uploaded-v1.17.23"
+  ],
+  "agentGuide": "./agent-guide.md",
+  "agentContract": "./agent-contract.json"
+}

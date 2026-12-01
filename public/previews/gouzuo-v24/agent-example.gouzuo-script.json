@@ -1,0 +1,177 @@
+{
+  "schema": "gouzuo-script",
+  "version": 1,
+  "appVersion": "1.17.24",
+  "projectFormatVersion": 7,
+  "defaultsVersion": 1,
+  "units": "mm",
+  "coordinateSystem": "x-right-y-up-z-depth",
+  "commands": [
+    {
+      "schema": "gouzuo-command",
+      "version": 1,
+      "commandId": "agent-proof-001",
+      "op": "project.new",
+      "args": {
+        "projectId": "agent-demo-finish",
+        "template": "wall-ceiling",
+        "title": "Agent 示範：階梯與相切圓弧",
+        "entityIds": [
+          "demo-left-rc",
+          "demo-ceiling-rc"
+        ]
+      },
+      "meta": {
+        "source": "script"
+      }
+    },
+    {
+      "schema": "gouzuo-command",
+      "version": 1,
+      "commandId": "agent-proof-002",
+      "op": "environment.configure",
+      "args": {
+        "scenario": "wall-ceiling",
+        "width": 3000,
+        "height": 2800,
+        "wallThickness": 120,
+        "ceilingThickness": 120,
+        "ids": {
+          "left-wall": "demo-left-rc",
+          "ceiling": "demo-ceiling-rc"
+        }
+      },
+      "meta": {
+        "source": "script"
+      }
+    },
+    {
+      "schema": "gouzuo-command",
+      "version": 1,
+      "commandId": "agent-proof-003",
+      "op": "referencePath.create",
+      "args": {
+        "id": "demo-finish",
+        "name": "完成面輪廓 · R150／R250",
+        "points": [
+          {
+            "id": "finish-p1",
+            "x": 0,
+            "y": 1200
+          },
+          {
+            "id": "finish-p2",
+            "x": 1500,
+            "y": 1200,
+            "radius": 150
+          },
+          {
+            "id": "finish-p3",
+            "x": 1500,
+            "y": 1800,
+            "radius": 250
+          },
+          {
+            "id": "finish-p4",
+            "x": 2300,
+            "y": 1800
+          },
+          {
+            "id": "finish-p5",
+            "x": 2300,
+            "y": 2800
+          }
+        ],
+        "closed": false,
+        "visible": true,
+        "locked": false
+      },
+      "meta": {
+        "source": "script"
+      }
+    },
+    {
+      "schema": "gouzuo-command",
+      "version": 1,
+      "commandId": "agent-proof-004",
+      "op": "referenceLine.create",
+      "args": {
+        "id": "demo-horizontal",
+        "name": "起始完成面高度",
+        "axis": "y",
+        "position": 1200,
+        "visible": true
+      },
+      "meta": {
+        "source": "script"
+      }
+    },
+    {
+      "schema": "gouzuo-command",
+      "version": 1,
+      "commandId": "agent-proof-005",
+      "op": "referenceLine.create",
+      "args": {
+        "id": "demo-vertical",
+        "name": "接頂位置",
+        "axis": "x",
+        "position": 2300,
+        "visible": true
+      },
+      "meta": {
+        "source": "script"
+      }
+    },
+    {
+      "schema": "gouzuo-command",
+      "version": 1,
+      "commandId": "agent-proof-006",
+      "op": "dimension.create",
+      "args": {
+        "id": "demo-horizontal-size",
+        "axis": "x",
+        "a": {
+          "referencePathId": "demo-finish",
+          "pointId": "finish-p1"
+        },
+        "b": {
+          "referencePathId": "demo-finish",
+          "pointId": "finish-p2"
+        },
+        "offset": 980
+      },
+      "meta": {
+        "source": "script"
+      }
+    },
+    {
+      "schema": "gouzuo-command",
+      "version": 1,
+      "commandId": "agent-proof-007",
+      "op": "dimension.create",
+      "args": {
+        "id": "demo-rise-size",
+        "axis": "y",
+        "a": {
+          "referencePathId": "demo-finish",
+          "pointId": "finish-p1"
+        },
+        "b": {
+          "referencePathId": "demo-finish",
+          "pointId": "finish-p5"
+        },
+        "offset": 2600
+      },
+      "meta": {
+        "source": "script"
+      }
+    }
+  ],
+  "meta": {
+    "title": "建立階梯與相切圓弧示範",
+    "expectedHashes": {
+      "document": "sha256:4925d5984a5d49075f5cf1539227322082baea2fd9c03275d90c12ae41f38f86",
+      "geometry": "sha256:6bc8b16d3fbfd7e8cd05a96f26b48878255a68e6a810dbbac5a509b9c97ce2b4"
+    }
+  }
+}

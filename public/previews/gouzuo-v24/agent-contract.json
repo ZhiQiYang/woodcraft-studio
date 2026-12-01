@@ -1,0 +1,2969 @@
+{
+  "schema": "gouzuo-agent-contract",
+  "version": 1,
+  "appVersion": "1.17.24",
+  "command": {
+    "schema": "gouzuo-command",
+    "version": 1,
+    "required": [
+      "schema",
+      "version",
+      "commandId",
+      "op",
+      "args"
+    ],
+    "example": {
+      "schema": "gouzuo-command",
+      "version": 1,
+      "commandId": "agent-audit-1",
+      "op": "project.audit",
+      "args": {},
+      "meta": {
+        "source": "script"
+      }
+    }
+  },
+  "script": {
+    "schema": "gouzuo-script",
+    "version": 1,
+    "units": "mm",
+    "coordinateSystem": "x-right-y-up-z-depth"
+  },
+  "transport": {
+    "visibleTextTransfer": true,
+    "remoteHttpMutation": false,
+    "remoteMcp": false
+  },
+  "coordinates": {
+    "origin": "material x/y is lower-left; floor Y=0; standard left RC inner face X=0",
+    "x": "right",
+    "y": "up",
+    "z": "depth",
+    "w": "X extent",
+    "h": "Y extent",
+    "extrusion": "Z start and extent",
+    "units": "mm",
+    "precisionMm": 0.01,
+    "viewAngles": "degrees",
+    "referenceLineAxis": "y=horizontal fixed Y; x=vertical fixed X"
+  },
+  "semantics": {
+    "stock": "original material metadata, not geometry",
+    "currentDimensions": "w/h/extrusion mapped through material.axes",
+    "rotation": "material.rotate swaps XY, does not exchange XY with Z",
+    "sectionDirection": "material.setSectionDirection preserves current physical length/width/thickness",
+    "measurementAuto": "select larger |dx| or |dy|; tie uses x; not diagonal distance",
+    "measurePick": "pending or compiledCommand does not commit dimension.create",
+    "allowDocumentMutation": "legacy registry flag applies only to control guards, not general write effects",
+    "validation": "project.validate valid is not completion; inspect project.audit and expected dimensions",
+    "retry": "commandId is not idempotent across requests; use expect.projectRevision; query state after uncertain response; never blindly resend",
+    "transactionSequence": "local session guard, not portable in scripts"
+  },
+  "registeredOperations": 247,
+  "documentedOperations": 28,
+  "operations": [
+    {
+      "op": "project.get",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "取得正式專案與 revision。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value.document、value.revision",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "project.validate",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "檢查文件與幾何規則；valid 不表示深度、原材完整或任務已完成。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value.valid、sectionConflicts、generationConflicts",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "project.audit",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "檢查實際施工件、深度、原材、方向與碰撞；交付前必讀。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value.counts、items、issues、summary",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "object.list",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "列出材料與環境摘要；修改前另讀 material.inspect 定位關係。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value[]：id/name/kind/role/x/y/w/h/extrusion/material",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "collision.list",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "取得剖面與生成結構碰撞。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value.section[]、value.generation[]",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "geometry.evaluate",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "取得真實三維 instances；沒有 Z 的剖面不是完整 3D。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value.instances[]；sourceId 指回材料",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "referenceLine.list",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "列出無限基準線與解析後 position。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value[]；axis=y 水平，axis=x 垂直",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "referencePath.list",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "列出正式有限完成面輪廓；不會自動生成物理材料。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value[]：points/closed/visible/locked",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "project.status",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "讀取即時專案、歷史與儲存標籤；本機狀態不能放進獨立腳本。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": false,
+      "result": "value.projectId/title/revision/history/future/saveState；saveState 不等於已下載檔案",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "material.inspect",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "讀取完整材料、XYZ 軸向、實際長寬厚及超原材項目。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "board-1"
+      },
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value.object、value.dimensions、value.overstock",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "project.new",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "建立並取代專案；須獨立交易，不能混入同一批次。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "template": {
+            "enum": [
+              "blank",
+              "free",
+              "wall-only",
+              "wall-ceiling",
+              "two-walls-ceiling"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "x-maxUtf16CodeUnits": 160
+          },
+          "entityIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "projectId",
+          "template",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "projectId": "agent-example",
+        "template": "free",
+        "title": "Agent 範例"
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "entityIds 可明列範本環境ID，數量必須與範本一致；省略時由 projectId/template 決定。未宣告帶施工料 wall/ceiling 範本。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "project.rename",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "更改專案名稱。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "x-maxUtf16CodeUnits": 160
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "title": "施工方案 A"
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "environment.configure",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "設定牆／天花室內基準；地坪 Y=0，標準左牆內面 X=0。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scenario": {
+            "enum": [
+              "wall",
+              "wall-ceiling",
+              "two-walls-ceiling",
+              "free"
+            ]
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "wallThickness": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "rightWallThickness": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "ceilingThickness": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "ids": {
+            "type": "object",
+            "properties": {
+              "left-wall": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "right-wall": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "ceiling": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "scenario"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "scenario": "wall-ceiling",
+        "width": 3000,
+        "height": 2800,
+        "wallThickness": 120,
+        "ceilingThickness": 120
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "省略房間尺寸沿用原專案。ids 對應環境類型；省略ID由命令穩定產生。有限 RC 仍受原生限制。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "material.create",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "建立材料：x/y 是左下角；w/h 是 X/Y；extrusion 是 Z；stock 是原材記錄，不會設定幾何。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "x-maxUtf16CodeUnits": 160
+          },
+          "kind": {
+            "enum": [
+              "wood",
+              "board",
+              "insulation"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          },
+          "y": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "h": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "anchorY": {
+            "enum": [
+              "free",
+              "floor",
+              "ceiling",
+              "stretch"
+            ]
+          },
+          "bottom": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          },
+          "top": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "material": {
+            "type": "object",
+            "properties": {
+              "stock": {
+                "type": "object",
+                "properties": {
+                  "length": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 100000,
+                        "multipleOf": 0.01,
+                        "description": "正尺寸，mm。"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "width": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 100000,
+                        "multipleOf": 0.01,
+                        "description": "正尺寸，mm。"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "thickness": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 100000,
+                        "multipleOf": 0.01,
+                        "description": "正尺寸，mm。"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "length",
+                  "width",
+                  "thickness"
+                ],
+                "additionalProperties": false
+              },
+              "axes": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "length": {
+                        "enum": [
+                          "x",
+                          "y",
+                          "z",
+                          null
+                        ]
+                      },
+                      "width": {
+                        "enum": [
+                          "x",
+                          "y",
+                          "z",
+                          null
+                        ]
+                      },
+                      "thickness": {
+                        "enum": [
+                          "x",
+                          "y",
+                          "z",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "length",
+                      "width",
+                      "thickness"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "stock",
+              "axes"
+            ],
+            "additionalProperties": false
+          },
+          "extrusion": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "multipleOf": 0.01,
+                "description": "世界座標／距離，mm；精度 0.01 mm。"
+              },
+              "length": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 100000,
+                "multipleOf": 0.01,
+                "description": "正尺寸，mm。"
+              }
+            },
+            "required": [
+              "start",
+              "length"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "x",
+          "y",
+          "w",
+          "h",
+          "anchorY",
+          "bottom",
+          "top"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "board-1",
+        "name": "矽酸鈣板 1830 × 915 × 6",
+        "kind": "board",
+        "x": 0,
+        "y": 1200,
+        "w": 1830,
+        "h": 6,
+        "anchorY": "free",
+        "bottom": 0,
+        "top": 0,
+        "extrusion": {
+          "start": 0,
+          "length": 915
+        },
+        "material": {
+          "stock": {
+            "length": 1830,
+            "width": 915,
+            "thickness": 6
+          },
+          "axes": {
+            "length": "x",
+            "width": "z",
+            "thickness": "y"
+          }
+        }
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "未宣告 create.follow。未知原材尺寸明填 null；缺 Z 只能交付截面。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH",
+        "SOLID_COLLISION",
+        "COMMAND_FAILED"
+      ]
+    },
+    {
+      "op": "material.setPosition",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "指定左下角絕對世界座標；受固定、跟隨及垂直基準限制。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "x": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          },
+          "y": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "x"
+            ]
+          },
+          {
+            "required": [
+              "y"
+            ]
+          }
+        ]
+      },
+      "exampleArgs": {
+        "id": "board-1",
+        "x": 100,
+        "y": 1200
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "material.move",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "delta 相對位移與 absolutePositions 絕對位置擇一；delta 的 x/y 都必填。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "delta": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "multipleOf": 0.01,
+                "description": "世界座標／距離，mm；精度 0.01 mm。"
+              },
+              "y": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "multipleOf": 0.01,
+                "description": "世界座標／距離，mm；精度 0.01 mm。"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "absolutePositions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000,
+                  "multipleOf": 0.01,
+                  "description": "世界座標／距離，mm；精度 0.01 mm。"
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000,
+                  "multipleOf": 0.01,
+                  "description": "世界座標／距離，mm；精度 0.01 mm。"
+                }
+              },
+              "required": [
+                "id",
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "delta"
+            ],
+            "not": {
+              "required": [
+                "absolutePositions"
+              ]
+            }
+          },
+          {
+            "required": [
+              "absolutePositions"
+            ],
+            "not": {
+              "required": [
+                "delta"
+              ]
+            }
+          }
+        ]
+      },
+      "exampleArgs": {
+        "ids": [
+          "board-1"
+        ],
+        "delta": {
+          "x": 100,
+          "y": 0
+        }
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "absolutePositions 必須與 ids 一一對應。相同 commandId 重送會重複移動，須用 expect.projectRevision。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "material.resize",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "改施工件 XY 尺寸，不自動改 stock 或 Z。Agent 契約要求明填固定端。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "h": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          },
+          "anchor": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              "y": {
+                "enum": [
+                  "bottom",
+                  "center",
+                  "top"
+                ]
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "anchor"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "w"
+            ]
+          },
+          {
+            "required": [
+              "h"
+            ]
+          }
+        ]
+      },
+      "exampleArgs": {
+        "id": "board-1",
+        "w": 915,
+        "anchor": {
+          "x": "left",
+          "y": "bottom"
+        }
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "anchor.x=left/center/right；anchor.y=bottom/center/top。這是改尺寸，不是長短邊切換。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "material.rotate",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "交換 XY 寬高並保持左下角；會解除 follow，將 anchorY 改 free。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "quarterTurns": {
+            "const": 1
+          }
+        },
+        "required": [
+          "id",
+          "quarterTurns"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "board-1",
+        "quarterTurns": 1
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "子集僅宣告 quarterTurns=1；不是繞中心旋轉，也不交換 XY 與 Z。先核對定位關係與試跑變更。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "material.setSectionDirection",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "切換已放普通板材的長／寬截面方向，保留實際長寬厚與原材。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "direction": {
+            "enum": [
+              "length",
+              "width"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "direction"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "board-1",
+        "direction": "width"
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "限完整 XYZ/axes、自由無 follow、未固定未登記原材的普通板材。保持左下角與 Z 起點，一次驗碰撞。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH",
+        "MATERIAL_SECTION_DIRECTION_UNSUPPORTED",
+        "SOLID_COLLISION"
+      ]
+    },
+    {
+      "op": "material.setDepth",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "設定實際 Z 起點與長度；Z 不一定是材料物理長向。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "start": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          },
+          "length": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000,
+            "multipleOf": 0.01,
+            "description": "正尺寸，mm。"
+          }
+        },
+        "required": [
+          "ids",
+          "start",
+          "length"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "ids": [
+          "board-1"
+        ],
+        "start": 0,
+        "length": 915
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "material.setSpec",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "更新原材與物理軸到 XYZ 映射；不會代改實際幾何。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "stock": {
+            "type": "object",
+            "properties": {
+              "length": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 100000,
+                    "multipleOf": 0.01,
+                    "description": "正尺寸，mm。"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "width": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 100000,
+                    "multipleOf": 0.01,
+                    "description": "正尺寸，mm。"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "thickness": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 100000,
+                    "multipleOf": 0.01,
+                    "description": "正尺寸，mm。"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "length",
+              "width",
+              "thickness"
+            ],
+            "additionalProperties": false
+          },
+          "axes": {
+            "type": "object",
+            "properties": {
+              "length": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z",
+                  null
+                ]
+              },
+              "width": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z",
+                  null
+                ]
+              },
+              "thickness": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "length",
+              "width",
+              "thickness"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "stock",
+          "axes"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "board-1",
+        "stock": {
+          "length": 1830,
+          "width": 915,
+          "thickness": 6
+        },
+        "axes": {
+          "length": "x",
+          "width": "z",
+          "thickness": "y"
+        }
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "referenceLine.create",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "無限基準線：axis=y 固定 Y 是水平；axis=x 固定 X 是垂直。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "x-maxUtf16CodeUnits": 160
+          },
+          "axis": {
+            "enum": [
+              "x",
+              "y"
+            ]
+          },
+          "position": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "axis",
+          "position"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "level-1",
+        "name": "完成面高度",
+        "axis": "y",
+        "position": 1200,
+        "visible": true
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "只宣告絕對 position，未宣告 reference/offset 跟隨。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "referenceLine.update",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "修改名稱、絕對位置、可見與固定狀態，維持原 axis。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "patch": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "x-maxUtf16CodeUnits": 160
+              },
+              "position": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "multipleOf": 0.01,
+                "description": "世界座標／距離，mm；精度 0.01 mm。"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "locked": {
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "minProperties": 1
+          }
+        },
+        "required": [
+          "id",
+          "patch"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "level-1",
+        "patch": {
+          "position": 1250
+        }
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "referencePath.create",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "有限折線／相切圓角；points 是虛擬轉角，不是圓弧端點。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "x-maxUtf16CodeUnits": 160
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000,
+                  "multipleOf": 0.01,
+                  "description": "世界座標／距離，mm；精度 0.01 mm。"
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000,
+                  "multipleOf": 0.01,
+                  "description": "世界座標／距離，mm；精度 0.01 mm。"
+                },
+                "radius": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "multipleOf": 0.01
+                }
+              },
+              "required": [
+                "id",
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 2,
+            "maxItems": 2000
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "finish-1",
+        "name": "直線與四分之一圓弧",
+        "points": [
+          {
+            "id": "corner-1",
+            "x": 0,
+            "y": 800
+          },
+          {
+            "id": "corner-2",
+            "x": 1000,
+            "y": 800,
+            "radius": 150
+          },
+          {
+            "id": "corner-3",
+            "x": 1000,
+            "y": 1400
+          }
+        ],
+        "closed": false,
+        "visible": true
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "開放端點不可有半徑；點順序決定轉向。closed 不重複首點；半徑受相鄰長度限制。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH",
+        "REFERENCE_PATH_RADIUS_INVALID"
+      ]
+    },
+    {
+      "op": "referencePath.update",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "修改完整點列或輪廓屬性；圓角修剪相鄰直線。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "patch": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "x-maxUtf16CodeUnits": 160
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "x": {
+                      "type": "number",
+                      "minimum": -1000000,
+                      "maximum": 1000000,
+                      "multipleOf": 0.01,
+                      "description": "世界座標／距離，mm；精度 0.01 mm。"
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": -1000000,
+                      "maximum": 1000000,
+                      "multipleOf": 0.01,
+                      "description": "世界座標／距離，mm；精度 0.01 mm。"
+                    },
+                    "radius": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000,
+                      "multipleOf": 0.01
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 2,
+                "maxItems": 2000
+              },
+              "closed": {
+                "type": "boolean"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "locked": {
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "minProperties": 1
+          }
+        },
+        "required": [
+          "id",
+          "patch"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "finish-1",
+        "patch": {
+          "name": "完成面 A"
+        }
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH",
+        "REFERENCE_PATH_RADIUS_INVALID"
+      ]
+    },
+    {
+      "op": "dimension.create",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "正式建立水平或垂直尺寸；axis=x 量水平、axis=y 量垂直。offset 是尺寸線在另一軸的絕對世界座標。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "axis": {
+            "enum": [
+              "x",
+              "y"
+            ]
+          },
+          "a": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "multipleOf": 0.01,
+                    "description": "世界座標／距離，mm；精度 0.01 mm。"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "objectId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "edge": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "centerX",
+                      "bottom",
+                      "top",
+                      "centerY"
+                    ]
+                  }
+                },
+                "required": [
+                  "objectId",
+                  "edge"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "referenceLineId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  }
+                },
+                "required": [
+                  "referenceLineId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "referencePathId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "pointId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  }
+                },
+                "required": [
+                  "referencePathId",
+                  "pointId"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "b": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "multipleOf": 0.01,
+                    "description": "世界座標／距離，mm；精度 0.01 mm。"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "objectId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "edge": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "centerX",
+                      "bottom",
+                      "top",
+                      "centerY"
+                    ]
+                  }
+                },
+                "required": [
+                  "objectId",
+                  "edge"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "referenceLineId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  }
+                },
+                "required": [
+                  "referenceLineId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "referencePathId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "pointId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  }
+                },
+                "required": [
+                  "referencePathId",
+                  "pointId"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "offset": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "multipleOf": 0.01,
+            "description": "世界座標／距離，mm；精度 0.01 mm。"
+          }
+        },
+        "required": [
+          "id",
+          "axis",
+          "a",
+          "b",
+          "offset"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "id": "dimension-1",
+        "axis": "x",
+        "a": {
+          "value": 0
+        },
+        "b": {
+          "value": 1000
+        },
+        "offset": 700
+      },
+      "effects": {
+        "document": "write",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "原生命令回執；修改後用 material.inspect／project.audit 讀回正式尺寸。",
+      "notes": [
+        "object edge 必須與量測軸相符；referenceLine 軸也要相符。referencePath point 是虛擬轉角，可能不在圓弧上。measure.pick 的 compiledCommand 必須執行才會建立尺寸。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "project.exportJson",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "產生 JSON 文字成果，不觸發下載或代表已存到裝置。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "exampleArgs": {},
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value.text/mimeType/filename/byteLength/byteHash；保存原文",
+      "notes": [
+        "子集不宣告 path/canonical；原 API path 也不是主機檔案寫入。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    },
+    {
+      "op": "export.svg",
+      "documented": true,
+      "contractVersion": 1,
+      "description": "依完整配方輸出 SVG；section/generation 配方不同，視角單位為度。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recipe": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "const": "section"
+                  },
+                  "detail": {
+                    "type": "boolean"
+                  },
+                  "environmentDisplay": {
+                    "enum": [
+                      "boundary",
+                      "solid"
+                    ]
+                  },
+                  "date": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      }
+                    ]
+                  },
+                  "rcSectionZ": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "multipleOf": 0.01,
+                    "description": "世界座標／距離，mm；精度 0.01 mm。"
+                  }
+                },
+                "required": [
+                  "view",
+                  "detail",
+                  "environmentDisplay",
+                  "date"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "const": "generation"
+                  },
+                  "mode": {
+                    "const": "model"
+                  },
+                  "scope": {
+                    "const": "structure"
+                  },
+                  "selectedIds": {
+                    "type": "array",
+                    "maxItems": 0
+                  },
+                  "yaw": {
+                    "type": "number",
+                    "minimum": -360000,
+                    "maximum": 360000
+                  },
+                  "pitch": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "sliceZ": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000,
+                    "multipleOf": 0.01,
+                    "description": "世界座標／距離，mm；精度 0.01 mm。"
+                  },
+                  "direction": {
+                    "enum": [
+                      -1,
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "view",
+                  "mode",
+                  "scope",
+                  "selectedIds",
+                  "yaw",
+                  "pitch",
+                  "sliceZ",
+                  "direction"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "range": {
+            "enum": [
+              "full",
+              "page",
+              "all"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "recipe",
+          "range"
+        ],
+        "additionalProperties": false
+      },
+      "exampleArgs": {
+        "recipe": {
+          "view": "section",
+          "detail": false,
+          "environmentDisplay": "boundary",
+          "date": null
+        },
+        "range": "full"
+      },
+      "effects": {
+        "document": "read",
+        "interaction": "none",
+        "external": "none"
+      },
+      "scriptEligible": true,
+      "result": "value.pages[]：逐頁 svg/hash；保存全部要求頁，不能只取第一頁",
+      "notes": [
+        "range=page 必須提供從1起的 page；其他 range 不可提供。generation 不支援 full。有限 RC 僅支援 section 且須填 rcSectionZ。未宣告 radial/slice/cut/selected。"
+      ],
+      "errors": [
+        "COMMAND_ARGS_INVALID",
+        "COMMAND_REVISION_MISMATCH"
+      ]
+    }
+  ],
+  "notDeclaredForAgent": [
+    {
+      "op": "app.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "collision.repair",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "command.coverage",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "command.describe",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "command.invoke",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "command.listAvailable",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "dialog.close",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "dimension.applyValue",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "dimension.createBounds",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "dimension.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "dimension.inspect",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "dimension.setOffset",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "draft.clean",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "draft.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "draft.export",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "draft.inspect",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "draft.list",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "draft.removeUnreadable",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "draft.restore",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "draft.save",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "environment.clearDepth",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "environment.createCustom",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "environment.editDimension",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "environment.previewChange",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "environment.resize",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "environment.setDepth",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "environment.setThickness",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "environment.updateCustom",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "export.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "export.png",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "export.png.setScope",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "export.preview.setPage",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "export.print",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "extrusion.dialog.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "file.download",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "file.share",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.create",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.duplicate",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.inspect",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.list",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.nudge",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.partialTransform",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.rename",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.setArray",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.setKind",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.setLocked",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.setMode",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.setOrigin",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.setRange",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.setVisible",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.body.update",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.createFromMaterials",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.createFromProfile",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.draft.cancel",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.field.cancel",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.legacy.convert",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.section.setSize",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.section.setSource",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.selection.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.selection.toggle",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.station.add",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.station.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.station.setOffset",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.station.setScale",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.station.setSource",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.station.setZ",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.camera.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.fit",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.orbit",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.pan",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.setCutDirection",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.setMode",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.setOrientation",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.setScope",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.setSlice",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "generation.view.zoom",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "geometry.slice",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "help.chapter.setExpanded",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "help.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "help.print",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "help.search",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "history.redo",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "history.undo",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "layout.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.alignDatum",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.array",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.attach",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.clearDepth",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.clearSpec",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.detach",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.distribute",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.duplicate",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.nudge",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.previewSplit",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.rename",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.restoreFromProfile",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.setKind",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.setLocked",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.setVerticalPolicy",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.split",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "material.updateFollow",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "measure.begin",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "measure.cancel",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "measure.pick",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "measure.setAxis",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "note.cancelDraft",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "note.create",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "note.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "note.draft",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "note.move",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "note.update",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "operation.cancel",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "operation.confirm",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "palette.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "panel.collapse",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "panel.dock",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "panel.move",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "panel.setLocked",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "panel.tab",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.begin",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.beginCustom",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.cancel",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.finish",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.previewAt",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.rotate",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.sample.begin",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.sample.cancel",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.sample.choose",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.setDepth",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.setFollow",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.setIdentity",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.setMaterialSpec",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.setPosition",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.setSectionDirection",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.setSize",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.setVerticalPolicy",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.stack.begin",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "placement.stack.cancel",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.captureSlice",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.captureSliceAndUse",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.cleanUnused",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.clearMaterialSpec",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.create",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.list",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.setMaterialSpec",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "profile.update",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "project.clearConstruction",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "project.commitCutBin",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "project.exportHtml",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "project.import",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "project.planCutting",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "project.prepareCutExecution",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "radial.axisVisibility.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "radial.close",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "radial.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "radial.pickAxis",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "radial.setAngle",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "radial.setAxis",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "radial.wireframe.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "recorder.clear",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "recorder.get",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "recorder.start",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "recorder.stop",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referenceLine.alignMaterials",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referenceLine.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referenceLine.duplicate",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referenceLine.setVisibility",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referenceLine.tool.close",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referenceLine.tool.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referencePath.delete",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referencePath.duplicate",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referencePath.setVisibility",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referencePath.tool.close",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "referencePath.tool.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "replay.hash",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "script.export",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "script.replay",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "script.validate",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "selection.all",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "selection.box",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "selection.chooseCandidate",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "selection.clear",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "selection.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "selection.toggle",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "shortcut.setLettersEnabled",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "shortcutPalette.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "shortcutPalette.search",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "snap.lockInference",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "snap.setEnabled",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "snap.suspend",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "stock.confirmKerf",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "stock.place",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "stock.register",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "stock.release",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "stock.report",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "tool.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "ui.keepInputVisible",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "ui.layout",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.camera.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.detail.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.environmentDisplay.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.fit",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.focusSelection",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.get",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.layer.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.orientation.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.pan",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.region.begin",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.region.cancel",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.region.restore",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.region.set",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.returnConstruction",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.setReference",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.snapshot.restore",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "view.zoom",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    },
+    {
+      "op": "workspace.open",
+      "reason": "未宣告完整 Agent 參數契約，不能宣稱契約驗證通過。"
+    }
+  ],
+  "limitations": [
+    "Only the declared input subset is contract-checked; native operations can accept additional fields.",
+    "No automatic natural-language task interpretation or remote mutation endpoint.",
+    "Reference geometry does not become a physical solid.",
+    "Project import and interactive measurement remain in UI but outside this initial Agent script subset."
+  ]
+}
