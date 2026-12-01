@@ -3470,6 +3470,7 @@ html[data-command-busy="true"] #app { cursor:progress; }
 
 /* Pending-board cut-to-gap controls occupy footer layout space. */
 #placementFitStartDesktop {flex:0 0 auto;min-height:36px;white-space:nowrap}
+#placementFitStartDesktop[hidden] {display:none!important}
 #placementFitBar:not([hidden]) {display:grid;grid-template-columns:minmax(220px,1fr) auto;align-items:center;gap:6px 12px;flex:1 0 100%;grid-column:1/-1;min-width:0;padding:6px 0}
 #placementFitBar .placement-fit-copy {min-width:0;font-size:13px;line-height:1.5}
 #placementFitBar strong {display:block;color:var(--green)}
@@ -8565,10 +8566,10 @@ root.WoodRCSurface=Object.freeze({sectionCells,contactEdges,obstacles});
   // data may contain whitespace; normalize only their displayed text, while
   // note paragraphs and the saved document retain their original newlines.
   const singleLineText = value => String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
-  function wrapText(value, maxUnits) {
+  function wrapText(value, maxUnits, unitsForCharacter = textUnits) {
     const rows = []; let row = '', units = 0;
     for (const char of String(value).replace(/\r\n?/g, '\n')) {
-      const size = textUnits(char);
+      const size = unitsForCharacter(char);
       if (char === '\n' || row && units + size > maxUnits) { rows.push(row); row = ''; units = 0; if (char === '\n') continue; }
       row += char; units += size;
     }
@@ -8596,6 +8597,35 @@ root.WoodRCSurface=Object.freeze({sectionCells,contactEdges,obstacles});
     const edgeNames = { left: '左', right: '右', bottom: '下', top: '上', centerX: '水平中', centerY: '垂直中' };
     const refLabel = ref => ref.referencePathId ? `${(doc.referencePaths||[]).find(path=>path.id===ref.referencePathId)?.name||'完成面輪廓'} P${((doc.referencePaths||[]).find(path=>path.id===ref.referencePathId)?.points.findIndex(p=>p.id===ref.pointId)??-1)+1}` : ref.referenceLineId ? (doc.referenceLines || []).find(line => line.id === ref.referenceLineId)?.name || '完成面' : ref.objectId ? `${objectLabel(doc, ref.objectId)}${edgeNames[ref.edge] || ''}` : fmt(ref.value);
     return `${d.axis === 'x' ? '水平' : '垂直'}  ${fmt(Math.abs(referenceValue(doc, d.b, d.axis) - referenceValue(doc, d.a, d.axis)))} mm   ｜   ${refLabel(d.a)} → ${refLabel(d.b)}`;
+  }
+  // Dimension references may repeat full material/finish names. Keep both columns
+  // within their own width and derive row heights before placing later content.
+  // A conservative one-em character budget also covers wide Latin letters in
+  // headless exports, where browser font measurement is unavailable.
+  const DIMENSION_SUMMARY = Object.freeze({left:58, columnStep:742, columnWidth:702, fontSize:22, lineHeight:30});
+  function dimensionSummaryRows(doc, dimensions, maxRowHeight = Infinity) {
+    const rows=[],maxCharacters=Math.floor(DIMENSION_SUMMARY.columnWidth/DIMENSION_SUMMARY.fontSize);
+    const maxLines=Number.isFinite(maxRowHeight)?Math.max(1,Math.floor((maxRowHeight-10)/DIMENSION_SUMMARY.lineHeight)):Infinity;
+    for(let i=0;i<dimensions.length;i+=2){
+      const columns=dimensions.slice(i,i+2).map(d=>({id:d.id,lines:wrapText(dimensionLabel(doc,d),maxCharacters,()=>1)}));
+      const lineCount=Math.max(...columns.map(column=>column.lines.length));
+      for(let offset=0;offset<lineCount;offset+=maxLines){
+        const parts=columns.map(column=>({...column,lines:column.lines.slice(offset,offset+maxLines)}));
+        rows.push({columns:parts,height:Math.max(40,...parts.map(column=>column.lines.length*DIMENSION_SUMMARY.lineHeight+10))});
+      }
+    }
+    return rows;
+  }
+  function dimensionSummaryRow(row, baseline) {
+    const layout=DIMENSION_SUMMARY;
+    let out=`<g data-dimension-summary-row="true" data-row-y="${baseline-layout.fontSize}" data-row-height="${row.height}">`;
+    row.columns.forEach((column,index)=>{
+      const x=layout.left+index*layout.columnStep;
+      out+=`<g data-dimension-id="${escape(column.id)}" data-column-x="${x}" data-column-width="${layout.columnWidth}">`;
+      column.lines.forEach((label,lineIndex)=>{out+=text(x,baseline+lineIndex*layout.lineHeight,label,`data-dimension-line="${lineIndex+1}" font-size="${layout.fontSize}" fill="#405348"`);});
+      out+='</g>';
+    });
+    return out+'</g>';
   }
   const noteLines = note => wrapText(note.text, 60);
   function materialIndexLines(group) {
@@ -8705,8 +8735,7 @@ root.WoodRCSurface=Object.freeze({sectionCells,contactEdges,obstacles});
     if (dimensions.length) {
       y += 44; body += text(58, y, '尺寸覆核', 'font-size="26" font-weight="600"');
       body += text(208, y, '全部標註 · 依環境／材料編號與邊線識別', `font-size="20" fill="${TEXT_COLORS.muted}"`); y += 38;
-      dimensions.forEach((d, i) => { body += text(58 + (i % 2) * 742, y + Math.floor(i / 2) * 40, dimensionLabel(doc, d), 'font-size="22" fill="#405348"'); });
-      y += Math.ceil(dimensions.length / 2) * 40;
+      for(const row of dimensionSummaryRows(doc,dimensions)){body+=dimensionSummaryRow(row,y);y+=row.height;}
     }
     if ((doc.notes || []).length) {
       y += 38; body += text(58, y, '圖面附註', 'font-size="26" font-weight="600"'); y += 38;
@@ -8780,12 +8809,9 @@ root.WoodRCSurface=Object.freeze({sectionCells,contactEdges,obstacles});
       y += 40;
     }
     if (dimensions.length) {
-      section('尺寸覆核 · mm', false, false, 40);
-      for (let i = 0; i < dimensions.length; i += 2) {
-        room(40, '尺寸覆核 · mm', false);
-        [dimensions[i], dimensions[i + 1]].filter(Boolean).forEach((dimension, j) => { content += text(58 + j * 742, y + 22, dimensionLabel(doc, dimension), 'font-size="22" fill="#405348"'); });
-        y += 40;
-      }
+      const rows=dimensionSummaryRows(doc,dimensions,bottomLimit-headerBottom-88);
+      section('尺寸覆核 · mm', false, false, rows[0].height);
+      for(const row of rows){room(row.height,'尺寸覆核 · mm',false);content+=dimensionSummaryRow(row,y+DIMENSION_SUMMARY.fontSize);y+=row.height;}
       y += 34;
     }
     if (notes.length) {
@@ -10541,8 +10567,8 @@ root.WoodRCSurface=Object.freeze({sectionCells,contactEdges,obstacles});
   function verifyAgentDocument(document){
     const normalized=normalizeDocument(document),store=createDocumentRuntime({document:normalized});
     const query=op=>{const r=store.executeBatch([createCommand(op,{}, {commandId:stableId('agent-check',{op,revision:documentHash(normalized)}),source:'test'})]);if(!r.ok)throw new CommandError(r.error.code,r.error.message,r.error.details);return r.results[0].value;};
-    const audit=query('project.audit'),evaluation=query('geometry.evaluate');
-    return {revision:documentHash(normalized),geometryHash:geometryHash(normalized),counts:{materials:normalized.objects.filter(o=>!C.isEnvironment(o)).length,physicalInstances:evaluation.instances.length,unknownDepth:audit.counts.unknownDepth,referenceLines:(normalized.referenceLines||[]).length,referencePaths:(normalized.referencePaths||[]).length,dimensions:normalized.dimensions.length},audit,materials:normalized.objects.filter(o=>!C.isEnvironment(o)).map(o=>({id:o.id,name:o.name,xyz:{x:o.w,y:o.h,z:o.extrusion?.length??null},dimensions:C.materialDimensions(o),axes:o.material?.axes??null,locked:o.locked,anchorY:o.anchorY,follow:o.follow??null})),referencePaths:(normalized.referencePaths||[]).map(p=>({id:p.id,geometry:C.referencePathGeometry(normalized,p)})),taskSatisfaction:'not-checked',completeness:{physicalDepth:audit.counts.unknownDepth?'incomplete':'no-listed-missing-material-depth',constructionAudit:audit.summary.status}};
+    const audit=query('project.audit'),evaluation=query('geometry.evaluate'),collisions=query('collision.list');
+    return {revision:documentHash(normalized),geometryHash:geometryHash(normalized),counts:{materials:normalized.objects.filter(o=>!C.isEnvironment(o)).length,physicalInstances:evaluation.instances.length,unknownDepth:audit.counts.unknownDepth,referenceLines:(normalized.referenceLines||[]).length,referencePaths:(normalized.referencePaths||[]).length,dimensions:normalized.dimensions.length},audit,collisions,materials:normalized.objects.filter(o=>!C.isEnvironment(o)).map(o=>({id:o.id,name:o.name,xyz:{x:o.w,y:o.h,z:o.extrusion?.length??null},dimensions:C.materialDimensions(o),axes:o.material?.axes??null,locked:o.locked,anchorY:o.anchorY,follow:o.follow??null})),referencePaths:(normalized.referencePaths||[]).map(p=>({id:p.id,geometry:C.referencePathGeometry(normalized,p)})),taskSatisfaction:'not-checked',completeness:{physicalDepth:audit.counts.unknownDepth?'incomplete':'no-listed-missing-material-depth',constructionAudit:audit.summary.status}};
   }
   function agentDocumentChanges(before,after){
     const changes=[];
@@ -21834,23 +21860,30 @@ const snapContactEdges = { left: "right", right: "left", bottom: "top", top: "bo
   // Agent inspection never flushes, confirms, exports a pending draft, or publishes a candidate.
   const agentGuideState={input:'',receipt:null,output:'',outputKind:'',request:0};
   function agentPendingState(){
-    const entries=[],add=(kind,label,active,details={})=>{if(active)entries.push({kind,label,committed:false,...details});};
-    add('placement','待放材料',sectionEdit.placement,{fit:!!sectionEdit.placement?.fit});
-    add('placement-fit','裁到空隙預覽',sectionEdit.placement?.fit);
+    const entries=[],activeTools=[];
+    const add=(kind,label,active,details={},pending=true)=>{if(!active)return;const value={kind,label,state:pending?'draft':'idle-preview',...details};activeTools.push(value);if(pending)entries.push({...value,committed:false});};
+    const p=sectionEdit.placement;
+    add('placement',p?.awaitNextLocation?'連續放置：等待下一個位置':'待放材料',p,{fit:!!p?.fit},!p?.awaitNextLocation);
+    add('placement-fit','裁到空隙預覽',p?.fit,{},!!(p?.fit?.first||p?.fit?.second||p?.fit?.error));
     add('material-resize','板材端邊裁長預覽',sectionEdit.materialResize,{id:sectionEdit.materialResize?.id||null});
     add('measurement','尚未建立的量測點',sectionEdit.measurePending||sectionEdit.measurePoints?.length,{points:sectionEdit.measurePoints?.length||0,pendingSecondPoint:!!sectionEdit.measurePending});
-    add('reference-line','完成面基準線編輯',sectionEdit.referenceTool,{dirty:!!sectionEdit.referenceTool?.dirty});
-    add('reference-path','完成面輪廓編輯',sectionEdit.referencePathTool,{dirty:!!sectionEdit.referencePathTool?.dirty});
+    const line=sectionEdit.referenceTool;
+    add('reference-line',line?.dirty||line?.error?'完成面基準線未套用輸入':line?.kind==='edit'?'已保存基準線的編輯工具':'基準線工具等待定位',line,{id:line?.draft?.id||null,dirty:!!line?.dirty},!!(line?.dirty||line?.error));
+    const path=sectionEdit.referencePathTool,points=path?.draft?.points||[],point=points.find(q=>q.id===path?.activePoint);
+    let rawPointPending=false;
+    if(path?.pointRaw){try{rawPointPending=!point||['x','y'].some(axis=>C.parseLength(path.pointRaw[axis])!==point[axis]);}catch(_){rawPointPending=true;}}
+    const pathPending=!!(path&&(path.dirty||path.fieldError||path.error||String(path.lengthRaw||'').trim()||rawPointPending||path.kind!=='edit'&&points.length));
+    add('reference-path',pathPending?(points.length?'完成面輪廓未套用輸入':'完成面起點／欄位尚未建立輪廓'):path?.kind==='edit'?'已保存輪廓的編輯工具':'輪廓工具等待起點',path,{id:path?.draft?.id||null,dirty:!!path?.dirty,points:points.length},pathPending);
     add('note','待放註記',sectionEdit.pendingNoteText);
-    add('operation','加工／操作預覽',sectionEdit.operationPreview||sectionEdit.subtool);
-    add('paused-placement','暫存待放材料',sectionEdit.pausedPlacement);
+    add('operation','加工／操作預覽',sectionEdit.operationPreview||sectionEdit.subtool,{},!!sectionEdit.operationPreview);
+    add('paused-placement','暫存待放材料',sectionEdit.pausedPlacement,{},!sectionEdit.pausedPlacement?.awaitNextLocation);
     add('paused-task','暫存施工操作',sectionEdit.pausedSectionTask);
     add('generation','3D 生成預覽',generationState.draft);
     add('generation-fields','3D 未套用欄位',generationState.fieldEdits?.size||generationState.composingFields?.size);
     add('rc','RC 編輯預覽',typeof rcEdit!=='undefined'&&rcEdit);
     let fields=0;for(const form of documentEditForms())for(const control of documentEditControls(form))if(control.dataset.composing==='true'||control.getAttribute('aria-invalid')==='true'||control.value!==control.dataset.appliedValue)fields++;
     add('fields','未套用欄位',fields,{count:fields});
-    return {pending:entries.length>0,entries,policy:'所有檢查與成果均以正式 committedDoc 為準；上列草稿未自動套用。'};
+    return {pending:entries.length>0,count:entries.length,entries,activeTools,policy:'正式成果只讀 committedDoc；entries 是未套用輸入，activeTools 另含等待操作或已保存後仍開啟的工具。開啟工具本身不代表未保存。'};
   }
   function agentReadState(){
     if(scriptReplayActive||commandExecutor.isBusy())throw new CMD.CommandError('COMMAND_TRANSACTION_BUSY','已有命令執行中，請完成後重新讀取正式狀態。');
@@ -21866,7 +21899,7 @@ const snapContactEdges = { left: "right", right: "left", bottom: "top", top: "bo
     const preview=await commandExecutor.runExclusive(owner=>replayIsolatedDocument(script,{verifyHashes:true,preview:true,runtime:'output'},owner));
     if(CMD.documentHash(committedDoc)!==baseRevision||commandExecutor.sequence()!==sequence)throw new CMD.CommandError('COMMAND_REVISION_MISMATCH','試跑期間正式專案已變更；請重新試跑。');
     const verification=CMD.verifyAgentDocument(preview.candidate.document);
-    return {schema:'gouzuo-agent-preflight',version:1,appVersion:CMD.APP_VERSION,committed:false,scope:'candidate',baseRevision,baseTransactionSequence:sequence,candidateRevision:verification.revision,scriptDigest:CMD.scriptDigest(script),commands:script.commands.length,checks:{envelope:'passed',declaredArguments:'passed',nativeExecution:'passed',collision:verification.audit.summary.errors?'failed':'passed',expectedHashes:script.meta?.expectedHashes?'passed':'not-provided',taskSatisfaction:'not-checked'},draftsExcluded:drafts,verification,changes:CMD.agentDocumentChanges(before,preview.candidate.document),results:preview.results,artifacts:preview.artifacts,next:'試跑沒有套用。核對回執後，透過文字匯入的明確確認重播同一份腳本；正式版本變更後必須重新試跑。'};
+    return {schema:'gouzuo-agent-preflight',version:1,appVersion:CMD.APP_VERSION,committed:false,scope:'candidate',baseRevision,baseTransactionSequence:sequence,candidateRevision:verification.revision,scriptDigest:CMD.scriptDigest(script),commands:script.commands.length,checks:{envelope:'passed',declaredArguments:'passed',nativeExecution:'passed',collision:verification.collisions.section.length||verification.collisions.generation.length?'failed':'passed',constructionAudit:verification.audit.summary.status,expectedHashes:Object.fromEntries(['document','geometry','view'].map(key=>[key,script.meta?.expectedHashes?.[key]?'passed':'not-provided'])),expectedArtifacts:Object.hasOwn(script.meta||{},'expectedArtifacts')?{status:'passed',count:script.meta.expectedArtifacts.length}:{status:'not-provided'},taskSatisfaction:'not-checked'},draftsExcluded:drafts,verification,changes:CMD.agentDocumentChanges(before,preview.candidate.document),results:preview.results,artifacts:preview.artifacts,next:'試跑沒有套用。核對回執後，透過文字匯入的明確確認重播同一份腳本；正式版本變更後必須重新試跑。'};
   }
   function agentExampleScript(kind='finish'){
     const specs=new Map(CMD.agentOperationSpecs().map(s=>[s.op,s])),entries=[];
