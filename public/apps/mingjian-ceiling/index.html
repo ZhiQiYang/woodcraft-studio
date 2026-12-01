@@ -1094,6 +1094,51 @@ body.v182-reading #sources:not([hidden]){display:flex;flex:1;flex-direction:colu
   .p2-context strong { border-left: 4px solid #167281; padding-left: 12px; font-size: 20px; }
   #p2Zoom { min-width: 63px; font-variant-numeric: tabular-nums; }
 }
+.p2-mobile-legend { display:none; }
+/* Phone plan workspace. Room navigation and its actions sit outside the drawing. */
+@media screen and (max-width:850px) {
+  #canvas .bc-workspace:not(.bc-full):has(.bc-viewport[data-scene=plan]) .p2-header {
+    display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px;
+    color:var(--ink); background:var(--bg); border-bottom:1px solid var(--line); flex:none;
+  }
+  #canvas .p2-header h2 { font-size:17px; margin:0; line-height:1.25; }
+  #canvas .p2-header h2 span { display:block; margin-top:2px; color:var(--muted); font-size:12px; font-weight:500; }
+  #canvas .p2-header .p2-actions { display:flex; gap:5px; margin:0; }
+  #canvas .p2-header button { min-height:44px; padding:5px 9px; white-space:nowrap; }
+  #canvas .bc-workspace:not(.bc-full):not(.p2-tools-open):has(.bc-viewport[data-scene=plan]) > .bc-top { display:none; }
+  #canvas .bc-workspace:not(.bc-full):has(.bc-viewport[data-scene=plan]:not(.v10-drawing)) .p2-rooms {
+    display:block; flex:none; min-width:0; padding:4px 0; background:var(--bg); border-bottom:1px solid var(--line);
+  }
+  #canvas .p2-rooms h3,#canvas #p2RoomSearch,#canvas #p2RoomEmpty { display:none; }
+  #canvas #p2RoomList {
+    display:flex; gap:5px; overflow-x:auto; padding:0 8px; scrollbar-width:thin; overscroll-behavior-x:contain;
+  }
+  #canvas #p2RoomList button {
+    flex:none; min-height:44px; padding:5px 10px; white-space:nowrap;
+    background:var(--ui-surface,#fff); border-color:var(--line); color:var(--ink); font-size:14px;
+  }
+  #canvas #p2RoomList button[aria-pressed=true] { background:#126575; border-color:#126575; color:#fff; }
+  #canvas .p2-height { display:none; }
+  #canvas .bc-workspace:not(.bc-full) .bc-viewport[data-scene=plan] :is(#v183PlanTop,#v183MobileDock) { display:none; }
+  #canvas .bc-workspace:not(.bc-full):not(.p2-tools-open) .bc-viewport[data-scene=plan]:not(.v10-drawing) :is(.bc-cam,.bc-miniwrap) { display:none; }
+  #canvas .bc-workspace:not(.bc-full) .bc-viewport[data-scene=plan] :is(.bc-cam,.bc-focus-label) { top:6px; }
+  #canvas .bc-workspace:not(.bc-full).p2-tools-open .bc-viewport[data-scene=plan] .bc-focus-label { top:51px; }
+  #canvas .bc-workspace:not(.bc-full) .bc-viewport[data-scene=plan] .bc-miniwrap { bottom:8px; }
+  #canvas .bc-workspace:not(.bc-full) .bc-viewport[data-scene=plan] :is(.v10-dim-menu,#v183PlanMessage) { top:54px; }
+  #canvas .bc-workspace:not(.bc-full) .bc-main:has(.bc-viewport[data-scene=plan]:not(.v10-drawing)) .p2-context {
+    display:grid; gap:5px; flex:none; padding:5px 8px max(6px,env(safe-area-inset-bottom));
+    background:var(--bg); border-top:1px solid var(--line);
+  }
+  #canvas .p2-mobile-legend { display:flex; }
+  #canvas .p2-context .p2-actions { display:flex; align-items:center; gap:5px; min-width:0; }
+  #canvas .p2-context .p2-actions + .p2-actions { justify-content:space-between; }
+  #canvas .p2-context strong {
+    flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px;
+  }
+  #canvas .p2-context button { min-height:44px; padding:5px 8px; white-space:nowrap; font-size:13px; }
+  #canvas .bc-workspace:not(.bc-full):not(.p2-tools-open) .bc-main:has(.bc-viewport[data-scene=plan]) .bc-statusbar { display:none; }
+  #canvas .bc-workspace:not(.bc-full):has(.bc-viewport[data-scene=plan]) :is(.bc-inspector,.v11-drawer) { bottom:0; }
+}
 </style>
 
 
@@ -1147,6 +1192,7 @@ body.v182-reading #sources:not([hidden]){display:flex;flex:1;flex-direction:colu
      <div class="bc-hint" id="bcHint">拖曳移動 · 滾輪／雙指縮放 · 雙擊房間或標點聚焦</div>
     </div>
     <footer class="p2-context">
+     <div class="v183-legend p2-mobile-legend" aria-label="天花板高度圖例"><span style="--lc:#0e7490">CH260</span><span style="--lc:#2563eb">CH280</span><span style="--lc:#a16207">CH330</span><span style="--lc:#7c3aed">CH345</span></div>
      <div class="p2-actions">
       <strong id="p2CurrentRoom" aria-live="polite">全案</strong>
       <button id="p2Items" type="button" disabled>工項</button>
@@ -1634,7 +1680,7 @@ function initBoard(){
  function zoomAt(k,x=vp.clientWidth/2,y=vp.clientHeight/2){clearMapFocus(false);cameraCtl.zoom(k,x,y);}
  function focusRect(x,y,w,h,pad=18,max=3.2){const W=vp.clientWidth,H=vp.clientHeight;if(!W||!H)return;lastW=W;lastH=H;cameraCtl.fit({x,y,w,h},{w:W,h:H},{pad,top:scene.active==='plan'&&innerWidth<=850?(innerHeight<=480?48:106):innerWidth<=1050&&!drawingNav.hidden?100:58,bottom:scene.active==='plan'&&innerWidth<=850&&innerHeight>480?134:pad,max});}
  function activateGroup(id){vp.dataset.scene=id;if(id!=='roomset'){cancelFreeDrag();setFreeMode('pan',false);}if(id!=='sheetview')cancelCalibration();scene.activate(id);$('#bcCompareControls').hidden=scene.active!=='compare';renderDrawingNav();updateTabs();}
- function fitActive(){layout();const g=groupMap.get(scene.active);if(scene.active==='plan'&&innerWidth<=850){const W=vp.clientWidth,H=vp.clientHeight;if(!W||!H)return;lastW=W;lastH=H;cameraCtl.fit({x:g.x,y:g.y,w:g.w,h:g.h},{w:W,h:H},{pad:5,top:innerHeight<=480?48:106,bottom:innerHeight<=480?10:134,max:1.8});return;}if(scene.active==='roomset'){if(innerWidth<=850)fitRoomPlan();else fitRoomOverview();}else if(scene.active==='heights'){focusRect(g.x,g.y,g.w,g.h,18,1.8);}else{focusRect(g.x,g.y,g.w,g.h,18,1.8);} }
+ function fitActive(){layout();const g=groupMap.get(scene.active);if(scene.active==='plan'&&innerWidth<=850){const W=vp.clientWidth,H=vp.clientHeight;if(!W||!H)return;lastW=W;lastH=H;cameraCtl.fit({x:g.x,y:g.y,w:g.w,h:g.h},{w:W,h:H},{pad:5,top:full?(innerHeight<=480?48:106):8,bottom:full?(innerHeight<=480?10:134):8,max:1.8});return;}if(scene.active==='roomset'){if(innerWidth<=850)fitRoomPlan();else fitRoomOverview();}else if(scene.active==='heights'){focusRect(g.x,g.y,g.w,g.h,18,1.8);}else{focusRect(g.x,g.y,g.w,g.h,18,1.8);} }
  function jump(id){if(dataGroups.has(id)){if(drawerGroup===id)closeDrawer();else openDrawer(id);return;}if(!geoGroups.has(id))return;closeDrawer();clearMapFocus();if((dimCtl.mode||moveOffset)&&id!=='plan')cancelDim();closeDimMenu();activateGroup(id);fitActive();const g=groupMap.get(id);$('#bcStatusLine').textContent=g.e.querySelector('h3').textContent+' · '+g.meta.textContent;}
  function focusCard(id){const e=entries.get(id);if(!e)return false;if(e.kind==='zone'||e.kind==='feature')return focusOnMap(id,false);if(e.kind==='sheet'){openSheet(e.page);return true;}if(cardHidden.get(id))resetFilter();openDrawer(kindGroup[e.kind]);const c=cardMap.get(id);if(!c)return false;requestAnimationFrame(()=>c.scrollIntoView({block:'nearest',behavior:'instant'}));return true;}
  function setMiniVisible(on){$('#bcMiniWrap').hidden=!on;$('#bcMiniToggle').setAttribute('aria-pressed',String(on));}
@@ -1841,6 +1887,16 @@ function initBoard(){
    for (const row of $('#p2RoomList').children) {
      row.setAttribute('aria-pressed', String(row.dataset.room === selectionCtl.room));
    }
+   if (innerWidth <= 850) {
+     const list = $('#p2RoomList');
+     const row = list.querySelector('[aria-pressed="true"]');
+     if (row && list.clientWidth) {
+       const bounds = list.getBoundingClientRect();
+       const button = row.getBoundingClientRect();
+       if (button.left < bounds.left) list.scrollLeft += button.left - bounds.left - 8;
+       else if (button.right > bounds.right) list.scrollLeft += button.right - bounds.right + 8;
+     }
+   }
  }
  const roomList = $('#p2RoomList');
  for (const room of D.zones) {
@@ -1855,6 +1911,13 @@ function initBoard(){
    row.append(name, height);
    roomList.append(row);
  }
+ matchMedia('(max-width:850px)').addEventListener('change', ({matches}) => {
+   if (matches && $('#p2RoomSearch').value) {
+     $('#p2RoomSearch').value = '';
+     $('#p2RoomSearch').dispatchEvent(new Event('input'));
+   }
+   syncRoomPreview();
+ });
  $('#p2RoomSearch').addEventListener('input', (event) => {
    const query = event.target.value.trim().toLowerCase();
    let matches = 0;
@@ -1876,7 +1939,7 @@ function initBoard(){
  new MutationObserver(() => { $('#p2Zoom').textContent = $('#bcScale').textContent; })
    .observe($('#bcScale'), {childList:true, subtree:true, characterData:true});
  renderPins();filterEntries();layout();renderInspector();if(!closed)$('#bcInspectorToggle').click();jump('plan');
- if (innerWidth > 850 && D.zones.length) select('z:' + D.zones[0].id);
+ if (D.zones.length) select('z:' + D.zones[0].id);
 }
 
 // When offline file preview blocks storage, explicitly show status.
