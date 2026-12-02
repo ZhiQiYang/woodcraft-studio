@@ -1,6 +1,6 @@
 # 構作 Agent 操作說明
 
-本文件隨 v1.17.24 發布。版本與固定更新時間見 [release.json](./release.json)，機器可讀的已宣告命令見 [agent-contract.json](./agent-contract.json)。
+本文件隨 v1.17.25 發布。版本與固定更新時間見 [release.json](./release.json)，機器可讀的已宣告命令見 [agent-contract.json](./agent-contract.json)。
 
 ## 先確認你能使用哪一種操作方式
 
