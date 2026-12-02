@@ -195,10 +195,11 @@ function finishContext() {
     const $=selector=>{if(!nodes.has(selector))nodes.set(selector,element());return nodes.get(selector);};
     let busy=false,lastStatus='',serial=0;
     const generationActive=false,elevationActive=false,draw=()=>{},showNumber=String,referenceInputBusy=()=>busy;
+    const sectionInput={current:null};
     const allocateGuiEntityIds=()=>['point-'+(++serial)],status=text=>{lastStatus=text;};
     const sectionEdit={referencePathTool:{projectId:doc.projectId,kind:'create',draft:{id:'path',name:'完成面',points:[],closed:false,visible:true,locked:false},drawing:true,ortho:true,activePoint:null,dirty:false,error:'',fieldError:'',lengthRaw:'',radiusRaw:'',pointRaw:null,direction:'right',drawAxis:null,undone:[],startConstraint:null}};
   `);
-  install(state, ['finishPathNewPoint','finishPathSelectedPoint','finishPathRadiusLimit','validateFinishPathDraft','syncReferencePathTool','finishPathCacheKey','finishPathSnapshot','cacheFinishPath','finishPathRefresh','finishPathPendingLengthValid','finishPathAddPoint','finishPathCreateStart','finishPathBack','finishPathMovePoint','readFinishPathInput','finishPathDirectionVector','finishPathAddLength','finishPathSetRadius']);
+  install(state, ['finishPathHistoryState','finishPathDefinition','finishPathRecord','finishPathHistory','syncFinishPathHistoryButtons','finishPathNewPoint','finishPathSelectedPoint','finishPathRadiusLimit','validateFinishPathDraft','syncReferencePathTool','finishPathCacheKey','finishPathSnapshot','cacheFinishPath','finishPathRefresh','finishPathPendingLengthValid','finishPathAddPoint','finishPathCreateStart','finishPathBack','finishPathMovePoint','readFinishPathInput','finishPathDirectionVector','finishPathAddLength','finishPathSetRadius']);
   return state;
 }
 
