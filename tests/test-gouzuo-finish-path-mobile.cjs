@@ -67,7 +67,7 @@ function fixture() {
     function release(x,y,extra={}){const gesture=sectionInput.current,event=eventAt(x,y,{pointerType:gesture?.touch?'touch':'mouse',...extra});sectionInput.current=null;sectionInput.pointers.delete(event.pointerId);endFinishPathGesture(event,{x,y},gesture);return event;}
   `);
   const names = new Set([...uiSource.matchAll(/^  function ([A-Za-z0-9_]+)\(/gm)].map(match => match[1]).filter(name => /^finishPath/.test(name) || /FinishPath/.test(name)));
-  for (const name of ['validateFinishPathDraft', 'syncReferencePathTool', 'cacheFinishPath', 'finishModeButtons', 'cancelGesture', 'startPinch']) names.add(name);
+  for (const name of ['referencePendingDrafts', 'ensureReferenceRecoveryCheckpoint', 'validateFinishPathDraft', 'syncReferencePathTool', 'cacheFinishPath', 'finishModeButtons', 'cancelGesture', 'startPinch']) names.add(name);
   // The commit boundary is observable here; no substitute geometry is used.
   run(state, [...names].map(shippedFunction).join('\n'));
   if (!names.has('handleFinishPathDoubleClick')) {
