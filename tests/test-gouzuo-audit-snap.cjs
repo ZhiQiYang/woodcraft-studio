@@ -1,0 +1,305 @@
+'use strict';
+// Exercise the shipped camera and placement functions. DOM seams only stand in
+// for controls and rendering; coordinates and fit/reframe calculations are native.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const html = fs.readFileSync(process.env.GOUZUO_TEST_HTML || path.join(__dirname,'../public/apps/gouzuo/index.html'),'utf8');
+const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+const commandIndex = scripts.findIndex(match=>/id="gouzuo-command-core"/.test(match[1]));
+const native = scripts.slice(2,commandIndex+1).map(match=>new vm.Script(match[2]));
+const ui = scripts.find(match=>match[2].includes('/* Two-dimensional measurement picks.'))[2];
+const controllerStart=ui.indexOf('/* SectionEditorController');
+const controller=new vm.Script(ui.slice(controllerStart,ui.indexOf('\n',ui.indexOf('})(typeof window',controllerStart))));
+function shippedFunction(name) {
+  const found = new RegExp('^  function '+name+'\\(','m').exec(ui);
+  assert(found,'shipped function exists: '+name);
+  let end=ui.indexOf('\n',found.index);
+  while(end>=0) {
+    const candidate=ui.slice(found.index,end);
+    try { new vm.Script('('+candidate+')'); return candidate; }
+    catch { end=ui.indexOf('\n',end+1); }
+  }
+  throw Error('Cannot extract '+name);
+}
+function run(state,code) { return vm.runInContext(code,state); }
+function install(state,names) { run(state,names.map(shippedFunction).join('\n')); }
+function fixture() {
+  const state={console,assert,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,Blob,btoa,crypto:crypto.webcrypto};
+  state.window=state;vm.createContext(state);
+  for(const script of native)script.runInContext(state);
+  controller.runInContext(state);
+  run(state,`
+    const C=WoodCore,R=WoodRender,V=WoodView,M=GouzuoCameraMath;
+    let doc=C.makeDocument('free',{projectId:'audit-snap'});
+    const sectionView={camera:{x:0,y:390,scale:1},size:{width:390,height:390},fitScale:.01,navigationMode:'detail',scope:'custom',referenceId:null,customView:null};
+    const sectionEditor=new GouzuoSectionEditor.SectionEditorController(),sectionEdit=sectionEditor.state;
+    const generationActive=false,elevationActive=false;
+    let target={id:'wall',name:'左 RC 牆',x:-180,y:0,w:180,h:2800},lastStatus='';
+    const nodes=new Map();
+    function element(){const classes=new Set();return {textContent:'',value:'',title:'',elements:{},classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name);},contains:name=>classes.has(name)},setAttribute(name,value){this[name]=String(value);},getAttribute(name){return this[name];}};}
+    function $(selector){if(!nodes.has(selector))nodes.set(selector,element());return nodes.get(selector);}
+    const showNumber=String,status=message=>{lastStatus=message;};
+    function placementTarget(){return target;}function placementTargetLabel(object){return object.name;}
+    function refreshMaterialPlacement(){}function clearSnapState(){}
+    const syncMaterialPlacementControls=()=>{},syncMobilePlacementBar=()=>{},syncViewControls=()=>{},canvasCursor=()=>{},draw=()=>{};
+    const validateViewChange=()=>true,cancelRegionZoom=()=>{},cancelGesture=()=>{};
+    const cameraNavigationOptions=()=>({navigation:sectionView.navigationMode,environmentDisplay:'boundary',editorTop:8});
+    const visibleCanvasRegions=()=>[{left:0,right:sectionView.size.width,top:8,bottom:sectionView.size.height}];
+    const constructionReferences=()=>[],floatingPanelRect=()=>null;
+    function addMaterial(id,x,y,w,h,extras={}){doc=C.createMaterial(doc,{id,name:id,kind:'wood',x,y,w,h,anchorY:'free',bottom:0,top:0,...extras});return C.getObject(doc,id);}
+  `);
+  return state;
+}
+const cameraFunctions=['rememberMaterialFocusPoint','mobileMaterialFocusAnchor','mobileMaterialCloseCamera','focusMobileSelectionClose',
+  'focusMobilePlacementCandidate','rememberConstructionView','clearPlacementCameraPointer','constrainView','rememberCustomCamera',
+  'detailSafeRegions','hasCustomView','detailBoundsCamera','alignDetailToVisibleReferences','reframeViewAfterLayout'];
+function nativePlacementFixture(){
+  const state=fixture();install(state,[...cameraFunctions,'refreshMaterialPlacement','placementTarget','placementTargetLabel',
+    'activePlacementFields','placementFieldsValid','snapPosition','snapDescription','reconcileSnapState','clearSnapState',
+    'translateMaterialRoots','constrainPlacementCandidate','placementContactLabel','constrainMaterialDrag','boundaryLimitedSegment',
+    'updateQuickPlacementGapFromPointer','placementCenterFromPointer','updateMaterialPointer']);
+  run(state,`
+    const rcSectionZ=0,presets=[],sectionInput={current:null},panelBody={querySelector:()=>null};
+    const sides={left:'左側',right:'右側',top:'上側',bottom:'下側'};
+    function placementPoint(event){const point={x:event.clientX,y:event.clientY};return {point,inside:point.x>=0&&point.x<=sectionView.size.width&&point.y>=0&&point.y<=sectionView.size.height};}
+    function pendingBoard({x=100,y=200,w=6,h=1830,...patch}={}){
+      const draft={name:'待放薄板',kind:'board',w,h,anchorY:'free',bottom:0,top:0,targetId:'',side:'right',gap:0,keepFollow:true,zStart:0,zLength:915,...patch};
+      sectionEdit.placement={draft,index:-1,identityLocked:true,previewId:'pending',fieldValues:{},fieldErrors:{},visible:true,
+        point:R.worldToScreen({x:x+w/2,y:y+h/2},sectionView.camera),client:null,touch:true,inheritAlong:false};
+      refreshMaterialPlacement();assert.equal(sectionEdit.placement.valid,true,sectionEdit.placement.error);return sectionEdit.placement;
+    }
+    function touchWorld(world,type='pointerdown',pointerId=1){const point=R.worldToScreen(world,sectionView.camera);updateMaterialPointer({type,pointerId,pointerType:'touch',clientX:point.x,clientY:point.y,altKey:false});}
+  `);return state;
+}
+
+test('an explicit reference gap survives later touch repositioning',()=>{
+  const state=fixture();
+  install(state,['setMobilePlacementGap','updateQuickPlacementGapFromPointer','resetMobilePlacementPositionCache']);
+  run(state,`
+    sectionEdit.placement={draft:{w:27,h:33,gap:0,side:'right'},fieldValues:{},fieldErrors:{},pointerAdjustsGap:true,client:{},point:{x:100,y:100},visible:true};
+    const before=JSON.stringify(doc);
+    assert.equal(setMobilePlacementGap('3'),true);
+    assert.equal(sectionEdit.placement.pointerAdjustsGap,false);
+    for(const point of [{x:100,y:100},{x:220,y:250},{x:10,y:360}]) {
+      sectionEdit.placement.point=point;updateQuickPlacementGapFromPointer();
+      assert.equal(sectionEdit.placement.draft.gap,3);
+      assert.equal(sectionEdit.placement.fieldValues.gap,'3');
+    }
+    assert.equal(JSON.stringify(doc),before,'view/preview settings do not commit geometry');
+  `);
+});
+
+test('an invalid gap cannot silently change the distance or drag policy',()=>{
+  const state=fixture();install(state,['setMobilePlacementGap','resetMobilePlacementPositionCache']);
+  run(state,`
+    sectionEdit.placement={draft:{w:27,h:33,gap:5,side:'right'},fieldValues:{gap:'5'},fieldErrors:{},pointerAdjustsGap:true,valid:true};
+    assert.equal(setMobilePlacementGap('-2'),false);
+    assert.equal(sectionEdit.placement.draft.gap,5);
+    assert.equal(sectionEdit.placement.pointerAdjustsGap,true);
+    assert.equal(sectionEdit.placement.valid,false);
+    assert.match(sectionEdit.placement.fieldErrors.gap,/不能小於/);
+  `);
+});
+
+test('the full positioning form preserves an edited gap without locking an unchanged flush',()=>{
+  const state=fixture();install(state,['updateQuickPlacementGapFromPointer']);
+  run(state,`
+    const editor=new GouzuoSectionEditor.SectionEditorController();
+    const p={draft:{w:27,h:33,gap:0,targetId:'wall',side:'right',anchorY:'free'},fieldValues:{gap:'0'},fieldErrors:{},pointerAdjustsGap:true};
+    editor.state.placement=p;sectionEdit.placement=p;
+    editor.editPlacementField(doc,{name:'gap',value:'0'},{right:'右側'},String);
+    assert.equal(p.pointerAdjustsGap,true,'automatic unchanged flush does not add a constraint');
+    editor.editPlacementField(doc,{name:'gap',value:'3.25'},{right:'右側'},String);
+    assert.equal(p.pointerAdjustsGap,false,'an edited exact gap owns that axis');
+    for(const point of [{x:100,y:100},{x:220,y:250}]) {p.point=point;updateQuickPlacementGapFromPointer();assert.equal(p.draft.gap,3.25);}
+    p.pointerAdjustsGap=true;
+    assert.throws(()=>editor.editPlacementField(doc,{name:'gap',value:'invalid'},{right:'右側'},String));
+    assert.equal(p.draft.gap,3.25);assert.equal(p.pointerAdjustsGap,true,'a rejected field cannot change the drag policy');
+  `);
+});
+
+test('near view follows the touched part after material translation, without editing geometry',()=>{
+  const state=fixture();install(state,cameraFunctions);
+  run(state,`
+    let board=addMaterial('long-board',100,0,6,1830);
+    const touched={x:103,y:1700};
+    rememberMaterialFocusPoint(board,R.worldToScreen(touched,sectionView.camera));
+    const before=JSON.stringify(doc);
+    assert.deepEqual(mobileMaterialFocusAnchor(board),touched);
+    assert.equal(focusMobileSelectionClose([board.id]),true);
+    const visible=R.worldToScreen(touched,sectionView.camera);
+    assert(visible.x>=0&&visible.x<=sectionView.size.width);
+    assert(visible.y>=0&&visible.y<=sectionView.size.height,'far end of a floor-length board stays in view');
+    assert(board.w*sectionView.camera.scale>=64,'thin dimension is readable');
+    assert.equal(JSON.stringify(doc),before);
+    const moved={...board,x:300,y:200};
+    assert.deepEqual(mobileMaterialFocusAnchor(moved),{x:303,y:1900});
+  `);
+});
+
+test('near view prefers a real material contact when no point was selected',()=>{
+  const state=fixture();install(state,cameraFunctions);
+  run(state,`
+    const board=addMaterial('board',100,100,600,6);
+    addMaterial('support',100,67,27,33);
+    sectionEdit.lastMaterialFocusPoint={projectId:'another-project',id:board.id,x:1,y:1};
+    const anchor=mobileMaterialFocusAnchor(board);
+    assert.equal(anchor.y,100);
+    assert(anchor.x>=100&&anchor.x<=127,'chosen point is on the physical support contact');
+    const distant={...board,id:'free-board',x:2000,y:2000};
+    const fallback=mobileMaterialFocusAnchor(distant);
+    assert(fallback.x>=2000&&fallback.x<=2600&&fallback.y>=2000&&fallback.y<=2006);
+  `);
+});
+
+test('near view replaces old custom bounds before a panel or orientation resize',()=>{
+  const state=fixture();install(state,cameraFunctions);
+  run(state,`
+    const board=addMaterial('board',100,100,6,1830),point={x:103,y:1500};
+    sectionView.customView={projectId:doc.projectId,navigation:'detail',bounds:{left:2000,right:2400,bottom:0,top:400}};
+    rememberMaterialFocusPoint(board,R.worldToScreen(point,sectionView.camera));
+    focusMobileSelectionClose([board.id]);
+    assert(sectionView.customView.bounds.left<point.x&&sectionView.customView.bounds.right>point.x);
+    const old={...sectionView.size};sectionView.size={width:680,height:260};
+    reframeViewAfterLayout(old);
+    const screen=R.worldToScreen(point,sectionView.camera);
+    assert(screen.x>=0&&screen.x<=680&&screen.y>=0&&screen.y<=260,'the chosen point survives layout reflow');
+  `);
+});
+
+test('preview close-up exposes a thin board and preserves its world-space placement',()=>{
+  const state=fixture();install(state,cameraFunctions);
+  run(state,`
+    const material={id:'preview',name:'board',role:'material',kind:'board',x:100,y:200,w:6,h:1830,anchorY:'free'};
+    sectionEdit.placement={material,draft:{...material},visible:true,point:R.worldToScreen({x:103,y:1115},sectionView.camera),client:null};
+    const before=JSON.stringify(material);
+    sectionView.customView={projectId:doc.projectId,navigation:'detail',bounds:{left:2000,right:2400,bottom:0,top:400}};
+    focusMobilePlacementCandidate();
+    assert(material.w*sectionView.camera.scale>=64);
+    assert.equal(JSON.stringify(material),before);
+    assert.deepEqual(R.screenToWorld(sectionEdit.placement.point,sectionView.camera),{x:103,y:1115});
+    assert(sectionView.customView.bounds.left<106&&sectionView.customView.bounds.right>100);
+  `);
+});
+
+test('native refresh preserves close-up geometry across free, anchored, followed, snapped and constrained previews',()=>{
+  const scenarios=[
+    {name:'free',fields:{x:100,y:200,w:6,h:1830}},
+    {name:'floor',fields:{x:100,y:0,w:6,h:1830,anchorY:'floor'}},
+    {name:'stretch',fields:{x:100,y:0,w:6,h:1200,anchorY:'stretch',bottom:50,top:50}},
+    {name:'right-follow',support:true,fields:{x:100,y:80,w:6,h:600,targetId:'support',side:'right',gap:3.25}},
+    {name:'top-follow',support:true,fields:{x:100,y:80,w:600,h:6,targetId:'support',side:'top',gap:3.25}},
+    {name:'inherited-follow',support:true,inheritAlong:true,fields:{x:100,y:80,w:6,h:600,targetId:'support',side:'right'}},
+    {name:'collision-corrected',support:true,fields:{x:80,y:120,w:50,h:90}},
+    {name:'already-snapped',support:true,client:true,fields:{x:132,y:110,w:6,h:150}}
+  ];
+  for(const scenario of scenarios){
+    const state=nativePlacementFixture();state.scenario=scenario;
+    run(state,`
+      if(scenario.support)addMaterial('support',100,100,27,33);
+      const p=pendingBoard(scenario.fields);
+      if(scenario.inheritAlong)p.inheritAlong=true;
+      if(scenario.client)p.client={x:p.point.x,y:p.point.y};
+      refreshMaterialPlacement();assert.equal(p.valid,true,p.error);
+      const before=C.clone(p.material),documentBefore=JSON.stringify(doc);
+      focusMobilePlacementCandidate();
+      assert.equal(p.valid,true,scenario.name+': '+p.error);
+      assert.deepEqual(p.material,before,scenario.name+': native refresh must preserve the actual resolved material');
+      assert.equal(JSON.stringify(doc),documentBefore);
+    `);
+  }
+});
+
+test('focus then touch keeps the grabbed end of a long board instead of jumping its centre to the finger',()=>{
+  const state=nativePlacementFixture();
+  run(state,`
+    const p=pendingBoard(),documentBefore=JSON.stringify(doc),before=JSON.stringify(p.material);
+    focusMobilePlacementCandidate();
+    touchWorld({x:103,y:210});
+    assert(p.touchGrip,'touch on the visible board begins a relative grab');
+    assert.equal(JSON.stringify(p.material),before,'initial contact must not shift the board by half its length');
+    touchWorld({x:104,y:211},'pointermove');
+    assert.equal(p.material.x,101);assert.equal(p.material.y,201);
+    const moved=JSON.stringify(p.material);refreshMaterialPlacement();
+    touchWorld({x:104,y:211},'pointerup');refreshMaterialPlacement();
+    assert.equal(JSON.stringify(p.material),moved,'render and release must not apply the grab offset twice');
+    assert.equal(JSON.stringify(doc),documentBefore,'touch preview does not commit geometry');
+  `);
+});
+
+test('a close-up touch keeps an exact followed gap while moving the free axis',()=>{
+  const state=nativePlacementFixture();
+  run(state,`
+    addMaterial('support',100,100,27,33);
+    const p=pendingBoard({x:130.25,y:100,targetId:'support',side:'right',gap:3.25});p.pointerAdjustsGap=false;
+    focusMobilePlacementCandidate();touchWorld({x:133.25,y:190});
+    assert.equal(p.material.x,130.25);assert.equal(p.material.y,100);
+    touchWorld({x:133.75,y:192},'pointermove');
+    assert.equal(p.material.x,130.25);assert.equal(p.material.y,102);
+    assert.equal(p.draft.gap,3.25);assert.equal(p.material.follow.gap,3.25);
+    assert.equal(p.valid,true,p.error);
+  `);
+});
+
+test('close-up grabbing still uses native magnetic acquisition and release',()=>{
+  const state=nativePlacementFixture();
+  run(state,`
+    addMaterial('support',107,200,27,33);
+    const p=pendingBoard({x:100.6,y:200});focusMobilePlacementCandidate();
+    touchWorld({x:103.6,y:210});
+    assert.equal(p.material.x,101,'the material outer edge acquires the nearby support');
+    assert(p.guides.some(guide=>guide.targetId==='support'&&guide.axis==='x'));
+    touchWorld({x:103.8,y:210},'pointermove');assert.equal(p.material.x,101,'small motion retains the acquired edge');
+    touchWorld({x:101.6,y:210},'pointermove');assert.equal(p.material.x,98.6,'deliberately moving away releases it');
+    assert.equal(p.material.y,200);assert.equal(p.valid,true,p.error);
+  `);
+});
+
+test('close-up grabbing retains native contact clipping instead of passing through a neighbor',()=>{
+  const state=nativePlacementFixture();
+  run(state,`
+    addMaterial('neighbor',110,200,27,33);
+    const p=pendingBoard();focusMobilePlacementCandidate();touchWorld({x:103,y:210});
+    touchWorld({x:113,y:210},'pointermove');
+    assert.equal(p.material.x,104,'6 mm board stops at the neighbor left edge at 110 mm');
+    assert.equal(p.material.y,200);assert.equal(p.valid,true,p.error);assert.equal(p.constrained,true);
+    const candidate=C.clone(doc);candidate.objects.push(C.clone(p.material));C.resolve(candidate);C.assertSolidTransition(doc,candidate);
+    const before=JSON.stringify(p.material);touchWorld({x:113,y:210},'pointerup');
+    assert.equal(JSON.stringify(p.material),before,'release does not slide a second time around the contact');
+  `);
+});
+
+test('cancelled close-up gestures keep the current world preview and a new empty-area touch uses ordinary placement',()=>{
+  const state=nativePlacementFixture();
+  run(state,`
+    const p=pendingBoard();focusMobilePlacementCandidate();touchWorld({x:103,y:210});
+    touchWorld({x:104,y:211},'pointermove');const before=JSON.stringify(p.material);
+    sectionEditor.cancelMaterialDrop();assert.equal(p.touchGrip,null);assert.equal(p.client,null);
+    refreshMaterialPlacement();assert.equal(JSON.stringify(p.material),before,'cancelling clears the physical pointer while retaining the logical centre');
+    const empty={x:10,y:10},world=R.screenToWorld(empty,sectionView.camera);
+    updateMaterialPointer({type:'pointerdown',pointerId:2,pointerType:'touch',clientX:empty.x,clientY:empty.y,altKey:false});
+    assert.equal(p.touchGrip,null,'an empty-area touch must not inherit a previous finger offset');
+    assert(Math.abs(p.material.x+p.material.w/2-world.x)<.011);
+    assert(Math.abs(p.material.y+p.material.h/2-world.y)<.011);
+  `);
+});
+
+test('the persistent phone snap control reflects the same state as desktop',()=>{
+  const state=fixture();install(state,['syncSnapTool']);
+  run(state,`
+    for(const enabled of [true,false,true]) {
+      sectionEdit.snapOn=enabled;syncSnapTool();
+      assert.equal($('#snap').getAttribute('aria-pressed'),String(enabled));
+      assert.equal($('#mobileSnap').getAttribute('aria-pressed'),String(enabled));
+      assert.equal($('#mobileSnap').textContent,enabled?'吸附開':'吸附關');
+      assert.match($('#mobileSnap').getAttribute('aria-label'),enabled?/開啟，點按關閉/:/關閉，點按開啟/);
+    }
+  `);
+  assert.match(ui,/\$\("#mobileSnap"\)\.onclick = toggleSnap;/,'both controls invoke the existing snap command');
+  const caption=html.slice(html.indexOf('<div class="canvas-caption" id="canvasCaption">'),html.indexOf('<div id="mobilePlacementBar"'));
+  assert.match(caption,/<div class="canvas-caption-main">[\s\S]*id="viewModeOpen"[\s\S]*<\/div>\s*<button id="mobileSnap"/);
+});
