@@ -199,7 +199,7 @@ function finishContext() {
     const allocateGuiEntityIds=()=>['point-'+(++serial)],status=text=>{lastStatus=text;};
     const sectionEdit={referencePathTool:{projectId:doc.projectId,kind:'create',draft:{id:'path',name:'完成面',points:[],closed:false,visible:true,locked:false},drawing:true,ortho:true,activePoint:null,dirty:false,error:'',fieldError:'',lengthRaw:'',radiusRaw:'',pointRaw:null,direction:'right',drawAxis:null,undone:[],startConstraint:null}};
   `);
-  install(state, ['finishPathHistoryState','finishPathDefinition','finishPathRecord','finishPathHistory','syncFinishPathHistoryButtons','finishPathNewPoint','finishPathSelectedPoint','finishPathRadiusLimit','validateFinishPathDraft','syncReferencePathTool','finishPathCacheKey','finishPathSnapshot','cacheFinishPath','finishPathRefresh','finishPathPendingLengthValid','finishPathAddPoint','finishPathCreateStart','finishPathBack','finishPathMovePoint','readFinishPathInput','finishPathDirectionVector','finishPathAddLength','finishPathSetRadius']);
+  install(state, ['referencePendingDrafts','ensureReferenceRecoveryCheckpoint','finishPathHistoryState','finishPathDefinition','finishPathRecord','finishPathHistory','syncFinishPathHistoryButtons','finishPathNewPoint','finishPathSelectedPoint','finishPathRadiusLimit','validateFinishPathDraft','syncReferencePathTool','finishPathCacheKey','finishPathDraftPending','readFinishPathCache','writeFinishPathCache','clearFinishPathCache','finishPathSnapshot','cacheFinishPath','finishPathRefresh','finishPathPendingLengthValid','finishPathAddPoint','finishPathCreateStart','finishPathBack','finishPathMovePoint','readFinishPathInput','finishPathDirectionVector','finishPathAddLength','finishPathSetRadius']);
   return state;
 }
 
