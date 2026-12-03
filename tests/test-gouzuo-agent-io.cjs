@@ -12,9 +12,9 @@ function interactive(f){f.run(`
  `);}
 function exportsFixture(){
  const f=make();
- const names=['hasPendingDocumentEdit','outputPendingItems','outputPendingNoticeMarkup','requestOutputReferenceChoice','markOutputBackup','saveJSON','saveCommittedJSON','saveHTML','saveCommittedHTML'];
+ const names=['hasPendingDocumentEdit','finishPathCacheKey','readFinishPathCache','finishPathDraftPending','referencePendingDrafts','resumePendingReference','outputPendingItems','outputPendingNoticeMarkup','requestOutputReferenceChoice','markOutputBackup','saveJSON','saveCommittedJSON','saveHTML','saveCommittedHTML'];
  for(const name of names)if(f.source.includes('function '+name+'('))f.run(f.actual(name));
- f.run(`const downloads=[],backups=[];function cancelGesture(){}function generationIOActive(){return false;}function showDownload(blob,name,message){downloads.push({blob,name,message});}draftController.markBackup=value=>backups.push(C.clone(value));`);
+ f.run(`const downloads=[],backups=[];nodes.set('dialogBody',{querySelectorAll:()=>[]});function cancelGesture(){}function generationIOActive(){return false;}function showDownload(blob,name,message){downloads.push({blob,name,message});}draftController.markBackup=value=>backups.push(C.clone(value));`);
  return f;
 }
 function pendingPath(f){f.run(`sectionEdit.referencePathTool={projectId:doc.projectId,kind:'create',dirty:true,drawing:false,error:'',fieldError:'',lengthRaw:'',radiusRaw:'',pointRaw:null,draft:{id:'pending-outline',name:'待套用輪廓',points:[{id:'p1',x:0,y:1200},{id:'p2',x:100,y:1200}],closed:false,visible:true,locked:false}};`);}
