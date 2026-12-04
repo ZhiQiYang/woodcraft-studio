@@ -15,7 +15,7 @@ const ui = scripts.find(match=>match[2].includes('/* Two-dimensional measurement
 const controllerStart=ui.indexOf('/* SectionEditorController');
 const controller=new vm.Script(ui.slice(controllerStart,ui.indexOf('\n',ui.indexOf('})(typeof window',controllerStart))));
 function shippedFunction(name) {
-  const found = new RegExp('^  function '+name+'\\(','m').exec(ui);
+  const found = new RegExp('^  (?:async )?function '+name+'\\(','m').exec(ui);
   assert(found,'shipped function exists: '+name);
   let end=ui.indexOf('\n',found.index);
   while(end>=0) {
@@ -27,6 +27,17 @@ function shippedFunction(name) {
 }
 function run(state,code) { return vm.runInContext(code,state); }
 function install(state,names) { run(state,names.map(shippedFunction).join('\n')); }
+function installListener(state,marker,after=0) {
+  const start=ui.indexOf(marker,after);
+  assert(start>=0,'missing event registration: '+marker);
+  for(let end=ui.indexOf(');',start);end>=0;end=ui.indexOf(');',end+2)){
+    const source=ui.slice(start,end+2);
+    let registration;
+    try { registration=new vm.Script(source); } catch { continue; }
+    registration.runInContext(state);return;
+  }
+  throw Error('incomplete event registration: '+marker);
+}
 function fixture() {
   const state={console,assert,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,Blob,btoa,crypto:crypto.webcrypto};
   state.window=state;vm.createContext(state);
@@ -303,3 +314,201 @@ test('the persistent phone snap control reflects the same state as desktop',()=>
   const caption=html.slice(html.indexOf('<div class="canvas-caption" id="canvasCaption">'),html.indexOf('<div id="mobilePlacementBar"'));
   assert.match(caption,/<div class="canvas-caption-main">[\s\S]*id="viewModeOpen"[\s\S]*<\/div>\s*<button id="mobileSnap"/);
 });
+
+// Run the shipped pointer handlers and placement controller against the same
+// document command runtime that supplies material.create and undo/redo.
+function placementWorkflowFixture(pointerType) {
+  const state = nativePlacementFixture();
+  state.pointerType = pointerType;
+  state.performance = performance;
+  install(state, ['beginMaterialPlacement','finishMaterialPlacement','cancelMaterialDrop','placementSizeAxis',
+    'initialPlacementPoint','flushMaterialPlacementForm','updateMaterialPlacementFieldInternal',
+    'placementResolvedSnapDecision','materialCreateCommandArgs','projectUsedIds','allocateGuiEntityIds',
+    'commitMaterialPlacement','handleCanvasPointerUp','guardPlacementRelease']);
+  run(state, `
+    const CMD=GouzuoCommand, store=CMD.createDocumentRuntime({document:doc}), prefs={};
+    const placementNumericFields=GouzuoSectionEditor.placementNumericFields;
+    const svg={focus(){},style:{},getBoundingClientRect:()=>({left:0,top:0}),addEventListener(type,fn){this[type]=fn;}};
+    const shortcutController={spaceFor:()=>false}, rcEdit=null, regionZoom=null;
+    const hitObjects=()=>[],hitEnvironment=()=>null;
+    const beginMaterialResizeGesture=()=>false,beginFinishPathDrawingGesture=()=>false;
+    const flushGeometryEdit=()=>true,flushPlacementSizeInput=()=>true,layout=()=>{},renderPanel=()=>{},syncModeTools=()=>{};
+    function mobilePlacementViewport(){return pointerType==='touch';}
+    function showError(message){throw Error(message);}
+    function select(ids){sectionEdit.selected=[...ids];}
+    function localPoint(event){return {x:event.clientX,y:event.clientY};}
+    let commandSerial=0;
+    function runGuiCommandSync(op,args) {
+      const command=CMD.createCommand(op,args,{commandId:'placement-test-'+(++commandSerial)});
+      const result=store.executeBatch([command]);
+      assert.equal(result.ok,true,JSON.stringify(result.error));doc=store.snapshot().document;return result;
+    }
+    sectionInput.pointers=new Map();
+    sectionInput.track=(_,event,point)=>sectionInput.pointers.set(event.pointerId,point);
+    sectionInput.release=(_,id)=>sectionInput.pointers.delete(id);
+    function event(type,x,y){return {type,button:0,clientX:x,clientY:y,pointerId:7,pointerType,
+      target:{closest:()=>null},preventDefault(){}};}
+    async function drop(x,y,releaseX=x,releaseY=y){
+      svg.pointerdown(event('pointerdown',x,y));await handleCanvasPointerUp(event('pointerup',releaseX,releaseY));
+    }
+    function editHeight(value){return updateMaterialPlacementFieldInternal({name:'h',value,dataset:{}});}
+    const materials=()=>doc.objects.filter(object=>!C.isEnvironment(object));
+    const revision=()=>CMD.documentHash(doc);
+    const originalRevision=revision(), originalCamera={...sectionView.camera};
+    sectionEdit.snapOn=false;
+    presets.push({name:'角材 27 × 33',kind:'wood',w:27,h:33});
+    nodes.set('#placementForm',null);
+  `);
+  installListener(state,'  svg.addEventListener("pointerdown", (e) => {');
+  return state;
+}
+
+for (const pointerType of ['mouse','touch']) {
+  test(pointerType+' canvas drop creates one selected piece, keeps the view and undoes in one step', async () => {
+    const state = placementWorkflowFixture(pointerType);
+    await run(state, `(async () => {
+      assert.equal(beginMaterialPlacement(0),true);
+      await drop(90,120,100,130);
+      assert.equal(materials().length,1);
+      const placed=materials()[0],center=R.screenToWorld({x:100,y:130},originalCamera);
+      assert.equal(placed.x+placed.w/2,center.x);assert.equal(placed.y+placed.h/2,center.y);
+      assert.deepEqual(sectionEdit.selected,[placed.id]);
+      assert.equal(sectionEdit.placement,null);assert.equal(sectionEdit.mode,'select');
+      assert.deepEqual(sectionView.camera,originalCamera);
+      await handleCanvasPointerUp(event('pointerup',100,130));
+      assert.equal(store.snapshot().history.length,1);
+      runGuiCommandSync('history.undo',{steps:1});assert.equal(revision(),originalRevision);
+      runGuiCommandSync('history.redo',{steps:1});assert.equal(materials()[0].id,placed.id);
+    })()`);
+  });
+}
+
+test('invalid size and an off-canvas release keep the draft editable with no history entry',async () => {
+  const state=placementWorkflowFixture('touch');
+  await run(state,`(async () => {
+    beginMaterialPlacement(0);
+    assert.equal(editHeight('-5'),false);await drop(80,90);
+    assert.equal(revision(),originalRevision);assert.equal(sectionEdit.mode,'place');
+    assert.equal(sectionEdit.placement.fieldValues.h,'-5');
+    assert(sectionEdit.placement.fieldErrors.h);
+    assert.equal(editHeight('60'),true);await drop(80,90,-20,90);
+    assert.equal(revision(),originalRevision);assert.equal(store.snapshot().history.length,0);
+    assert.equal(sectionEdit.placement.draft.h,60);
+    await drop(80,90);assert.equal(materials().length,1);assert.equal(materials()[0].h,60);
+    assert.equal(store.snapshot().history.length,1);assert.equal(sectionEdit.placement,null);
+  })()`);
+});
+
+function installRepeatControl(state) {
+  install(state,['togglePlacementRepeat','syncMobileMaterialShelf']);
+  run(state,`
+    const mobileMaterialShelf={hidden:true,addEventListener(type,handler){this[type]=handler;}};
+    const seedError=null,footer=element(),document={querySelector:()=>footer};
+    // The shelf is already built. Keep its real visibility and button state updates.
+    const buildMobileMaterialShelf=()=>{},requestAnimationFrame=()=>{},revealActiveShelfMaterial=()=>{};
+    const strip=$('#mobileMaterialStrip');
+    strip.dataset={signature:JSON.stringify(presets.map(p=>[p.name,p.kind,p.w,p.h]))};strip.querySelectorAll=()=>[];
+    const repeatButton=$('#placementRepeat');
+    function clickRepeat(){
+      syncMobileMaterialShelf();assert.equal(repeatButton.hidden,false);
+      mobileMaterialShelf.click({target:{closest:selector=>selector==='#placementRepeat'?repeatButton:null}});
+      syncMobileMaterialShelf();
+    }
+  `);
+  installListener(state,'  mobileMaterialShelf.addEventListener("click", event => {');
+}
+
+function installCatalogueClicks(state) {
+  install(state,['runPlacementBegin','placementBeginEntry']);
+  run(state,`
+    const captured={};
+    window.addEventListener=(type,handler)=>{captured[type]=handler;};
+    panelBody.addEventListener=(type,handler)=>{panelBody[type]=handler;};
+    const runDocumentCommand=runGuiCommandSync;
+    runGuiCommandSync=(op,args)=>op==='placement.begin'
+      ? beginMaterialPlacement(args.presetIndex,args.fromDrag)
+      : runDocumentCommand(op,args);
+    const card={dataset:{preset:'0'},matches:()=>false,hasAttribute:()=>false};
+    function catalogueClick(detail,pointerType='') {
+      let consumed=false;
+      const click={detail,pointerType,target:{closest:selector=>selector==='button'?card:null},
+        preventDefault(){},stopImmediatePropagation(){consumed=true;}};
+      captured.click(click);if(!consumed)panelBody.click(click);
+      return consumed;
+    }
+  `);
+  const after=ui.indexOf('  function guardPlacementRelease(');
+  installListener(state,'  window.addEventListener("pointerdown",',after);
+  installListener(state,'  window.addEventListener("click",',after);
+  installListener(state,'  panelBody.addEventListener("click", (e) => {');
+}
+
+test('keyboard activation on a desktop catalogue card starts a single placement without a pointerdown',async () => {
+  const state=placementWorkflowFixture('mouse');
+  installCatalogueClicks(state);
+  await run(state,`(async () => {
+    assert.equal(catalogueClick(0),false);assert.equal(sectionEdit.mode,'place');
+    assert.equal(revision(),originalRevision);await drop(90,110);
+    assert.equal(materials().length,1);assert.equal(sectionEdit.mode,'select');
+  })()`);
+});
+
+test('a compatibility click following a touch drop cannot reactivate a catalogue card',async () => {
+  const state=placementWorkflowFixture('touch');
+  installCatalogueClicks(state);
+  await run(state,`(async () => {
+    beginMaterialPlacement(0);await drop(80,100);
+    assert.equal(catalogueClick(1,'touch'),true);
+    assert.equal(sectionEdit.placement,null);assert.equal(materials().length,1);
+    captured.pointerdown(event('pointerdown',10,10));assert.equal(catalogueClick(1,'touch'),false);
+    assert.equal(sectionEdit.mode,'place');assert.equal(materials().length,1);
+  })()`);
+});
+
+test('the touch placement bar distinguishes a successful repeat drop from a rejected size',async () => {
+  const state=placementWorkflowFixture('touch');
+  installRepeatControl(state);
+  run(state,`
+    const mobilePlacementBar={dataset:{}},buildMobilePlacementBar=()=>{},mobilePlacementPresetDefinitions=()=>[];
+    const palette=$('#mobilePlacementPresets');palette.dataset={signature:'[]'};palette.querySelectorAll=()=>[];
+    const updateBar=${shippedFunction('syncMobilePlacementBar')};
+  `);
+  await run(state,`(async () => {
+    beginMaterialPlacement(0);clickRepeat();await drop(90,90);updateBar();
+    assert.equal(mobilePlacementBar.hidden,false);
+    assert.match($('#mobilePlacementState').textContent,/另[一個]*位置|下一[件個點]/);
+    assert.doesNotMatch($('#mobilePlacementState').textContent,/修正/);
+    assert.equal($('#mobilePlacementDrop').disabled,true);
+    assert.equal(editHeight('-3'),false);updateBar();
+    assert.equal($('#mobilePlacementState').textContent,sectionEdit.placement.fieldErrors.h);
+  })()`);
+});
+
+for (const pointerType of ['mouse','touch']) {
+  test(pointerType+' repeat control places at distinct locations, stops on request and preserves one undo per piece',async () => {
+    const state=placementWorkflowFixture(pointerType);
+    installRepeatControl(state);
+    await run(state,`(async () => {
+      beginMaterialPlacement(0);syncMobileMaterialShelf();
+      assert.equal(repeatButton.getAttribute('aria-pressed'),'false');
+      clickRepeat();assert.equal(repeatButton.getAttribute('aria-pressed'),'true');
+      assert.equal(revision(),originalRevision);
+      await drop(65,90);
+      assert.equal(materials().length,1);const firstRevision=revision(),firstId=materials()[0].id;
+      await drop(65,90);assert.equal(revision(),firstRevision);
+      assert.equal(store.snapshot().history.length,1);
+      await drop(180,90);
+      assert.equal(materials().length,2);assert.equal(sectionEdit.mode,'place');
+      const secondRevision=revision();
+      clickRepeat();assert.equal(repeatButton.getAttribute('aria-pressed'),'false');
+      assert.equal(revision(),secondRevision);
+      await drop(300,90);assert.equal(materials().length,3);
+      assert.equal(sectionEdit.mode,'select');assert.equal(sectionEdit.placement,null);
+      assert.equal(store.snapshot().history.length,3);
+      runGuiCommandSync('history.undo',{steps:1});assert.equal(revision(),secondRevision);
+      runGuiCommandSync('history.undo',{steps:1});assert.equal(revision(),firstRevision);
+      assert.equal(materials()[0].id,firstId);
+      runGuiCommandSync('history.undo',{steps:1});assert.equal(revision(),originalRevision);
+    })()`);
+  });
+}

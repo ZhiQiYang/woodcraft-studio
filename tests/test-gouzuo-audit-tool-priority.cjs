@@ -7,7 +7,8 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const html = fs.readFileSync(process.env.GOUZUO_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/index.html'), 'utf8');
-const ui = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].find(m => m[1].includes('/* Two-dimensional measurement picks.'))[1];
+const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+const ui = scripts.find(m => m[2].includes('/* Two-dimensional measurement picks.'))[2];
 const start = ui.indexOf('  svg.addEventListener("pointerdown", (e) => {');
 const end = ui.indexOf('\n  });', start) + '\n  });'.length;
 assert(start >= 0 && end > start, 'the real pointer handler is available');
@@ -20,7 +21,7 @@ function fixture(changes = {}) {
     const sectionInput={current:null,pointers:new Map(),track(_,event,point){this.pointers.set(event.pointerId,point);}};
     let generationActive=false,elevationActive=false,rcEdit=null,regionZoom=null;
     const sectionView={camera:{x:0,y:0,scale:1}},handlers={},svg={style:{},addEventListener:(name,fn)=>handlers[name]=fn};
-    const flushGeometryEdit=()=>true,localPoint=()=>({x:12,y:80}),shortcutController={spaceFor:()=>false};
+    const flushGeometryEdit=()=>true,localPoint=e=>({x:e.clientX??12,y:e.clientY??80}),shortcutController={spaceFor:()=>false};
     const hitObjects=()=>[],hitEnvironment=()=>null,draw=()=>{},prepareNavigationRegion=()=>{};
     const beginMaterialResizeGesture=()=>false,beginFinishPathDrawingGesture=()=>false,beginFinishPathSelectionGesture=()=>false;
     const resolveMeasurePoint=point=>({world:{...point}}),rcScreenRect=()=>({}),regionRectangle=()=>({});
@@ -52,6 +53,88 @@ test('placing a note and sampling a material retain ownership over RC taps', () 
 test('ordinary selection still opens RC editing and pan still navigates', () => {
   assert.equal(vm.runInContext('press().type', fixture()), 'edit-rc');
   assert.equal(vm.runInContext('press().type', fixture({mode:'pan'})), 'pan');
+});
+
+function selectionAfterPlacement(pointerType = 'mouse') {
+  const state = fixture({ selected: ['placed'] });
+  state.pointerType = pointerType;
+  state.window = state;
+  state.TextEncoder = TextEncoder;
+  const coreIndex = scripts.findIndex(m => m[1].includes('id="gouzuo-command-core"'));
+  assert(coreIndex >= 2);
+  for (const script of scripts.slice(2, coreIndex + 1)) vm.runInContext(script[2], state);
+
+  const pointerHandlers = ['Move', 'Up'].map(suffix => {
+    const name = 'handleCanvasPointer' + suffix;
+    const method = ui.match(new RegExp('^  (?:async )?function ' + name + '\\(e\\) \\{[\\s\\S]*?^  \\}', 'm'));
+    const bind = ui.match(new RegExp('svg\\.addEventListener\\("pointer' + suffix.toLowerCase() + '", ' + name + '\\);'));
+    assert(method && bind, 'the shipped ' + name + ' is bound');
+    return method[0] + '\n' + bind[0];
+  });
+  const dragInput = ui.match(/^  function sameDragInput\([\s\S]*?^  \}/m);
+  assert(dragInput, 'the shipped final-coordinate comparison is available');
+  const boxCase = ui.match(/case 'selection\.box':[\s\S]*?break;\}/);
+  assert(boxCase, 'the selection-box command is available');
+  vm.runInContext(`
+    const C=WoodCore, M=GouzuoCameraMath, R=WoodRender;
+    let doc=C.makeDocument('free',{projectId:'placed-gestures'});
+    for(const [id,x,y] of [['placed',160,40],['other',50,60]]) {
+      doc=C.createMaterial(doc,{id,name:id,kind:'wood',x,y,w:10,h:10,anchorY:'free',bottom:0,top:0});
+    }
+    sectionView.camera={x:0,y:200,scale:2};
+    const initialRevision=GouzuoCommand.documentHash(doc);
+    const primary=()=>C.getObject(doc,sectionEdit.selected[0]), moveFinishPathGesture=()=>false;
+    const updateMaterialPointer=()=>{}, markManualViewChange=()=>{}, canvasCursor=()=>{}, status=()=>{};
+    const showError=message=>{throw Error(message);};
+    const select=ids=>{sectionEdit.selected=ids;}, doSelect=select;
+    function scopedGuiControl(op,a){switch(op){${boxCase[0]} default:throw Error('Unexpected command '+op);}}
+    sectionInput.release=(_,id)=>sectionInput.pointers.delete(id);
+    const target={closest:()=>null};
+    function pointer(type,x,y,shiftKey=false){
+      return handlers[type]({type,clientX:x,clientY:y,button:0,pointerId:1,pointerType,shiftKey,target,preventDefault(){}});
+    }
+    ${dragInput[0]}
+    ${pointerHandlers.join('\n')}
+  `, state);
+  return source => vm.runInContext('(async()=>{' + source + '})()', state);
+}
+
+for (const pointerType of ['mouse', 'touch']) {
+  test(pointerType + ' drag on blank canvas after placement pans and retains selection', async () => {
+    await selectionAfterPlacement(pointerType)(`
+      pointer('pointerdown',80,45); pointer('pointermove',130,95); await pointer('pointerup',130,95);
+      assert.deepEqual(sectionView.camera,{x:50,y:250,scale:2});
+      assert.deepEqual([...sectionEdit.selected],['placed']);
+      assert.equal(GouzuoCommand.documentHash(doc),initialRevision);
+    `);
+  });
+
+  test(pointerType + ' pan uses the release coordinates when no move event was delivered', async () => {
+    await selectionAfterPlacement(pointerType)(`
+      pointer('pointerdown',80,45); await pointer('pointerup',130,95);
+      assert.deepEqual(sectionView.camera,{x:50,y:250,scale:2});
+      assert.deepEqual([...sectionEdit.selected],['placed']);
+      assert.equal(GouzuoCommand.documentHash(doc),initialRevision);
+    `);
+  });
+
+  test(pointerType + ' tap on blank canvas after placement clears selection and keeps the view', async () => {
+    await selectionAfterPlacement(pointerType)(`
+      pointer('pointerdown',80,45); pointer('pointermove',81,46); await pointer('pointerup',81,46);
+      assert.deepEqual(sectionView.camera,{x:0,y:200,scale:2});
+      assert.deepEqual([...sectionEdit.selected],[]);
+      assert.equal(GouzuoCommand.documentHash(doc),initialRevision);
+    `);
+  });
+}
+
+test('Shift-drag on blank canvas adds materials inside the rectangle to the existing selection', async () => {
+  await selectionAfterPlacement()(`
+    pointer('pointerdown',80,45,true); pointer('pointermove',130,95,true); await pointer('pointerup',130,95,true);
+    assert.deepEqual(sectionView.camera,{x:0,y:200,scale:2});
+    assert.deepEqual([...sectionEdit.selected],['placed','other']);
+    assert.equal(GouzuoCommand.documentHash(doc),initialRevision);
+  `);
 });
 
 test('measurement and note placement suppress unrelated material handles without clearing selection', () => {
