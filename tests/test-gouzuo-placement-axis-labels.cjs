@@ -8,7 +8,7 @@ function make(){
  const f=fixture(file);
  const marker=f.source.indexOf('root.GouzuoSectionEditor='),start=f.source.lastIndexOf('(function(root){',marker),end=f.source.indexOf(';',f.source.indexOf('})(typeof window',marker))+1;
  assert(marker>0&&start>0&&end>marker);f.run(f.source.slice(start,end));
- for(const name of ['materialAxisTitle','placementFieldValue','materialPlacementPanel','activePlacementFields','syncMaterialPlacementControls','rotateMaterialPlacementInternal'])f.run(f.actual(name));
+ for(const name of ['materialAxisTitle','sectionSizeFields','sectionSizeFieldsMarkup','syncSectionSizeOrder','placementFieldValue','materialPlacementPanel','activePlacementFields','syncMaterialPlacementControls','rotateMaterialPlacementInternal'])f.run(f.actual(name));
  f.run(`
  const materialAxisNames={length:'長',width:'寬',thickness:'厚'},sides={right:'右側'},placementAnchors={free:'自由高度'};
  const sectionEditor=new GouzuoSectionEditor.SectionEditorController();Object.assign(sectionEdit,sectionEditor.state);sectionEditor.state=sectionEdit;
@@ -38,20 +38,23 @@ function make(){
  form.elements.anchorY={value:'free',options:[{value:'free'},{value:'stretch'}]};
  for(const selector of ['.placement-relation','[data-placement-side]','[data-action="placement-rotate"]'])form.parts.set(selector,{});
  form.parts.set('[data-placement-summary]',{querySelector:()=>({textContent:''})});nodes.set('placementForm',form);
- function expectLabels(expected){for(const [name,title] of Object.entries(expected)){
+ const sizes={children:Array.from(markup.matchAll(/<label data-placement-field="(w|h|zLength)"/g),match=>form.elements[match[1]].label),
+  insertBefore(node,before){this.children.splice(this.children.indexOf(node),1);this.children.splice(before?this.children.indexOf(before):this.children.length,0,node);}};
+ form.parts.set('[data-section-size-fields]',sizes);
+ function expectLabels(expected){assert.deepEqual(sizes.children.map(el=>el.caption.textContent), Object.values(expected).includes('板長')?['板長','板寬','板厚']:['寬','高','深']);for(const [name,title] of Object.entries(expected)){
   assert.equal(form.elements[name].label.caption.textContent,title,'visible '+name+' label');
-  assert.equal(form.elements[name].getAttribute('aria-label')||form.elements[name].label.caption.textContent,title,'accessible '+name+' label');
+  assert.equal(form.elements[name].getAttribute('aria-label'),title+'（mm）','accessible '+name+' label');
  }}
  `);
  return f;
 }
 
 test('placement labels: shortening a board to 60 mm then rotating updates visible and accessible axis names',()=>{
- make().run(`syncMaterialPlacementControls();expectLabels({w:'厚 · 水平 X（mm）',h:'長 · 垂直 Y（mm）',zLength:'寬 · 深度 Z（mm）'});
+ make().run(`syncMaterialPlacementControls();expectLabels({w:'板厚',h:'板長',zLength:'板寬'});
  sectionEditor.editPlacementField(doc,{name:'h',value:'60'},sides,showNumber);syncMaterialPlacementControls();
  const input=form.elements.w,before=CMD.documentHash(doc),stock=JSON.stringify(sectionEdit.placement.draft.material.stock);
  rotateMaterialPlacementInternal();
- expectLabels({w:'長 · 水平 X（mm）',h:'厚 · 垂直 Y（mm）',zLength:'寬 · 深度 Z（mm）'});
+ expectLabels({w:'板長',h:'板厚',zLength:'板寬'});
  assert.equal(form.elements.w.value,'60');assert.equal(form.elements.h.value,'17');assert.equal(form.elements.w,input);
  assert.equal(JSON.stringify(sectionEdit.placement.draft.material.stock),stock);assert.equal(CMD.documentHash(doc),before);`);
 });
@@ -59,25 +62,44 @@ test('placement labels: shortening a board to 60 mm then rotating updates visibl
 test('placement labels: long/short-side changes and a following rotation synchronize X, Y and depth Z together',()=>{
  make().run(`sectionEditor.editPlacementField(doc,{name:'h',value:'60'},sides,showNumber);rotateMaterialPlacementInternal();
  assert.equal(sectionEditor.setSectionDirection('width').changed,true);syncMaterialPlacementControls();
- expectLabels({w:'寬 · 水平 X（mm）',h:'厚 · 垂直 Y（mm）',zLength:'長 · 深度 Z（mm）'});
+ expectLabels({w:'板寬',h:'板厚',zLength:'板長'});
  assert.equal(form.elements.w.value,'1220');assert.equal(form.elements.zLength.value,'60');
- rotateMaterialPlacementInternal();expectLabels({w:'厚 · 水平 X（mm）',h:'寬 · 垂直 Y（mm）',zLength:'長 · 深度 Z（mm）'});
+ rotateMaterialPlacementInternal();expectLabels({w:'板厚',h:'板寬',zLength:'板長'});
  assert.equal(sectionEditor.setSectionDirection('length').changed,true);syncMaterialPlacementControls();
- expectLabels({w:'厚 · 水平 X（mm）',h:'長 · 垂直 Y（mm）',zLength:'寬 · 深度 Z（mm）'});
+ expectLabels({w:'板厚',h:'板長',zLength:'板寬'});
  assert.equal(form.elements.h.value,'60');assert.equal(form.elements.zLength.value,'1220');`);
 });
 
 test('placement labels: replacing material axes cannot leave role names from the previous board',()=>{
  make().run(`const p=sectionEdit.placement;p.draft={...p.draft,name:'另一塊板',material:{stock:{length:2440,width:1220,thickness:17},axes:{length:'x',width:'z',thickness:'y'}}};
- syncMaterialPlacementControls();expectLabels({w:'長 · 水平 X（mm）',h:'厚 · 垂直 Y（mm）',zLength:'寬 · 深度 Z（mm）'});
+ syncMaterialPlacementControls();expectLabels({w:'板長',h:'板厚',zLength:'板寬'});
  p.draft={...p.draft,name:'自訂材料',kind:'wood'};delete p.draft.material;syncMaterialPlacementControls();
- expectLabels({w:'水平 X（mm）',h:'垂直 Y（mm）',zLength:'深度 Z（mm）'});`);
+ expectLabels({w:'寬',h:'高',zLength:'深'});`);
 });
 
 test('placement labels: synchronization changes captions without replacing an active input or its invalid text',()=>{
  make().run(`sectionEditor.rotatePlacement();const control=form.elements.w;document.activeElement=control;control.value='尚未完成';
  sectionEdit.placement.fieldErrors.w='請輸入有效尺寸';const before=JSON.stringify(sectionEdit.placement);
- syncMaterialPlacementControls();expectLabels({w:'長 · 水平 X（mm）',h:'厚 · 垂直 Y（mm）',zLength:'寬 · 深度 Z（mm）'});
+ syncMaterialPlacementControls();expectLabels({w:'板長',h:'板厚',zLength:'板寬'});
  assert.equal(form.elements.w,control);assert.equal(document.activeElement,control);assert.equal(control.value,'尚未完成');
  assert.equal(control.getAttribute('aria-invalid'),'true');assert.equal(JSON.stringify(sectionEdit.placement),before);`);
+});
+
+test('cut sheet keeps its 1200 by 450 by 6 finished size in every section orientation',()=>{
+ make().run(`const p=sectionEdit.placement;
+ p.draft.name='矽酸鈣板 6 mm';p.draft.w=6;p.draft.h=1830;p.draft.zLength=915;
+ p.draft.material.stock={length:1830,width:915,thickness:6};
+ sectionEditor.editPlacementField(doc,{name:'h',value:'1200'},sides,showNumber);
+ sectionEditor.editPlacementField(doc,{name:'zLength',value:'450'},sides,showNumber);
+ for(const direction of ['length','width','length']){
+   sectionEditor.setSectionDirection(direction);
+   for(let turn=0;turn<2;turn++){
+     sectionEditor.rotatePlacement();syncMaterialPlacementControls();
+     const fields=sectionSizeFields(p.draft);
+     assert.deepEqual(fields.map(f=>[f.title,p.draft[f.name]]),[['板長',1200],['板寬',450],['板厚',6]]);
+     assert.deepEqual(sizes.children.map(label=>label.caption.textContent),['板長','板寬','板厚']);
+     assert.equal(JSON.stringify(C.materialDimensions(sectionEditor.placementMaterialObject())),JSON.stringify({length:1200,width:450,thickness:6}));
+   }
+ }
+ assert.deepEqual(p.draft.material.stock,{length:1830,width:915,thickness:6});`);
 });

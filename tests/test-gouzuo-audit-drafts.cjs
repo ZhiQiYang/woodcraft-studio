@@ -12,6 +12,53 @@ const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 const commandIndex = scripts.findIndex(match => /id="gouzuo-command-core"/.test(match[1]));
 const ui = scripts.find(match => match[2].includes('/* DraftController —'))[2];
 const pureControllers = ui.slice(ui.indexOf('/* DraftController —'), ui.indexOf('/* ShortcutController —'));
+
+test('startup resumes the same tab, a fresh launch picks recent work and an embedded or broken file keeps priority',()=>{
+  fixture().run(`
+    let tick=1000;
+    const tabStore=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)};};
+    const left=tabStore(),right=tabStore();
+    const start=(tab,seed=null,seedError=null)=>new GouzuoDrafts.DraftController({getStorage:()=>localStorage,getTabStorage:()=>tab,
+      sessionId:'tab-'+(++tick),now:()=>++tick,legacyContext:()=>({seed,seedError})});
+    const leftDoc=C.makeDocument('free',{projectId:'left-project'}),rightDoc=C.makeDocument('free',{projectId:'right-project'});
+    leftDoc.title='左圖';rightDoc.title='右圖';
+    const a=start(left), b=start(right); a.initialize(leftDoc); b.initialize(rightDoc);
+    a.saveNow(leftDoc);b.saveNow(rightDoc);a.release();b.release();
+    const reopened=start(left),resumed=reopened.initialize(doc,{resumeBlank:true});
+    assert.equal(resumed.document.title,'左圖');assert.equal(reopened.currentId(leftDoc.projectId),resumed.id);
+    assert.equal(start(right).initialize(doc,{resumeBlank:true}).document.title,'右圖');
+    const fresh=start(tabStore());assert.equal(fresh.initialize(doc,{resumeBlank:true}).document.title,'右圖');
+    assert.equal(start(tabStore(),leftDoc).initialize(leftDoc,{resumeBlank:true}),null);
+    assert.equal(start(tabStore(),null,'bad embedded file').initialize(doc,{resumeBlank:true}),null);
+    reopened.release();fresh.release();
+    resumed.document.title='左圖改稿';reopened.saveNow(resumed.document);
+    assert.notEqual(reopened.currentId(leftDoc.projectId),resumed.id);
+    assert.equal(reopened.inspect(resumed.id).document.title,'左圖');
+    assert.equal(start(left).initialize(doc,{resumeBlank:true}).document.title,'左圖改稿');
+  `);
+});
+
+test('cleanup protects recent work at deletion time, startup skips damaged revisions and preserves original bytes',()=>{
+  fixture().run(`
+    let tick=100;
+    const make=()=>new GouzuoDrafts.DraftController({getStorage:()=>localStorage,sessionId:'s'+(++tick),now:()=>++tick});
+    const other=C.makeDocument('free',{projectId:'another'}), a=make(), b=make();
+    a.initialize(doc);a.saveNow(doc);a.release();
+    b.initialize(other);b.saveNow(other);b.release();
+    const browser=make();browser.initialize(C.makeDocument('free',{projectId:'empty'}));
+    const recent=browser.entries().find(entry=>entry.document.projectId===other.projectId);
+    assert(browser.protection(browser.entries(),'empty').protectedIds.has(recent.id));
+    assert.equal(browser.remove([recent],'empty').removed,0);
+    const corrupt='gouzuo.section.v3.item.broken.invalid';localStorage.setItem(corrupt,'broken');
+    const newPage=make();assert.equal(newPage.initialize(doc,{resumeBlank:true}).id,recent.id);
+    assert.equal(newPage.unreadable().length,1);assert.equal(localStorage.getItem(corrupt),'broken');
+    const stale=new GouzuoDrafts.DraftController({getStorage:()=>localStorage,getTabStorage:()=>({getItem:()=>JSON.stringify({projectId:'deleted-project',id:'missing'})})});
+    assert.equal(stale.initialize(doc,{resumeBlank:true}),null);assert.match(stale.resumeIssue,/這個分頁/);
+    for(const key of [...storage.keys()])if(key!==corrupt)storage.delete(key);
+    const onlyDamaged=make();assert.equal(onlyDamaged.initialize(doc,{resumeBlank:true}),null);
+    assert.match(onlyDamaged.resumeIssue,/無法讀取/);assert.equal(localStorage.getItem(corrupt),'broken');
+  `);
+});
 function actual(name) {
   const start = new RegExp('^  (?:async )?function ' + name + '\\(', 'm').exec(ui);
   assert(start, 'shipped function must exist: ' + name);

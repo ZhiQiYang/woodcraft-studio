@@ -259,13 +259,13 @@ test('a close-up touch keeps an exact followed gap while moving the free axis',(
 test('close-up grabbing still uses native magnetic acquisition and release',()=>{
   const state=nativePlacementFixture();
   run(state,`
-    addMaterial('support',107,200,27,33);
-    const p=pendingBoard({x:100.6,y:200});focusMobilePlacementCandidate();
-    touchWorld({x:103.6,y:210});
-    assert.equal(p.material.x,101,'the material outer edge acquires the nearby support');
+    addMaterial('support',107.25,200,27,33);
+    const p=pendingBoard({x:100.85,y:200});focusMobilePlacementCandidate();
+    touchWorld({x:103.85,y:210});
+    assert.equal(p.material.x,101.25,'the material outer edge preserves the exact fractional face');
     assert(p.guides.some(guide=>guide.targetId==='support'&&guide.axis==='x'));
-    touchWorld({x:103.8,y:210},'pointermove');assert.equal(p.material.x,101,'small motion retains the acquired edge');
-    touchWorld({x:101.6,y:210},'pointermove');assert.equal(p.material.x,98.6,'deliberately moving away releases it');
+    touchWorld({x:104.05,y:210},'pointermove');assert.equal(p.material.x,101.25,'small motion retains the acquired edge');
+    touchWorld({x:101.85,y:210},'pointermove');assert.equal(p.material.x,99,'moving away releases the snap and resumes integer-mm positioning');
     assert.equal(p.material.y,200);assert.equal(p.valid,true,p.error);
   `);
 });
@@ -294,8 +294,8 @@ test('cancelled close-up gestures keep the current world preview and a new empty
     const empty={x:10,y:10},world=R.screenToWorld(empty,sectionView.camera);
     updateMaterialPointer({type:'pointerdown',pointerId:2,pointerType:'touch',clientX:empty.x,clientY:empty.y,altKey:false});
     assert.equal(p.touchGrip,null,'an empty-area touch must not inherit a previous finger offset');
-    assert(Math.abs(p.material.x+p.material.w/2-world.x)<.011);
-    assert(Math.abs(p.material.y+p.material.h/2-world.y)<.011);
+    assert.equal(p.material.x,Math.round(world.x-p.material.w/2));
+    assert.equal(p.material.y,Math.round(world.y-p.material.h/2));
   `);
 });
 
@@ -363,6 +363,22 @@ function placementWorkflowFixture(pointerType) {
   return state;
 }
 
+test('touch board selection opens its working dimensions before placement and closes them after one piece',async()=>{
+  const state=placementWorkflowFixture('touch');
+  await run(state,`(async()=>{
+    presets.push({name:'矽酸鈣板 6 mm',kind:'board',w:6,h:1830,extrusion:{start:0,length:915},
+      material:{stock:{length:1830,width:915,thickness:6},axes:{length:'y',width:'z',thickness:'x'}}});
+    assert.equal(beginMaterialPlacement(1),true);
+    assert.equal(prefs.collapsed,false,'cutting dimensions open when the board is tapped');
+    editHeight('1200');updateMaterialPlacementFieldInternal({name:'zLength',value:'450',dataset:{}});
+    assert.equal(materials().length,0,'sizing is a draft');
+    await drop(140,180);
+    assert.deepEqual(C.materialDimensions(materials()[0]),{length:1200,width:450,thickness:6});
+    assert.equal(prefs.collapsed,true,'the drawing is available after a single placement');
+    assert.deepEqual(sectionEdit.selected,[materials()[0].id]);
+  })()`);
+});
+
 for (const pointerType of ['mouse','touch']) {
   test(pointerType+' canvas drop creates one selected piece, keeps the view and undoes in one step', async () => {
     const state = placementWorkflowFixture(pointerType);
@@ -371,7 +387,8 @@ for (const pointerType of ['mouse','touch']) {
       await drop(90,120,100,130);
       assert.equal(materials().length,1);
       const placed=materials()[0],center=R.screenToWorld({x:100,y:130},originalCamera);
-      assert.equal(placed.x+placed.w/2,center.x);assert.equal(placed.y+placed.h/2,center.y);
+      assert.equal(placed.x,Math.round(center.x-placed.w/2));
+      assert.equal(placed.y,Math.round(center.y-placed.h/2));
       assert.deepEqual(sectionEdit.selected,[placed.id]);
       assert.equal(sectionEdit.placement,null);assert.equal(sectionEdit.mode,'select');
       assert.deepEqual(sectionView.camera,originalCamera);
@@ -382,6 +399,50 @@ for (const pointerType of ['mouse','touch']) {
     })()`);
   });
 }
+
+test('coordinates provided explicitly stay precise across preview and confirmation', () => {
+  const state=placementWorkflowFixture('touch');
+  install(state,['setPlacementWorldCenter']);
+  run(state,`
+    assert.equal(beginMaterialPlacement(0),true);
+    assert.equal(setPlacementWorldCenter(90.75,120.38),true);
+    assert.equal(sectionEdit.placement.material.x,77.25);
+    assert.equal(sectionEdit.placement.material.y,103.88);
+    assert.equal(commitMaterialPlacement(null),true);
+    assert.equal(materials()[0].x,77.25);
+    assert.equal(materials()[0].y,103.88);
+  `);
+});
+
+test('an unsnapped drag rounds a moving axis on release and preserves the untouched typed coordinate',async () => {
+  const state=placementWorkflowFixture('mouse');
+  install(state,['handleCanvasPointerMove','sameDragInput']);
+  run(state,'const runGuiCommand=(op,args)=>runGuiCommandSync(op,args),moveFinishPathGesture=()=>false;');
+  await run(state,`(async () => {
+    runGuiCommandSync('material.create',{id:'precise',name:'角材',kind:'wood',x:124.38,y:85.25,w:27,h:33,anchorY:'free',bottom:0,top:0});
+    const start={x:140,y:200};
+    sectionInput.current={type:'move',id:'precise',start,before:C.clone(doc),original:C.clone(materials()[0]),moved:false,touch:false};
+    sectionInput.pointers.set(7,start);
+    nodes.set('#geometryForm',null);
+    await handleCanvasPointerUp(event('pointerup',168.36,200));
+    assert.equal(materials()[0].x,153);assert.equal(materials()[0].y,85.25);
+    runGuiCommandSync('history.undo',{steps:1});assert.equal(materials()[0].x,124.38);
+  })()`);
+});
+
+test('deleting ordinary selection uses one reversible command and mobile selection cannot delete a locked member', () => {
+  const state=placementWorkflowFixture('touch');install(state,['deleteSelection','deleteMobileSelection']);
+  run(state,`
+    beginMaterialPlacement(0);commitMaterialPlacement(null);
+    const item=materials()[0],ids=[item.id];const before=revision();
+    assert.equal(deleteMobileSelection(),true);assert.equal(materials().length,0);
+    assert.match(lastStatus,/已刪除 1 件材料/);
+    runGuiCommandSync('history.undo',{steps:1});assert.equal(revision(),before);
+    runGuiCommandSync('material.setLocked',{ids,locked:true});
+    select(ids);const locked=revision();assert.equal(deleteSelection(),false);
+    assert.equal(deleteMobileSelection(),false);assert.equal(revision(),locked);assert.equal(materials()[0].locked,true);
+  `);
+});
 
 test('invalid size and an off-canvas release keep the draft editable with no history entry',async () => {
   const state=placementWorkflowFixture('touch');

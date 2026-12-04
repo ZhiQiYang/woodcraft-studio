@@ -241,11 +241,13 @@ test('saved-path editing also omits covering labels while the native export keep
   `);
 });
 
-test('point deletion, undo and redo are available before the advanced settings disclosure', () => {
+test('the drawing dock keeps four actions visible and preserves point editing and redo in its settings', () => {
   run(fixture(), `
     const markup=finishPathFormMarkup(),details=markup.indexOf('<details');
     assert(details>0);const main=markup.slice(0,details);
-    for(const action of ['remove-point','back','redo','finish'])assert(main.includes('data-path-action="'+action+'"'),action+' must be a primary visible action');
+    for(const action of ['back','ortho','finish','return'])assert(main.includes('data-path-action="'+action+'"'),action+' must be immediately reachable');
+    assert.equal((main.match(/data-path-action=/g)||[]).length,4);
+    for(const action of ['remove-point','redo','edit','new'])assert(markup.slice(details).includes('data-path-action="'+action+'"'),action+' remains available in settings');
   `);
 });
 
