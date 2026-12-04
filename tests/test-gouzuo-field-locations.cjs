@@ -43,6 +43,27 @@ test('context, collision rejection, and a removed reference never silently move 
   assert.deepEqual(plain([next.beside.materials[0].x,next.beside.materials[0].y]),[27,0]);
   assert.match(resolved(room,stud,'removed').above.reason,/已移除/);
 });
+test('when a former piece near the ceiling cannot support a new stud, the free wall corner stays reachable',()=>{
+  const start=template('wall-only');
+  const high=Object.assign(resolved(start).floor.materials[0],{id:'high', x:150, y:2757, anchorY:'free', follow:null});
+  const top=C.createMaterial(start,high);
+  const inferred=plan(top,stud,'high',300,'new',true);
+  assert.deepEqual(plain(inferred.map(choice=>choice.key)),['floor','beside','above','manual']);
+  assert.match(inferred[2].reason,/上方剩 10 mm，需要 33 mm/);
+  assert.equal(inferred[2].materials.length,0);
+  for(const [choice,x,y] of [[inferred[0],0,0],[inferred[1],177,2757]]) {
+    const candidate=C.createMaterial(top,choice.materials[0]);
+    assert.deepEqual(plain([C.getObject(candidate,'new').x,C.getObject(candidate,'new').y]),[x,y]);
+    assert.equal(C.solidConflicts(candidate).length,0);
+  }
+  const selected=plan(top,stud,'high',300,'new',false);
+  assert.deepEqual(plain(selected.map(choice=>choice.key)),['above','beside','floor','manual']);
+  assert.match(selected[0].reason,/上方剩 10 mm/);
+  const cornerOccupied=C.createMaterial(top,inferred[0].materials[0]);
+  const blocked=plan(cornerOccupied,stud,'high',300,'new',true);
+  assert.match(blocked.find(choice=>choice.key==='floor').reason,/重疊/);
+  assert.equal(blocked.find(choice=>choice.key==='beside').reason,'');
+});
 test('full-height board siding respects cut sizes and stock, including the final partial sheet',()=>{
   let room=template('wall-only');const studBase=resolved(room).floor.materials[0];studBase.id='stud';room=C.createMaterial(room,studBase);
   const options=resolved(room,sheet,'stud');assert.equal(options.face.reason,'');
@@ -66,4 +87,23 @@ test('a touch release retargeted from a material card to a position does not cho
   handlers.pointerdown({target:option});handlers.click({target:option,pointerType:'touch',detail:1});
   handlers.click({target:option,pointerType:'',detail:0});
   assert.deepEqual(picks,[1,1]);
+});
+
+test('native click-only activation and a redrawn position button work without activating a different action or placement',()=>{
+  const handlers={}, picks=[], sectionEdit={placement:{where:{}}};
+  const bind=(type,fn)=>{handlers[type]=fn;};
+  const state=vm.createContext({document:{addEventListener:bind},window:{addEventListener:bind},sectionEdit,chooseFieldLocation:i=>picks.push(i)});
+  const start=ui.indexOf('  const whereControls='),end=ui.indexOf('  window.addEventListener("keydown"',start);
+  vm.runInContext(ui.slice(start,end),state);
+  function option(index) { const b={dataset:{whereChoice:String(index)},closest:()=>b};return b; }
+  const down=target=>handlers.pointerdown({target});
+  const click=target=>handlers.click({target,detail:1});
+  click(option(0));
+  down(option(1));click(option(1)); // Equivalent native button after a panel update.
+  down(option(1));click(option(2));
+  down(option(0));sectionEdit.placement={where:{}};click(option(0));
+  down(option(2));click({...option(2),closest(){return this;},disabled:true});
+  const elsewhere={closest:()=>null};
+  down(elsewhere);click(elsewhere);click(option(3));
+  assert.deepEqual(picks,[0,1,3]);
 });
