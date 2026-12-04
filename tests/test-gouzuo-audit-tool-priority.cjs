@@ -141,8 +141,9 @@ test('measurement and note placement suppress unrelated material handles without
   const call = ui.slice(ui.indexOf('const sectionExtras = renderSectionLayers({'));
   const selection = call.match(/^\s*selected: (.*),$/m)?.[1];
   assert(selection, 'the actual renderer selection expression is available');
-  for (const changes of [{mode:'measure'}, {mode:'pan'}, {pendingNoteText:'註記'}, {materialSampling:true}]) {
+  for (const {repeatPreview=false, ...changes} of [{mode:'measure'}, {mode:'pan'}, {pendingNoteText:'註記'}, {materialSampling:true}, {repeatPreview:true}]) {
     const state = fixture({selected:['board'], ...changes});
+    state.repeatPreview = repeatPreview;
     vm.runInContext('const inputOverview=false;', state);
     assert.equal(vm.runInContext('(' + selection + ').length', state), 0);
     assert.equal(vm.runInContext('sectionEdit.selected[0]', state), 'board');

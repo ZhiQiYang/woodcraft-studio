@@ -1,8 +1,8 @@
 {
-  "version": "1.17.31",
-  "updatedAt": "2026-12-04T13:29:53+08:00",
+  "version": "1.17.32",
+  "updatedAt": "2026-12-04T17:16:00+08:00",
   "timezone": "Asia/Taipei",
   "agentGuide": "./agent-guide.md",
   "agentContract": "./agent-contract.json",
-  "previousVersion": "1.17.30"
+  "previousVersion": "1.17.31"
 }

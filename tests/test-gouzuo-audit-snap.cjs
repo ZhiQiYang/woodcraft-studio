@@ -324,7 +324,7 @@ function placementWorkflowFixture(pointerType) {
   install(state, ['beginMaterialPlacement','finishMaterialPlacement','cancelMaterialDrop','placementSizeAxis',
     'initialPlacementPoint','flushMaterialPlacementForm','updateMaterialPlacementFieldInternal',
     'placementResolvedSnapDecision','materialCreateCommandArgs','projectUsedIds','allocateGuiEntityIds',
-    'commitMaterialPlacement','handleCanvasPointerUp','guardPlacementRelease']);
+    'fieldMaterialContact','fieldPlacementResult','focusPlacedFieldMaterial','commitMaterialPlacement','handleCanvasPointerUp','guardPlacementRelease']);
   run(state, `
     const CMD=GouzuoCommand, store=CMD.createDocumentRuntime({document:doc}), prefs={};
     const placementNumericFields=GouzuoSectionEditor.placementNumericFields;
@@ -374,13 +374,16 @@ test('touch board selection opens its working dimensions before placement and cl
     assert.equal(materials().length,0,'sizing is a draft');
     await drop(140,180);
     assert.deepEqual(C.materialDimensions(materials()[0]),{length:1200,width:450,thickness:6});
+    const board=materials()[0], top=R.worldToScreen({x:board.x,y:board.y+board.h},sectionView.camera);
+    assert(top.y>=0 && top.y+board.h*sectionView.camera.scale<sectionView.size.height-108,'both ends of a long board stay above the floating tools');
+    assert(board.h*sectionView.camera.scale>=48);
     assert.equal(prefs.collapsed,true,'the drawing is available after a single placement');
     assert.deepEqual(sectionEdit.selected,[materials()[0].id]);
   })()`);
 });
 
 for (const pointerType of ['mouse','touch']) {
-  test(pointerType+' canvas drop creates one selected piece, keeps the view and undoes in one step', async () => {
+  test(pointerType+' single drop frames a finger-sized stud, keeps it selected and undoes in one step', async () => {
     const state = placementWorkflowFixture(pointerType);
     await run(state, `(async () => {
       assert.equal(beginMaterialPlacement(0),true);
@@ -391,7 +394,11 @@ for (const pointerType of ['mouse','touch']) {
       assert.equal(placed.y,Math.round(center.y-placed.h/2));
       assert.deepEqual(sectionEdit.selected,[placed.id]);
       assert.equal(sectionEdit.placement,null);assert.equal(sectionEdit.mode,'select');
-      assert.deepEqual(sectionView.camera,originalCamera);
+      assert.equal(sectionView.scope,'custom');
+      assert(placed.w*sectionView.camera.scale>=48 && placed.h*sectionView.camera.scale>=48);
+      const p=R.worldToScreen({x:placed.x,y:placed.y+placed.h},sectionView.camera);
+      assert(p.x>0 && p.y>0 && p.x+placed.w*sectionView.camera.scale<390 && p.y+placed.h*sectionView.camera.scale<390);
+      assert.equal(lastStatus,'放好了：'+placed.name+'。');
       await handleCanvasPointerUp(event('pointerup',100,130));
       assert.equal(store.snapshot().history.length,1);
       runGuiCommandSync('history.undo',{steps:1});assert.equal(revision(),originalRevision);
@@ -480,9 +487,12 @@ function installRepeatControl(state) {
 }
 
 function installCatalogueClicks(state) {
-  install(state,['runPlacementBegin','placementBeginEntry']);
+  install(state,['runPlacementBegin','placementBeginEntry','chooseFieldLocation','fieldWhereChoices','fieldLocationPlan','sameDragInput','handleCanvasPointerMove']);
   run(state,`
     const captured={};
+    const primary=()=>sectionEditor.primary(doc),constructionObjects=materials;
+    let fieldWhereCache=null,touchChooseAnother=null;
+    const fit=()=>{},syncTouchStudio=()=>{},focusDrawing=()=>svg.focus(),prepareNavigationRegion=()=>{},moveFinishPathGesture=()=>false;
     window.addEventListener=(type,handler)=>{captured[type]=handler;};
     panelBody.addEventListener=(type,handler)=>{panelBody[type]=handler;};
     const runDocumentCommand=runGuiCommandSync;
@@ -509,7 +519,10 @@ test('keyboard activation on a desktop catalogue card starts a single placement 
   installCatalogueClicks(state);
   await run(state,`(async () => {
     assert.equal(catalogueClick(0),false);assert.equal(sectionEdit.mode,'place');
-    assert.equal(revision(),originalRevision);await drop(90,110);
+    assert.equal(revision(),originalRevision);assert.ok(sectionEdit.placement.where);
+    await drop(90,110);assert.equal(materials().length,0,'only an explicit choice can place');
+    chooseFieldLocation(fieldWhereChoices().findIndex(option=>option.key==='manual'));
+    await drop(90,110);
     assert.equal(materials().length,1);assert.equal(sectionEdit.mode,'select');
   })()`);
 });
@@ -556,6 +569,7 @@ for (const pointerType of ['mouse','touch']) {
       assert.equal(revision(),originalRevision);
       await drop(65,90);
       assert.equal(materials().length,1);const firstRevision=revision(),firstId=materials()[0].id;
+      assert.deepEqual(sectionView.camera,originalCamera,'repeat drops keep the current working view');
       await drop(65,90);assert.equal(revision(),firstRevision);
       assert.equal(store.snapshot().history.length,1);
       await drop(180,90);

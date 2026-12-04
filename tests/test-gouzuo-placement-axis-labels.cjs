@@ -8,7 +8,7 @@ function make(){
  const f=fixture(file);
  const marker=f.source.indexOf('root.GouzuoSectionEditor='),start=f.source.lastIndexOf('(function(root){',marker),end=f.source.indexOf(';',f.source.indexOf('})(typeof window',marker))+1;
  assert(marker>0&&start>0&&end>marker);f.run(f.source.slice(start,end));
- for(const name of ['materialAxisTitle','sectionSizeFields','sectionSizeFieldsMarkup','syncSectionSizeOrder','placementFieldValue','materialPlacementPanel','activePlacementFields','syncMaterialPlacementControls','rotateMaterialPlacementInternal'])f.run(f.actual(name));
+ for(const name of ['materialAxisTitle','sectionSizeFields','sectionSizeFieldsMarkup','syncSectionSizeOrder','placementFieldValue','materialPlacementPanel','materialPlacementFieldsPanel','activePlacementFields','syncMaterialPlacementControls','rotateMaterialPlacementInternal'])f.run(f.actual(name));
  f.run(`
  const materialAxisNames={length:'長',width:'寬',thickness:'厚'},sides={right:'右側'},placementAnchors={free:'自由高度'};
  const sectionEditor=new GouzuoSectionEditor.SectionEditorController();Object.assign(sectionEdit,sectionEditor.state);sectionEditor.state=sectionEdit;
@@ -41,7 +41,7 @@ function make(){
  const sizes={children:Array.from(markup.matchAll(/<label data-placement-field="(w|h|zLength)"/g),match=>form.elements[match[1]].label),
   insertBefore(node,before){this.children.splice(this.children.indexOf(node),1);this.children.splice(before?this.children.indexOf(before):this.children.length,0,node);}};
  form.parts.set('[data-section-size-fields]',sizes);
- function expectLabels(expected){assert.deepEqual(sizes.children.map(el=>el.caption.textContent), Object.values(expected).includes('板長')?['板長','板寬','板厚']:['寬','高','深']);for(const [name,title] of Object.entries(expected)){
+ function expectLabels(expected){assert.deepEqual(sizes.children.map(el=>el.caption.textContent), Object.values(expected).includes('板長')?['板長','板寬','板厚']:['寬','高','前後深度']);for(const [name,title] of Object.entries(expected)){
   assert.equal(form.elements[name].label.caption.textContent,title,'visible '+name+' label');
   assert.equal(form.elements[name].getAttribute('aria-label'),title+'（mm）','accessible '+name+' label');
  }}
@@ -74,7 +74,7 @@ test('placement labels: replacing material axes cannot leave role names from the
  make().run(`const p=sectionEdit.placement;p.draft={...p.draft,name:'另一塊板',material:{stock:{length:2440,width:1220,thickness:17},axes:{length:'x',width:'z',thickness:'y'}}};
  syncMaterialPlacementControls();expectLabels({w:'板長',h:'板厚',zLength:'板寬'});
  p.draft={...p.draft,name:'自訂材料',kind:'wood'};delete p.draft.material;syncMaterialPlacementControls();
- expectLabels({w:'寬',h:'高',zLength:'深'});`);
+ expectLabels({w:'寬',h:'高',zLength:'前後深度'});`);
 });
 
 test('placement labels: synchronization changes captions without replacing an active input or its invalid text',()=>{
