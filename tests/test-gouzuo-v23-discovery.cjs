@@ -256,6 +256,7 @@ test('same-name material buttons have unique IDs and expose selection state with
     let doc=C.makeDocument('free',{projectId:'selection-labels'});
     doc=C.createMaterial(doc,material('wood-one',0,100));doc=C.createMaterial(doc,material('wood-two',100,100));
     const sectionEdit={selected:['wood-two'],multiSelect:false,materialSampling:false};
+    const mobilePlacementViewport=()=>false;
     const materialDepth=o=>o.extrusion||null,materialSizeText=o=>o.w+' × '+o.h+' mm',showNumber=String;
     const constructionObjects=()=>doc.objects.filter(o=>!C.isEnvironment(o)),generationSourceLabel=()=>'',environmentList=()=>'',icon=()=>'',anchors={};
     const esc=s=>R.escape(s);

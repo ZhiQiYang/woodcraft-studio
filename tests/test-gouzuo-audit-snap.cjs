@@ -324,7 +324,7 @@ function placementWorkflowFixture(pointerType) {
   install(state, ['beginMaterialPlacement','finishMaterialPlacement','cancelMaterialDrop','placementSizeAxis',
     'initialPlacementPoint','flushMaterialPlacementForm','updateMaterialPlacementFieldInternal',
     'placementResolvedSnapDecision','materialCreateCommandArgs','projectUsedIds','allocateGuiEntityIds',
-    'fieldMaterialContact','fieldPlacementResult','focusPlacedFieldMaterial','commitMaterialPlacement','handleCanvasPointerUp','guardPlacementRelease']);
+    'fieldMaterialContact','fieldPlacementResult','fieldMaterialCamera','focusPlacedFieldMaterial','commitMaterialPlacement','handleCanvasPointerUp','guardPlacementRelease']);
   run(state, `
     const CMD=GouzuoCommand, store=CMD.createDocumentRuntime({document:doc}), prefs={};
     const placementNumericFields=GouzuoSectionEditor.placementNumericFields;
@@ -587,3 +587,21 @@ for (const pointerType of ['mouse','touch']) {
     })()`);
   });
 }
+
+test('rotating a mobile placement keeps the stud legible beside the selection tools', async()=>{
+  const state=placementWorkflowFixture('touch');
+  await run(state,`(async()=>{
+    assert.equal(beginMaterialPlacement(0),true);
+    await drop(90,120,100,130);
+    const placed=materials()[0], old=sectionView.size;
+    sectionView.size={width:844,height:218};
+    $('#gbTouchDock').getBoundingClientRect=()=>({left:294,right:550,width:256});
+    $('#mobileSelectionBar').getBoundingClientRect=()=>({left:314,right:530,width:216});
+    reframeViewAfterLayout(old);
+    const bounds=R.worldToScreen({x:placed.x,y:placed.y+placed.h},sectionView.camera);
+    const w=placed.w*sectionView.camera.scale,h=placed.h*sectionView.camera.scale;
+    assert(w>=48 && h>=48);
+    assert(bounds.x+w<294 || bounds.x>550,'the part is beside the central toolbar');
+    assert(bounds.y>=0 && bounds.y+h<=218);
+  })()`);
+});

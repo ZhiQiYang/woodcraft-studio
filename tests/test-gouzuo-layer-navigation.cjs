@@ -15,6 +15,7 @@ function make(){
  const f=fixture(file);f.run(f.actual('layersPanel'));
  f.run(`
  let dimensionsOn=false,geometryAllowed=true,inputBusy=false,closeAllowed=true;
+ let mobile=true;const mobilePlacementViewport=()=>mobile;
  const routes=[],closures=[],panelBody={listeners:{},addEventListener(type,handler){this.listeners[type]=handler;}};
  function constructionObjects(){return [];}function environmentList(){return '';}function showNumber(value){return String(value);}function icon(name){return '<span>'+name+'</span>';}
  function clearError(){}function showError(message){throw Error(message);}function flushGeometryEdit(){return geometryAllowed;}
@@ -82,4 +83,17 @@ test('layers: material sampling leaves annotation navigation visibly unavailable
  make().run(`sectionEdit.materialSampling=true;const html=layersPanel();
  assert(html.includes('disabled title="請先完成或取消材料取樣"'));click({editReferencePath:'outline-hidden'});click({editNote:'note-1'},true);
  assert.equal(routes.length,0);assert.equal(sectionEdit.materialSampling,true);`);
+});
+
+test('single material rows locate the chosen part on mobile after the selection succeeds',()=>{
+ make().run(`
+ const m={id:'located-stud',name:'角材',kind:'wood',role:'material',x:27,y:0,w:27,h:33};
+ doc=C.createMaterial(doc,m);
+ const selected=[],focused=[];
+ function select(ids){selected.push(...ids);return true;}
+ function focusPlacedFieldMaterial(o){focused.push(o.id);}
+ click({layer:m.id});
+ assert.deepEqual(selected,[m.id]);assert.deepEqual(focused,[m.id]);
+ mobile=false;click({layer:m.id});assert.deepEqual(selected,[m.id,m.id]);assert.deepEqual(focused,[m.id]);
+ geometryAllowed=false;mobile=true;click({layer:m.id});assert.deepEqual(focused,[m.id]);`);
 });

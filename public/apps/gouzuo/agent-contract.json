@@ -1,7 +1,7 @@
 {
   "schema": "gouzuo-agent-contract",
   "version": 1,
-  "appVersion": "1.17.32",
+  "appVersion": "1.17.33",
   "command": {
     "schema": "gouzuo-command",
     "version": 1,
