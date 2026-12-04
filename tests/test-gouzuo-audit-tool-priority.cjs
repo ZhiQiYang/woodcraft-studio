@@ -55,7 +55,7 @@ test('ordinary selection still opens RC editing and pan still navigates', () => 
   assert.equal(vm.runInContext('press().type', fixture({mode:'pan'})), 'pan');
 });
 
-function selectionAfterPlacement(pointerType = 'mouse') {
+function selectionAfterPlacement(pointerType = 'mouse', useLocators = false) {
   const state = fixture({ selected: ['placed'] });
   state.pointerType = pointerType;
   state.window = state;
@@ -96,8 +96,55 @@ function selectionAfterPlacement(pointerType = 'mouse') {
     ${dragInput[0]}
     ${pointerHandlers.join('\n')}
   `, state);
+  if (useLocators) {
+    const start = ui.indexOf('  canvasPane.addEventListener("pointerdown", event => {');
+    const end = ui.indexOf('\n  });', start) + '\n  });'.length;
+    assert(start >= 0 && end > start);
+    const pinch = ui.match(/^  function startPinch\(\) \{[\s\S]*?^  \}/m);
+    assert(pinch);
+    vm.runInContext(`
+      const canvasPane = {addEventListener:(type,fn)=>{canvasPane[type]=fn;}};
+      let activations=0, guarded=0, hitButton=true;
+      const badge={isConnected:true, closest:s=>s==='[data-section-locator]'?badge:null, click(){activations++;}};
+      const document={elementFromPoint:()=>hitButton?badge:null};
+      const sectionLocatorsAvailable=()=>true,hasPendingDocumentEdit=()=>false,guardPlacementRelease=()=>{guarded++;};
+      const endPaletteForPinch=()=>{},clearSnapState=()=>{},constrainView=()=>{};
+      sectionInput.pair=()=>({center:{x:45,y:45},distance:35});
+      sectionInput.cancel=()=>{sectionInput.pointers.clear();sectionInput.current=null;};
+      function pressBadge(button=0,id=1){
+        canvasPane.pointerdown({button,pointerType,pointerId:id,target:badge,clientX:80,clientY:45,preventDefault(){}});
+      }
+      ${pinch[0]}
+      ${ui.slice(start,end)}
+    `,state);
+  }
   return source => vm.runInContext('(async()=>{' + source + '})()', state);
 }
+
+for (const type of ['touch','mouse']) {
+  test(type+' on a locator can pan or tap, without moving geometry or clearing selection', async () => {
+    await selectionAfterPlacement(type,true)(`
+      pressBadge(); await pointer('pointerup',81,45);
+      assert.equal(activations,1);assert.equal(guarded,1);
+      pressBadge(); await pointer('pointerup',132,86);
+      assert.equal(activations,1);assert.equal(guarded,2);
+      assert.deepEqual(sectionView.camera,{x:52,y:241,scale:2});
+      pressBadge(); hitButton=false; await pointer('pointerup',80,45);
+      assert.equal(activations,1,'releasing outside the original button cancels');
+      hitButton=true; pressBadge(1); await pointer('pointerup',80,45);
+      assert.equal(activations,1,'middle button only navigates');
+      assert.deepEqual([...sectionEdit.selected],['placed']);
+      assert.equal(GouzuoCommand.documentHash(doc),initialRevision);
+    `);
+  });
+}
+test('a second finger over the locator transfers to the same pinch gesture as the canvas',async()=>{
+  await selectionAfterPlacement('touch',true)(`
+    pressBadge();pressBadge(0,2);assert.equal(sectionInput.current.type,'pinch');
+    await pointer('pointerup',80,45);assert.equal(activations,0);
+    assert.equal(sectionInput.pointers.size,0);assert.equal(GouzuoCommand.documentHash(doc),initialRevision);
+  `);
+});
 
 for (const pointerType of ['mouse', 'touch']) {
   test(pointerType + ' drag on blank canvas after placement pans and retains selection', async () => {
