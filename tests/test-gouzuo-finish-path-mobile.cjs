@@ -320,3 +320,21 @@ test('the complete edit and continue workflow commits only on save, then rejects
     assert.equal(CMD.documentHash(doc),lockedDocument);assert.match(lastStatus,/固定/);
   `);
 });
+test('free pointer coordinates use millimetres while exact guide, ortho and entered lengths retain fractions', () => {
+  run(fixture(), `
+    const t=sectionEdit.referencePathTool;
+    const free=finishPathAcquire({x:120.39,y:139.36});
+    assert.equal(free.x,120);assert.equal(free.y,261);
+    t.draft.points.push({id:'p-first',x:4.5,y:6.75});t.ortho=true;
+    assert.equal(finishPathAcquire({x:120.39,y:393.1}).y,6.75);
+    t.lengthRaw='30.5';const specified=finishPathAcquire({x:120.39,y:393.1});
+    assert.equal(specified.x,35);assert.equal(specified.y,6.75);
+    t.draft.points=[];t.ortho=false;t.lengthRaw='';sectionEdit.snapOn=true;
+    finishPathSnapGeometry=()=>({vertices:[],segments:[],infinite:[{axis:'x',value:120.125,label:'基準'}]});
+    const guided=finishPathAcquire({x:120.39,y:139.36});
+    assert.equal(guided.x,C.round(120.125));assert.equal(guided.y,261);
+    const markup=finishPathFormMarkup(),advanced=markup.indexOf('id="finishPathAdvanced"');
+    for(const control of ['id="finishPathPoints"','name="pointX"','name="pointY"','name="segmentLength"'])assert(markup.indexOf(control)<advanced);
+    for(const control of ['name="cornerRadius"','id="finishPathAppend"','id="finishPathDelete"'])assert(markup.indexOf(control)>advanced);
+  `);
+});
