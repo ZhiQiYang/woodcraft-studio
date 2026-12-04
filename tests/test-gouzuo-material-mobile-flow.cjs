@@ -24,7 +24,7 @@ test('mobile material task: real layout reserves separate drawing and editing re
  nodes.set('workspace',{dataset:{},getBoundingClientRect:()=>({width:390,height:workspaceHeight})});
  nodes.set('canvasCaption',{style:{},getBoundingClientRect:()=>({height:50})});nodes.set('collapsePanel',{});
  Object.assign(prefs,{collapsed:false,dock:'float'});window.innerHeight=844;window.visualViewport={height:844};
- function syncMobileWorkspaceLayout(){}function mobilePlacementViewport(){return true;}function mobileAdjustTaskActive(){return true;}
+ function desktopSectionShell(){return false;}function syncDesktopShell(){}function syncMobileWorkspaceLayout(){}function mobilePlacementViewport(){return true;}function mobileAdjustTaskActive(){return true;}
  function focusedPanelControl(){return keyboardOpen;}function focusedPlacementSizeControl(){return false;}function syncReferenceLayout(){}
  function effectiveDock(){return 'float';}function compactSidePanelWidth(){return 0;}function syncCollapseControl(){}
  function floatingPanelGeometry(){return {left:6,top:200,width:378,height:300};}
