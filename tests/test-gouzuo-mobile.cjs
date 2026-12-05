@@ -66,8 +66,15 @@ test('手機介面是單檔應用：腳本可解析、不載入外部資源', ()
   assert.doesNotMatch(html, /<(script|link|img)[^>]+(src|href)="https?:/);
 });
 
+test('底部固定工具列：復原、重做、三個視角鍵與工具盒', () => {
+  const dock = html.match(/<nav id="dock"[\s\S]*?<\/nav>/);
+  assert.ok(dock, '找不到底部工具列');
+  for (const id of ['vUndo', 'vRedo', 'vMat', 'vHome', 'vAll', 'ball']) assert.ok(dock[0].includes(`id="${id}"`), id);
+  assert.doesNotMatch(html, /add\('undo', '復原'/, '復原不再收在工具盒選單裡');
+});
+
 test('手機介面的設定鍵不與完整版共用', () => {
-  for (const key of ['gz-ball', 'gz-orient']) {
+  for (const key of ['gz-orient']) {
     assert.ok(html.includes(`'${key}'`));
     assert.ok(!desktop.includes(`'${key}'`));
   }
