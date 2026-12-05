@@ -56,3 +56,18 @@ test('同一個工具可試用、轉正、下架；沒有封面與外部 HTTPS �
   assert.doesNotMatch(archived, /href="\/apps\/prep\/"/);
   assert.match(archived, /目前沒有上架的工具/);
 });
+
+test('每個工具入口都有「複製連結」，複製的是該工具的網址', () => {
+  const page = renderHome([
+    { name: '備料', url: '/apps/prep/', stage: 'trial' },
+    { name: '筆記', url: 'https://example.org/notes?a=1&b=2', stage: 'active' }
+  ]);
+  const cards = page.split('<div class="tool-item">').slice(1);
+  assert.equal(cards.length, 2);
+  for (const card of cards) {
+    const href = card.match(/<a class="tool" href="([^"]+)"/)[1];
+    assert.ok(card.includes(`<button class="copy-link" type="button" data-url="${href}"`), href);
+  }
+  assert.match(page, /navigator\.clipboard\.writeText/);
+  assert.doesNotMatch(page, /<a\b[^>]*>(?:(?!<\/a>)[\s\S])*<button/, '按鈕不能放在連結裡面');
+});

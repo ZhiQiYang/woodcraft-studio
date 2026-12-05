@@ -440,6 +440,30 @@ h1 {
   color: var(--gb-on-ink);
 }
 
+.tool-item { display: grid; gap: 8px; align-content: start; }
+
+.copy-link {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--gb-size-control);
+  padding: 0 14px;
+  border: var(--gb-border-hair) solid var(--gb-line-strong);
+  border-radius: var(--gb-radius-sm);
+  background: var(--gb-surface);
+  color: var(--gb-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.copy-link .gb-icon { width: 18px; height: 18px; }
+.copy-link:hover { border-color: var(--gb-ink); background: var(--gb-sunken); }
+.copy-link:focus-visible { outline: 2px solid transparent; box-shadow: var(--gb-focus-ring); }
+.copy-link.done { border-color: var(--gb-ink); background: var(--gb-ink); color: var(--gb-on-ink); }
+
 @media (min-width: 680px) {
   .shell { padding-top: 31px; }
   main { padding-top: 41px; }
