@@ -74,7 +74,7 @@ test('底部固定工具列：復原、重做、三個視角鍵與工具盒', ()
 });
 
 test('手機介面的設定鍵不與完整版共用', () => {
-  for (const key of ['gz-orient', 'gz-ball-pos', 'gz-hint-bdir']) {
+  for (const key of ['gz-orient', 'gz-ball-pos', 'gz-hint-bdir', 'gz-page', 'gz-plan', 'gz-plan-bak']) {
     assert.ok(html.includes(`'${key}'`));
     assert.ok(!desktop.includes(`'${key}'`));
   }
