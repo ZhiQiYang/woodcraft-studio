@@ -33,14 +33,17 @@ function renderCard(tool, id) {
   const title = escapeHtml(tool.name);
   const description = tool.description ? `\n                <p id="${id}-description">${escapeHtml(tool.description)}</p>` : '';
   const image = tool.cover ? `<img src="${escapeHtml(tool.cover)}" alt="" width="900" height="510">` : '';
-  return `          <a class="tool" href="${escapeHtml(tool.url)}" aria-labelledby="${id}-title"${description ? ` aria-describedby="${id}-description"` : ''}>
-            ${image}<div class="tool-body">
-              <div>
-                <h3 id="${id}-title">${title}</h3>${description}
+  return `          <div class="tool-item">
+            <a class="tool" href="${escapeHtml(tool.url)}" aria-labelledby="${id}-title"${description ? ` aria-describedby="${id}-description"` : ''}>
+              ${image}<div class="tool-body">
+                <div>
+                  <h3 id="${id}-title">${title}</h3>${description}
+                </div>
+                <span class="arrow" aria-hidden="true"><svg class="gb-icon" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
               </div>
-              <span class="arrow" aria-hidden="true"><svg class="gb-icon" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
-            </div>
-          </a>`;
+            </a>
+            <button class="copy-link" type="button" data-url="${escapeHtml(tool.url)}" aria-label="複製「${title}」的連結"><svg class="gb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>複製連結</span></button>
+          </div>`;
 }
 
 export function renderHome(tools) {
@@ -78,6 +81,41 @@ ${cards}
 ${groups.join('\n') || '      <p class="empty">目前沒有上架的工具。</p>'}
     </main>
   </div>
+  <script>
+    // 複製連結：把工具的完整網址放進剪貼簿，方便貼到 LINE 給別人；不支援的瀏覽器改用選取複製，再不行就顯示網址讓人長按複製
+    document.addEventListener('click', async event => {
+      const button = event.target.closest('.copy-link');
+      if (!button) return;
+      const url = new URL(button.dataset.url, location.href).href;
+      const label = button.querySelector('span');
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      } catch {
+        const field = document.createElement('textarea');
+        field.value = url;
+        field.setAttribute('readonly', '');
+        field.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+        document.body.append(field);
+        field.select();
+        field.setSelectionRange(0, url.length);
+        try { copied = document.execCommand('copy'); } catch {}
+        field.remove();
+      }
+      if (!copied) {
+        window.prompt('長按下面的網址複製：', url);
+        return;
+      }
+      label.textContent = '已複製';
+      button.classList.add('done');
+      clearTimeout(button.resetTimer);
+      button.resetTimer = setTimeout(() => {
+        label.textContent = '複製連結';
+        button.classList.remove('done');
+      }, 1800);
+    });
+  </script>
 </body>
 </html>
 `;
