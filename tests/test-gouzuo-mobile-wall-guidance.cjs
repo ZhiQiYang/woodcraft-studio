@@ -88,7 +88,7 @@ function fixture({ kind = null, width = 390, height = 700, landscape = false } =
   nodes.padEl.offsetWidth = landscape ? 312 : width; nodes.padEl.offsetHeight = 284;
   doc.body = new Element('body'); doc.activeElement = doc.body;
   const context = vm.createContext({ ...nodes, document: doc,
-    plan: { v: 1, T: 120, nextId: 1, rooms: [] }, ppad: null, pdraw: null, psel: null,
+    plan: { v: 1, T: 120, nextId: 1, rooms: [] }, ptrace: null, ppad: null, pdraw: null, psel: null,
     pview: { s: 0.01, ox: 100, oy: 100 }, pU: [], pR: [], pK: null,
     ppadDown: null, padOpener: null, pgap: null, pstart: null, pstartR: null, pnd: null,
     pauto: null, pnotePick: false, pdirty: false, psaveT: 0, pRO: false, pLastRaw: null, pRevN: 0,
@@ -109,7 +109,7 @@ function fixture({ kind = null, width = 390, height = 700, landscape = false } =
     closeMenu() {}, menuOpen: () => false, closeSheet() {}, syncBall() {}, syncInert() {}, psync() {},
     pgapOff() {}, pnoteOff() {}, pbarOff() {}, hideBar() {}, pfollow() {}, pfitBox() {},
     klistSync() {}, refocus() {}, pchips: () => [], ptw: text => [...text].length * 8,
-    pstats: () => ({ n: 0, open: [], xn: 0, warn: [], inside: new Map() }),
+    pstats: () => ({ n: 0, open: [], pending: [], xn: 0, warn: [], inside: new Map() }),
     povNew: () => '',
     lsGet: key => storage.get(key) ?? null,
     stPut: (key, value) => { storage.set(key, value); writes.push({ key, value }); return true; },
@@ -120,7 +120,7 @@ function fixture({ kind = null, width = 390, height = 700, landscape = false } =
   const geoStart = html.indexOf('/* ---------- 幾何 ---------- */'), geoEnd = html.indexOf('function pbox(', geoStart);
   assert(geoStart >= 0 && geoEnd > geoStart);
   const declarations = ['PKEY', 'proom', 'clampN', 'pnew', 'pbb', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'r2', 'pperimT'];
-  const functions = ['padHTML', 'padRows', 'openPad', 'closePad', 'padInfo', 'padLength', 'padPreview', 'pPadDraw', 'shake', 'padKey', 'padDir', 'padSkew',
+  const functions = ['pOutlinePoints', 'padHTML', 'padRows', 'openPad', 'closePad', 'padInfo', 'padLength', 'padPreview', 'pPadDraw', 'shake', 'padKey', 'padDir', 'padSkew',
     'padWall', 'padBack', 'padClose', 'padBad', 'padNo', 'padDone', 'pfinish', 'pminW', 'pcross', 'pputR', 'pmergeClose',
     'pcloseB', 'pshouldLand', 'ppush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pbox', 'pvis', 'prender', 'pscale', 'pouter', 'playout', 'prot', 'pperim', 'pask', 'pflush'];
   vm.runInContext(html.slice(geoStart, geoEnd) + '\n' + declarations.map(name => shipped(name, true)).join('\n') + '\n' + functions.map(name => shipped(name)).join('\n'), context);
@@ -382,14 +382,16 @@ test('partition guidance keeps centerline instructions and the same preview avai
   assert.deepEqual(f.preview().map(ray => ray.q), ['l', 'r']);
 });
 
-test('the empty card leads with the primary rectangle action and explains the separate plan view', () => {
+test('the empty card leads with drawing the outline and retains rectangle and numeric alternatives', () => {
   const f = fixture(); f.key('done'); f.paint();
   const card = f.pov.querySelector('.pl-empty'); assert(card);
-  assert.equal(card.querySelector('p').textContent, '從上往下看的房間外框，用來算坪數、放門窗。和剖面圖是分開的。');
+  assert.equal(card.querySelector('p').textContent, '用手指把房間的形狀畫出來，不用準');
   const buttons = card.querySelectorAll('button');
-  assert.deepEqual(buttons.map(b => b.dataset.qa), ['rect', 'draw']);
-  assert.equal(buttons[0].textContent, '長方形房間（寬 × 深）');
+  assert.deepEqual(buttons.map(b => b.dataset.qa), ['draw', 'rect', 'numeric']);
+  assert.equal(buttons[0].textContent, '畫房間輪廓');
   assert(buttons[0].classList.contains('pl-go'));
-  assert.equal(buttons[1].textContent, '開始畫牆');
+  assert.equal(buttons[1].textContent, '長方形（寬 × 深）');
+  assert.equal(buttons[2].textContent, '用數字畫');
+  assert.equal(buttons[2].classList.contains('pl-go'), false);
   assert.equal(buttons[1].classList.contains('pl-go'), false);
 });

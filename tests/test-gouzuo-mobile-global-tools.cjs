@@ -133,7 +133,7 @@ function fixture(selected, landscape = false, planSelection) {
     env: { room: true, RW: 3600 }, H: 2800, undoStack: ['before'], redoStack: ['redo-before'],
     page: planSelection === undefined ? 'sec' : 'plan',
     plan: { v: 1, T: 120, rooms: [{ id: 11, name: '房間', closed: true, pts: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], ops: [{ id: 21, k: 'd', dt: '' }, { id: 22, k: 'w' }] }], notes: [{ id: 31, text: '只有備註也能清空' }] },
-    psel: planSelection ?? null, pstart: null, pnotePick: false,
+    ptrace: null, psel: planSelection ?? null, pstart: null, pnotePick: false,
     NOAUTO: false, amKey: null, amOff: null, pts: new Map(), ballPos: null,
     panelClose: null, sheetClose: null, sheetOpener: null, kpKey: null, orientTmp: null,
     boardDir: 'v', view: { s: 0.2, ox: 50, oy: 700 }, BW: 56, BH: 52,
