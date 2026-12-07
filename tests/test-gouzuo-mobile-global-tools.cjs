@@ -113,13 +113,15 @@ function fixture(selected, landscape = false, planSelection) {
     }
     focus() { doc.activeElement = this; }
   }
-  const names = ['app', 'dock', 'ball', 'menu', 'scrim', 'sheet', 'toastEl', 'hint', 'bar', 'ov', 'pov', 'pcv', 'klist', 'padEl'];
+  const names = ['app', 'dock', 'ball', 'menu', 'scrim', 'sheet', 'toastEl', 'hint', 'bar', 'ov', 'pov', 'pcv', 'klist', 'padEl', 'sectionHead'];
   const elements = Object.fromEntries(names.map(name => [name, new Element()]));
   const { app, dock, ball, menu, sheet } = elements;
   app.clientWidth = 390; app.clientHeight = 844; doc.body = new Element('body'); doc.body.appendChild(app);
   app.appendChild(dock); dock.appendChild(ball); dock.appendChild(menu);
   names.filter(name => !['app', 'dock', 'ball', 'menu'].includes(name)).forEach(name => app.appendChild(elements[name]));
   doc.createElement = tag => new Element(tag);
+  elements.sectionHead.setAttribute('id', 'section-head');
+  doc.getElementById = id => app.querySelector('#' + id);
   doc.activeElement = ball; if (landscape) app.classList.add('ls');
   const board = { id: 1, k: 'ply', stud: false, w: 9, h: 1830, x: 0, y: 0, fixed: false };
   const stud = { id: 2, k: 'studH', stud: true, w: 33, h: 27, x: 0, y: 1830, fixed: false };
@@ -194,6 +196,7 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
     assert.equal(f.menu.querySelector('button').textContent, '全部工具');
     f.click(f.menu, '全部工具');
     assert.equal(f.title(), '全部工具');
+    assert.equal(f.sectionHead.inert, true, 'the section switcher is inert while a drawer is open');
     for (const label of ['放材料', '畫完成面線', '範本', '房間和樑柱', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
       assert(f.sheet.querySelectorAll('button').some(node => node.textContent === label), label);
     }
@@ -201,6 +204,7 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
     assert.equal(f.api.state(), before, 'opening a menu must not alter selection, geometry or history');
     assert.deepEqual(f.writes, [], 'opening the tool list must not write storage');
     f.api.closeSheet();
+    assert.equal(f.sectionHead.inert, false, 'closing the drawer restores section navigation');
     assert.equal(f.api.state(), before, 'cancelling must retain the selected object');
     assert(f.dock.classList.contains('mopen'), 'closing the list returns to the object action menu');
   });

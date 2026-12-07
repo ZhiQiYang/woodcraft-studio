@@ -46,10 +46,10 @@ function element() {
 function fixture(page = 'sec') {
   const storage = new Map(), writes = [], timers = new Map(), messages = [];
   const nodes = Object.fromEntries(['app', 'ball', 'bar', 'sheet', 'hint', 'menu', 'vMat', 'vUndo', 'vRedo',
-    'dock', 'ov', 'pov', 'pcv', 'klist', 'padEl', 'pkeys'].map(name => [name, element()]));
+    'dock', 'ov', 'pov', 'pcv', 'klist', 'padEl', 'pkeys', 'sectionHead'].map(name => [name, element()]));
   let timerId = 0, now = 1000, rejectBackup = false;
   const context = vm.createContext({
-    ...nodes, document: { activeElement: null }, page, mode: null, nextId: 5, H: 2800, env: { room: true, RW: 3600, grid: true },
+    ...nodes, document: { activeElement: null, getElementById: id => nodes[id === 'section-head' ? 'sectionHead' : id] || null }, page, mode: null, nextId: 5, H: 2800, env: { room: true, RW: 3600, grid: true },
     items: [
       { id: 1, k: 'ca', w: 9, h: 1820, x: 0, y: 33, fixed: true, spec: '910', edge: 'long' },
       { id: 2, k: 'studH', stud: true, w: 27, h: 33, x: 0, y: 0, fixed: false },
