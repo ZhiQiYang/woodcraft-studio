@@ -109,7 +109,7 @@ const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
 const functions = ['secLabelLayout', 'secPlaceLabels', 'fit', 'clampView', 'tidy', 'fitAll', 'zoomTo', 'render', 'lenHandles', 'editField', 'rotate', 'sdMarker']
   .map(name => shippedFunction(name, name.startsWith('sec'))).join('\n');
-const click = section("ov.addEventListener('click', e => {", 'function startFree');
+const click = section("ov.addEventListener('click', e => {", 'function snapPos');
 const stud = (id, x, y, w = 27, h = 33) => ({ id, k:'studV', stud:true, x, y, w, h, fixed:false });
 const panel = (id, x, y, w = 1830, h = 6) => ({ id, k:'cal', stud:false, x, y, w, h, spec:'36', fixed:false });
 
