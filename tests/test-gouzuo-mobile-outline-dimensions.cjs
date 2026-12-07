@@ -13,7 +13,7 @@ const end = '/* ---------- 畫輪廓後填尺寸：純幾何結束 ---------- */
 const source = process.env.GOUZUO_MEASURE_SNIPPET ? fs.readFileSync(process.env.GOUZUO_MEASURE_SNIPPET, 'utf8') :
   html.slice(html.indexOf(start), html.indexOf(end) + end.length);
 assert(source.startsWith(start) && source.includes(end), 'the shipped pure dimension solver must be present');
-const api = vm.runInNewContext(source + '\n({ pMeasureInit, pMeasurePending, pMeasureNormalize, pMeasureEdges, pMeasureValid, pMeasureTry });');
+const api = vm.runInNewContext(source + '\n({ pMeasureInit, pMeasurePending, pMeasureNormalize, pMeasureEdges, pMeasureValid, pMeasureTry, pMeasureSolve });');
 
 const plain = x => JSON.parse(JSON.stringify(x));
 function freeze(x) { if (x && typeof x === 'object') { Object.values(x).forEach(freeze); Object.freeze(x); } return x; }
@@ -198,4 +198,141 @@ test('invalid numeric input and nonorthogonal outlines cannot enter the solver',
   for (const value of [0, -1, Infinity, NaN, '3000', 1000001]) assert.ok(attempt(rectangle(), 0, value).err);
   const r = rectangle(); r.pts[1][1] = 10;
   assert.match(attempt(r, 0, 3000).err, /直角輪廓/);
+});
+
+// The sketch's relative heights are approximate. Measuring a short recess first
+// must not turn those temporary heights into extra dimensional constraints.
+const recessSketch = [[0, 0], [3000, 0], [3000, 3000], [2000, 3000], [2000, 2000],
+  [1000, 2000], [1000, 2500], [250, 2500], [250, 1500], [0, 1500]];
+const recessMeasured = [[0, 0], [3000, 0], [3000, 3000], [2000, 3000], [2000, 2900],
+  [1000, 2900], [1000, 3900], [250, 3900], [250, 1500], [0, 1500]];
+
+test('measuring a short recess before a longer wall accepts feasible dimensions without imposing sketch coordinate order', () => {
+  assert.equal(api.pMeasureValid(recessMeasured), '', 'a concrete simple polygon proves these measurements are feasible');
+  let r = measure(room(recessSketch), 3, 100);
+  r = measure(r, 5, 1000);
+  assert.ok(Math.abs(lengths(r)[3] - 100) < 1e-5);
+  assert.ok(Math.abs(lengths(r)[5] - 1000) < 1e-5);
+  assert.deepEqual(r.measure.values, [null, null, null, 100, null, 1000, null, null, null, null]);
+  assert.equal(api.pMeasurePending(r), true);
+  const wanted = lengths(room(recessMeasured));
+  for (const i of [1, 0, 2, 4, 6, 7, 8, 9]) r = measure(r, i, wanted[i]);
+  exact(r, wanted);
+  assert.equal(api.pMeasurePending(r), false);
+});
+
+test('valid short-recess measurements work in either winding, rotated axes, different starting corners and fill orders', () => {
+  const n = recessSketch.length;
+  for (const rotate of [false, true]) for (const reverse of [false, true]) for (const start of [0, 3]) {
+    const indexes = Array.from({ length: n }, (_, i) => (start + (reverse ? -i : i) + n) % n);
+    const point = p => rotate ? [-p[1], p[0]] : p.slice();
+    const sketch = indexes.map(i => point(recessSketch[i])), measured = indexes.map(i => point(recessMeasured[i]));
+    const edgeIndex = original => indexes.findIndex(i => (reverse ? (i - 1 + n) % n : i) === original);
+    const wanted = lengths(room(measured));
+    for (const originalOrder of [
+      [3, 5, 1, 0, 2, 4, 6, 7, 8, 9],
+      [5, 3, 9, 7, 1, 4, 2, 0, 8, 6],
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    ]) {
+      let r = room(sketch); const directions = plain(api.pMeasureEdges(r)).map(({ axis, sign }) => [axis, sign]);
+      for (const original of originalOrder) {
+        const i = edgeIndex(original); r = measure(r, i, wanted[i]);
+        assert.deepEqual(plain(api.pMeasureEdges(r)).map(({ axis, sign }) => [axis, sign]), directions,
+          'fitting dimensions must retain each wall direction and corner order');
+      }
+      exact(r, wanted); assert.equal(api.pMeasurePending(r), false);
+    }
+  }
+});
+
+test('feasible ten-wall measurements retain their exact values when approximate recess heights change order', () => {
+  let seed = 4427;
+  const random = n => (seed = (1664525 * seed + 1013904223) >>> 0) % n;
+  const polygon = () => {
+    const g = 10 + random(1000), x = g + 10 + random(1000), c = x + 10 + random(1000), a = c + 10 + random(1000);
+    const y = 10 + random(2000), b = y + 10 + random(2000), h = 10 + random(2000), f = Math.max(y, h) + 10 + random(2000);
+    return [[0, 0], [a, 0], [a, b], [c, b], [c, y], [x, y], [x, f], [g, f], [g, h], [0, h]];
+  };
+  for (let sample = 0; sample < 100; sample++) {
+    const sketch = polygon(), measured = polygon(), wanted = lengths(room(measured)), order = [...wanted.keys()];
+    assert.equal(api.pMeasureValid(sketch), ''); assert.equal(api.pMeasureValid(measured), '');
+    if (sample % 2) for (let i = order.length - 1; i > 0; i--) { const j = random(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+    let r = room(sketch);
+    for (const i of order) r = measure(r, i, wanted[i]);
+    exact(r, wanted); assert.equal(api.pMeasurePending(r), false);
+  }
+});
+
+test('an interrupted geometry search reports an unresolved placement instead of claiming the dimensions are wrong', () => {
+  const r = measure(room(recessSketch), 3, 100), E = api.pMeasureEdges(r), values = r.measure.values.slice();
+  values[5] = 1000;
+  const before = plain(r), stopped = plain(api.pMeasureSolve(r, E, values, 1));
+  assert.deepEqual(stopped, { limited: true });
+  assert.deepEqual(r, before);
+  const solved = api.pMeasureSolve(r, E, values);
+  assert.equal(solved.err, undefined);
+  assert.equal(api.pMeasureValid(solved.pts), '');
+  const limited = vm.runInNewContext(source + '\npMeasureSolve = () => ({ limited: true });\n({ pMeasureTry });');
+  const retry = plain(limited.pMeasureTry(r, 5, 1000));
+  assert.equal(retry.retry, true);
+  assert.match(retry.err, /沒算出|重試/);
+  assert.doesNotMatch(retry.err, /對不起來|量錯/);
+  assert.equal(retry.room, undefined);
+});
+
+test('valid measurements near either coordinate boundary move unknown corners inside the allowed range', () => {
+  const sketch = [[999999, 997094], [999999, 998549], [999430, 998549], [999430, 998514], [998612, 998514],
+    [998612, 999887], [998573, 999887], [998573, 998084], [998477, 998084], [998477, 997094]];
+  const measured = [[999999, 997094], [999999, 999621], [999190, 999621], [999190, 998698], [998484, 998698],
+    [998484, 999999], [998213, 999999], [998213, 998476], [997341, 998476], [997341, 997094]];
+  const roundoffSketch = [[997949, 998782], [997949, 998432], [998415, 998432], [998415, 999999], [998270, 999999],
+    [998270, 998476], [998124, 998476], [998124, 999179], [998045, 999179], [998045, 998782]];
+  const roundoffMeasured = [[997949, 998782], [997949, 997864], [999999, 997864], [999999, 999431], [999302, 999431],
+    [999302, 998508], [998972, 998508], [998972, 999379], [998749, 999379], [998749, 998782]];
+  const cases = [[sketch, measured], [roundoffSketch, roundoffMeasured]];
+  for (const [sketch, measured] of cases) for (const sign of [1, -1]) {
+    const points = P => P.map(q => q.map(v => v * sign));
+    assert.equal(api.pMeasureValid(points(measured)), '', 'a concrete in-range polygon proves feasibility');
+    const wanted = lengths(room(points(measured))); let r = room(points(sketch));
+    for (let i = 0; i < wanted.length; i++) {
+      r = measure(r, i, wanted[i]);
+      assert(r.pts.every(q => q.every(v => Math.abs(v) <= 1e6)));
+    }
+    exact(r, wanted); assert.equal(api.pMeasurePending(r), false);
+  }
+});
+
+test('an older edit that makes an unfinished room nonorthogonal retains matching measurements and requires review', () => {
+  const r = room([[0, 0], [3000, 0], [3200, 2400], [0, 2400]]);
+  r.measure = { v: 1, values: [3000, 2400, null, 2400], auto: [1, 3] };
+  const before = plain(r); freeze(r);
+  const normalized = plain(api.pMeasureNormalize(r));
+  assert.deepEqual(normalized, { v: 1, values: [3000, null, null, 2400], auto: [3], review: true });
+  assert.deepEqual(r, before, 'normalizing old metadata must not rewrite its geometry');
+  const saved = plain(r); saved.measure = normalized;
+  assert.equal(api.pMeasurePending(saved), true);
+  assert.deepEqual(plain(api.pMeasureNormalize(JSON.parse(JSON.stringify(saved)))), normalized);
+});
+
+test('explicit review state stays pending even when all lengths match or the room becomes orthogonal again', () => {
+  const r = rectangle();
+  r.measure = { v: 1, values: [300, 400, 300, 400], auto: [], review: true };
+  assert.equal(api.pMeasurePending(r), true, 'a review flag can only be cleared by explicit confirmation');
+  assert.deepEqual(plain(api.pMeasureNormalize(r)), r.measure);
+});
+
+test('an older deleted corner retains unfinished measurements on a valid triangular room', () => {
+  const r = { id: 7, closed: true, pts: [[0, 0], [3000, 0], [0, 2400]],
+    t: [120, 120, 120], ops: [], measure: { v: 1, values: [3000, null, null, null], auto: [] } };
+  const normalized = plain(api.pMeasureNormalize(freeze(r)));
+  assert.deepEqual(normalized, { v: 1, values: [3000, null, null], auto: [], review: true });
+  assert.equal(api.pMeasurePending({ ...r, measure: normalized }), true);
+});
+
+test('a room awaiting explicit review cannot enter the orthogonal measurement solver', () => {
+  const r = rectangle(); r.measure.review = true;
+  const result = attempt(r, 0, 3000);
+  assert.match(result.err, /核對/);
+  assert.equal(result.room, undefined);
+  assert.equal(result.mismatch, undefined);
 });

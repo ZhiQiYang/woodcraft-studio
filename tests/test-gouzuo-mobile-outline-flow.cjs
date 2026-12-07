@@ -35,7 +35,7 @@ function statementAt(prefix) {
 function fixture(seed) {
   const storage = new Map(seed ? [['gz-plan', JSON.stringify(seed)]] : []);
   const writes = [], timers = new Map(), frames = new Map(), messages = [], views = [];
-  const doc = { activeElement: null }; let now = 1000, timerId = 0, renders = 0;
+  const doc = { activeElement: null }; let now = 1000, timerId = 0, renders = 0, numeric = null;
   class Element {
     constructor(tag = 'div', attrs = {}) {
       this.tagName = tag.toUpperCase(); this.attrs = attrs; this.dataset = {};
@@ -49,7 +49,7 @@ function fixture(seed) {
         remove: (...names) => names.forEach(name => this.classes.delete(name)),
         toggle: (name, force = !this.classes.has(name)) => { force ? this.classes.add(name) : this.classes.delete(name); return force; }
       };
-      for (const [name, value] of Object.entries(attrs)) if (name.startsWith('data-')) this.dataset[name.slice(5)] = value;
+      for (const [name, value] of Object.entries(attrs)) if (name.startsWith('data-')) this.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = value;
     }
     get className() { return [...this.classes].join(' '); }
     set className(value) { this.classes = new Set(value.split(/\s+/).filter(Boolean)); }
@@ -74,6 +74,7 @@ function fixture(seed) {
     get firstElementChild() { return this.firstChild; }
     contains(node) { return node === this || this.children.some(child => child.contains(node)); }
     matches(selector) {
+      if (selector.includes(',')) return selector.split(',').some(choice => this.matches(choice.trim()));
       if (/^[a-z]+$/i.test(selector)) return this.tagName === selector.toUpperCase();
       const attr = /^\[([^=\]]+)(?:="?([^"\]]+)"?)?\]$/.exec(selector);
       if (attr) return attr[1] in this.attrs && (attr[2] == null || this.attrs[attr[1]] === attr[2]);
@@ -120,6 +121,13 @@ function fixture(seed) {
     fmt: value => Math.round(value).toLocaleString('en-US'), esc: value => String(value),
     toast: message => messages.push(message), toastOff() {}, focusBack() {},
     closeMenu() {}, menuOpen: () => false, closeSheet: () => { nodes.sheet.style.display = 'none'; },
+    openSheet: (title, body, onClose) => { nodes.sheet.innerHTML = `<div class="sh"><h2>${title}</h2></div><div class="sb">${body}</div>`;
+      nodes.sheet.style.display = 'flex'; nodes.sheet.onClose = onClose; },
+    // Numeric rendering is a boundary; pChip, plenTry, the commit callback,
+    // normalization, history and storage remain the shipped implementations.
+    keypad: (title, initial, presets, onOK, onCancel, ext) => { numeric = { title, initial, presets, onOK, onCancel, ext };
+      nodes.sheet.innerHTML = `<div class="sh"><h2>${title}</h2></div><div class="sb"></div>`; nodes.sheet.style.display = 'flex'; },
+    kT: title => title, pkview: () => () => {}, plift: () => null, pgapAfter() {},
     syncBall() {}, syncInert() {}, syncMenuClear() {}, refocus() {}, klistSync() {},
     pgapOff() {}, pnoteOff() {}, pbarOff() {}, pfollow() {}, swallowClick() {},
     showBar: (text, buttons, options) => { nodes.bar.style.display = 'flex'; nodes.bar.textContent = text; nodes.bar.actions = buttons; nodes.bar.options = options; },
@@ -143,11 +151,11 @@ function fixture(seed) {
   const statsStart = html.indexOf('/* ---------- 房間之間：重疊、合計 ---------- */'), statsEnd = html.indexOf('/* ---------- 存檔、復原 ---------- */', statsStart);
   assert(statsStart >= 0 && statsEnd > statsStart);
   const stats = html.slice(statsStart, statsEnd);
-  const declarations = ['PKEY', 'proom', 'clampN', 'pnew', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'PLIM', 'pnum', 'pbusy'];
-  const functions = ['padRows', 'closePad', 'pPadDraw', 'padKey', 'shake', 'padDone', 'pfinish', 'pkeyList', 'psync', 'pKey',
+  const declarations = ['PKEY', 'proom', 'plive', 'clampN', 'pnew', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'PLIM', 'pnum', 'pbusy'];
+  const functions = ['padRows', 'closePad', 'pPadDraw', 'padKey', 'shake', 'padDone', 'padBad', 'pfinish', 'pkeyList', 'psync', 'pKey',
     'pminW', 'pcross', 'pputR', 'ppush', 'punpush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone',
     'psave', 'psaveNow', 'pload', 'proomOK', 'pnotesOK', 'pcheck', 'pbox', 'pvis', 'pDimViewport', 'pinB', 'pclamp', 'pask', 'pflush',
-    'pcvDown', 'pPinch', 'pHand', 'phit', 'pwallAt'];
+    'pcvDown', 'pPinch', 'pHand', 'phit', 'pwallAt', 'pChip'];
   for (const match of html.matchAll(/^function (p(?:Trace|Measure|Outline)\w*)\(/gm)) {
     if (!geometry.includes('function ' + match[1] + '(')) functions.push(match[1]);
   }
@@ -172,6 +180,12 @@ function fixture(seed) {
     tick: ms => { now += ms; }, renders: () => renders,
     stats: () => read('({n:pstats(plan.rooms).n,P:pstats(plan.rooms).P,M:pstats(plan.rooms).M})'),
     snapshot: () => read('plan'),
+    numeric: () => numeric,
+    acceptNumeric: value => { assert(numeric, 'the wall editor must be open'); const editor = numeric;
+      assert.equal(editor.ext?.check?.(value) || '', '', 'the real wall-length validation must accept the chosen value');
+      numeric = null; nodes.sheet.style.display = 'none'; editor.onOK(value); },
+    sheetClick: text => { const button = nodes.sheet.querySelectorAll('button').find(b => b.textContent === text);
+      assert(button, 'missing sheet action: ' + text); assert.equal(typeof nodes.sheet.onclick, 'function'); nodes.sheet.onclick({ target: button }); },
     confirm: text => { const action = nodes.bar.actions.find(a => a[0] === text); assert(action, 'missing confirmation ' + text); action[1](); }
   };
 }
@@ -601,4 +615,222 @@ test('undo closes a collapsed measurement pad without changing legacy numeric pa
   assert.equal(f.padEl.style.gridTemplateRows, '46px');
   f.run('LS=()=>true;padRows()');
   assert.equal(f.padEl.style.gridTemplateRows, '');
+});
+
+test('a short recess can be measured first and followed by a longer wall through the real keypad controller', () => {
+  const f = fixture(), points = [[0, 0], [3000, 0], [3000, 3000], [2000, 3000], [2000, 2000],
+    [1000, 2000], [1000, 2500], [250, 2500], [250, 1500], [0, 1500]];
+  f.run('pOutlineStart()'); f.run(`pOutlineCommit(${JSON.stringify(points)})`);
+  f.choose(3); f.type(100); f.key('next');
+  const previous = f.snapshot(), steps = f.state().pU.length;
+  f.choose(5); f.type(1000); f.key('next');
+  const after = f.snapshot();
+  assert.equal(after.rooms[0].measure.values[3], 100);
+  assert.equal(after.rooms[0].measure.values[5], 1000);
+  assert.ok(Math.abs(lengths(after.rooms[0])[3] - 100) < 1e-5);
+  assert.ok(Math.abs(lengths(after.rooms[0])[5] - 1000) < 1e-5);
+  assert.equal(f.state().ppad.index, 6);
+  assert.equal(f.state().ppad.v, '');
+  assert.equal(f.state().pU.length, steps + 1);
+  f.run('pUndo()'); assert.deepEqual(f.snapshot(), previous);
+  f.run('pRedo()'); assert.deepEqual(f.snapshot(), after);
+  f.flush();
+  const reloaded = fixture(JSON.parse(f.storage.get('gz-plan')));
+  assert.deepEqual(reloaded.state().plan.rooms[0], after.rooms[0]);
+  assert.equal(reloaded.stats().n, 0);
+});
+
+test('stop discards only an invalid current measurement while retaining saved geometry and undo steps', () => {
+  for (const invalid of [0, 5]) {
+    const f = fixture(); outline(f); f.apply(3000);
+    const before = f.snapshot(), steps = f.state().pU.length;
+    f.type(invalid); f.key('next');
+    assert(f.state().ppad, 'the invalid entry remains editable after next');
+    f.key('done');
+    assert.equal(f.state().ppad, null, 'stop must leave the keypad even if the draft is invalid');
+    assert.equal(f.app.classList.contains('pl-pad'), false);
+    assert.equal(f.app.classList.contains('pl-gapc'), false);
+    assert.deepEqual(f.snapshot(), before);
+    assert.equal(f.state().pU.length, steps);
+    assert.match(f.messages.at(-1), /未套用|沒套用|未採用|捨棄/);
+    f.flush();
+    const loaded = fixture(JSON.parse(f.storage.get('gz-plan')));
+    assert.deepEqual(loaded.state().plan.rooms[0], before.rooms[0]);
+    loaded.run('pMeasureOpen(plan.rooms[0])');
+    assert.equal(loaded.state().ppad.index, 1);
+    assert.equal(loaded.state().ppad.v, '');
+  }
+});
+
+test('stop exits a measurement mismatch without accepting the conflicting value or adding history', () => {
+  const f = fixture(); outline(f); f.apply(3000); f.apply(2400);
+  f.run('pMeasureOpen(plan.rooms[0],2)');
+  const before = f.snapshot(), steps = f.state().pU.length;
+  f.type(2900); f.key('next');
+  assert(f.state().ppad.gap);
+  assert.match(f.bar.textContent, /量的尺寸對不起來/);
+  f.key('done');
+  assert.equal(f.state().ppad, null);
+  assert.equal(f.bar.style.display, 'none');
+  assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.state().pU.length, steps);
+  assert.match(f.messages.at(-1), /未套用|沒套用|未採用|捨棄/);
+});
+
+const oldEditedPartialPlan = () => ({ v: 1, T: 120, nextId: 2, rooms: [{
+  id: 1, name: '舊版改過的房間', closed: true, pts: [[0, 0], [3000, 0], [3200, 2400], [0, 2400]],
+  t: [120, 120, 120, 120], ops: [], measure: { v: 1, values: [3000, null, null, null], auto: [] }
+}] });
+
+test('an old nonorthogonal partial plan stays outside area totals and retains review metadata through storage', () => {
+  const original = oldEditedPartialPlan(), f = fixture(original);
+  assert.deepEqual(f.state().plan.rooms[0].pts, original.rooms[0].pts);
+  assert.deepEqual(f.state().plan.rooms[0].measure, { v: 1, values: [3000, null, null, null], auto: [], review: true });
+  assert.deepEqual(f.stats(), { n: 0, P: 0, M: 0 });
+  f.run('psave()'); f.flush();
+  const saved = JSON.parse(f.storage.get('gz-plan'));
+  assert.equal(saved.v, 1);
+  assert.equal(saved.rooms[0].measure.review, true);
+  const loaded = fixture(saved);
+  assert.deepEqual(loaded.state().plan.rooms[0], f.state().plan.rooms[0]);
+  assert.deepEqual(loaded.stats(), { n: 0, P: 0, M: 0 });
+});
+
+test('opening an old nonorthogonal partial room shows a review sheet rather than the orthogonal measurement keypad', () => {
+  const f = fixture(oldEditedPartialPlan()), before = f.snapshot(), steps = f.state().pU.length;
+  f.run('pMeasureOpen(plan.rooms[0])');
+  assert.equal(f.state().ppad, null);
+  assert.equal(f.sheet.style.display, 'flex');
+  assert.match(f.sheet.textContent, /核對房間尺寸/);
+  assert.match(f.sheet.textContent, /圖上計算長度/);
+  assert.match(f.sheet.textContent, /未實測|未量|未填|還沒量|待核對/);
+  assert.match(f.sheet.textContent, /不計坪數|不算坪數|不列入.*坪數|不.*合計/);
+  assert.match(f.sheet.textContent, /3,000/);
+  assert.match(f.sheet.textContent, /2,408/);
+  assert.match(f.sheet.textContent, /3,200/);
+  assert.match(f.sheet.textContent, /2,400/);
+  f.run('closeSheet()');
+  assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.state().pU.length, steps);
+  f.run('pMeasureOpen(plan.rooms[0])');
+  f.sheetClick('保留待核對');
+  assert.equal(f.sheet.style.display, 'none');
+  assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.state().pU.length, steps);
+  assert.equal(f.stats().n, 0);
+});
+
+test('a review room can use the existing wall editor while remaining unverified and excluded from totals', () => {
+  const f = fixture(oldEditedPartialPlan());
+  f.run('pMeasureOpen(plan.rooms[0])');
+  const wall = f.sheet.querySelector('[data-measure-edit="0"]');
+  assert(wall, 'each review row must provide a wall editor action');
+  assert.equal(typeof f.sheet.onclick, 'function');
+  f.sheet.onclick({ target: wall });
+  assert(f.numeric(), 'review must provide a usable legacy wall editor');
+  assert.match(f.numeric().title, /這面牆多長/);
+  const before = f.snapshot(), steps = f.state().pU.length;
+  f.acceptNumeric(3400);
+  const changed = f.snapshot();
+  assert.ok(Math.abs(lengths(changed.rooms[0])[0] - 3400) < 1e-5);
+  assert.equal(changed.rooms[0].measure.review, true);
+  assert.notEqual(changed.rooms[0].measure.values[0], 3000, 'the old stale measurement must not survive a different wall length');
+  assert.equal(f.run('pMeasurePending(plan.rooms[0])'), true);
+  assert.equal(f.stats().n, 0);
+  assert.equal(f.state().pU.length, steps + 1);
+  f.run('pUndo()'); assert.deepEqual(f.snapshot(), before);
+  f.run('pRedo()'); assert.deepEqual(f.snapshot(), changed);
+  f.flush();
+  const loaded = fixture(JSON.parse(f.storage.get('gz-plan')));
+  assert.equal(loaded.state().plan.rooms[0].measure.review, true);
+  assert.equal(loaded.stats().n, 0);
+});
+
+test('ordinary edits cannot silently clear review even when every previous measurement was populated', () => {
+  const seed = oldEditedPartialPlan(), r = seed.rooms[0];
+  r.measure = { v: 1, values: lengths(r), auto: [], review: true };
+  const f = fixture(seed);
+  assert.equal(f.stats().n, 0);
+  f.run('plan.rooms[0].pts[2][0]+=100;pdone()');
+  assert.equal(f.state().plan.rooms[0].measure.review, true);
+  assert.equal(f.run('pMeasurePending(plan.rooms[0])'), true);
+  assert.equal(f.stats().n, 0);
+  f.run('plan.rooms[0].pts[2][0]=3000;pdone()');
+  assert.equal(f.state().plan.rooms[0].measure.review, true, 'becoming rectangular again is not explicit verification');
+  assert.equal(f.stats().n, 0);
+});
+
+test('an unfinished measurement becomes pending review after a normal nonorthogonal edit', () => {
+  const f = fixture(); outline(f); f.apply(3000); f.key('done');
+  assert.equal(f.state().plan.rooms[0].measure.review, undefined);
+  f.run('plan.rooms[0].pts[2][0]+=200;pdone()');
+  assert.deepEqual(f.state().plan.rooms[0].measure, { v: 1, values: [3000, null, null, null], auto: [], review: true });
+  assert.equal(f.stats().n, 0);
+  f.run('pMeasureOpen(plan.rooms[0])');
+  assert.equal(f.state().ppad, null);
+  assert.match(f.sheet.textContent, /核對房間尺寸/);
+});
+
+test('a triangular unfinished old plan remains reviewable and does not contribute area', () => {
+  const seed = oldEditedPartialPlan(); seed.rooms[0].pts = [[0, 0], [3000, 0], [0, 2400]];
+  seed.rooms[0].t = [120, 120, 120];
+  const f = fixture(seed);
+  assert.equal(f.state().plan.rooms.length, 1);
+  assert.deepEqual(f.state().plan.rooms[0].pts, seed.rooms[0].pts);
+  assert.deepEqual(f.state().plan.rooms[0].measure, { v: 1, values: [3000, null, null], auto: [], review: true });
+  assert.equal(f.stats().n, 0);
+  f.run('pMeasureOpen(plan.rooms[0])');
+  assert.equal(f.state().ppad, null);
+  assert.match(f.sheet.textContent, /核對房間尺寸/);
+  assert.equal(f.sheet.querySelectorAll('[data-measure-edit]').length, 3);
+});
+
+test('explicit review confirmation changes only verification state and adds exactly one reversible step', () => {
+  const f = fixture(oldEditedPartialPlan());
+  f.run('pMeasureOpen(plan.rooms[0])');
+  const before = f.snapshot(), steps = f.state().pU.length;
+  f.sheetClick('已逐面核對，使用這張圖');
+  const after = f.snapshot();
+  assert.equal(after.rooms[0].measure, undefined);
+  assert.deepEqual(after.rooms[0].pts, before.rooms[0].pts);
+  assert.deepEqual(f.stats(), { n: 1, P: 2.25, M: 7.44 });
+  assert.equal(f.state().pU.length, steps + 1);
+  assert.equal(f.sheet.style.display, 'none');
+  f.run('pUndo()');
+  assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.stats().n, 0);
+  f.run('pRedo()');
+  assert.deepEqual(f.snapshot(), after);
+  assert.equal(f.stats().n, 1);
+  f.flush();
+  const loaded = fixture(JSON.parse(f.storage.get('gz-plan')));
+  assert.equal(loaded.state().plan.rooms[0].measure, undefined);
+  assert.equal(loaded.stats().n, 1);
+});
+
+test('review confirmation is harmless after its room was removed or already confirmed', () => {
+  const f = fixture(oldEditedPartialPlan());
+  f.run('pMeasureOpen(plan.rooms[0]);plan.rooms=[]');
+  const empty = f.snapshot(), steps = f.state().pU.length;
+  f.run('pMeasureConfirmReview(1)');
+  assert.deepEqual(f.snapshot(), empty);
+  assert.equal(f.state().pU.length, steps);
+  const done = fixture({ v: 1, T: 120, nextId: 2, rooms: [{ id: 1, name: '', closed: true, pts: rectangle, t: [120, 120, 120, 120], ops: [] }] });
+  const before = done.snapshot(); done.run('pMeasureConfirmReview(1)');
+  assert.deepEqual(done.snapshot(), before);
+  assert.equal(done.state().pU.length, 0);
+});
+
+test('review confirmation cannot accept a self-intersecting room or bypass the geometry gate', () => {
+  const f = fixture(oldEditedPartialPlan());
+  f.run('plan.rooms[0].pts=[[0,0],[3000,2400],[0,2400],[3000,0]];pMeasureOpen(plan.rooms[0])');
+  const before = f.snapshot(), steps = f.state().pU.length;
+  assert.equal(f.run('padBad(plan.rooms[0])'), '牆會交叉');
+  f.sheetClick('已逐面核對，使用這張圖');
+  assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.state().plan.rooms[0].measure.review, true);
+  assert.equal(f.state().pU.length, steps);
+  assert.equal(f.sheet.style.display, 'flex');
+  assert.deepEqual(f.stats(), { n: 0, P: 0, M: 0 });
+  assert.match(f.messages.at(-1), /交叉/);
 });
