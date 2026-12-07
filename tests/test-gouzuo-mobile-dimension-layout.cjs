@@ -120,15 +120,15 @@ function fixture(initial = {}) {
   const c = vm.createContext({input,ov,cvG,console,events,document:{activeElement:null}});
   c.keypad = (title, init, presets, onOK, onCancel, ext) => { c.dialog = {title,init,presets,onOK,onCancel,ext}; };
   run(c, `
-    const env={room:true,RW:input.RW}; let H=input.H,items=input.items,lines=[],nextId=20;
-    let sel=items[0]?.id??null,selL=null,mode=null,undoStack=[],redoStack=[];
+    const env={room:true,RW:input.RW},plan={rooms:[]}; let H=input.H,items=input.items,lines=[],nextId=20;
+    let sel=items[0]?.id??null,selL=null,mode=null,undoStack=[],redoStack=[],slActiveId=null;
     let view={s:.1,ox:28,oy:500},srq=0,sN=0,g=null,lastUp=0; const page='sec';
     const W=()=>input.width,VH=()=>input.height,LS=()=>input.landscape,gutL=()=>0,gutR=()=>0;
     const sx=x=>view.ox+x*view.s,sy=y=>view.oy-y*view.s;
     const EDGE=28,FLOOR=22,OUT_X=64,OUT_T=140,OUT_B=180,CUT='#333',LC='#609';
     const NF=new Intl.NumberFormat('en-US'),fmt=n=>NF.format(Math.round(n));
     const esc=s=>String(s).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
-    const ssave=()=>{},syncViews=()=>{},klistSync=()=>{},autoMenu=()=>{},hideBar=()=>{};
+    const ssave=()=>{},syncViews=()=>{},klistSync=()=>{},autoMenu=()=>{},hideBar=()=>{},scHeader=()=>{};
     const rcFill=()=>'',itemSvg=()=>'',handleSvg=()=>'',dim=()=>'',liftAbove=()=>null;
     const sheet={style:{display:'none'}},menuOpen=()=>false,closeMenu=()=>{},closeSheet=()=>{};
     const toast=(message,undo)=>events.push(['toast',message,undo]);

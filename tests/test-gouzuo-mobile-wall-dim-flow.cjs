@@ -122,6 +122,8 @@ function fixture({ width = 390, height = 700, landscape = false, rooms = [room()
       (ch.charCodeAt(0) > 255 ? kind === 's' ? 12 : 15 : /[,. ]/.test(ch) ? 4 : kind === 's' ? 7 : 9), 0);
   };
   const context = vm.createContext({ ...nodes, document: doc,
+    // The legacy dimension flow has no pending section-line placement.
+    scPlacing: null,
     plan: { v: 1, T: 120, nextId: rooms.length + 1, rooms: plain(rooms) }, ptrace: null,
     ppad: measure ? { mode: 'measure', rid: rooms[0].id, index: 0, v: '', gap: null } : null,
     psel: selected ? { k: 'wall', rid: rooms[0].id, i: 0 } : null,

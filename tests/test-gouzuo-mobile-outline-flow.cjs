@@ -102,6 +102,8 @@ function fixture(seed) {
   nodes.pcv.setPointerCapture = () => {};
   doc.body = new Element('body'); doc.activeElement = doc.body;
   const context = vm.createContext({ ...nodes, document: doc,
+    // No section placement is active in these existing outline/measurement flows.
+    scPlacing: null,
     plan: { v: 1, T: 120, nextId: 1, rooms: [] }, ppad: null, pdraw: null, psel: null, ptrace: null,
     pview: { s: 0.1, ox: 40, oy: 80 }, pU: [], pR: [], pK: null,
     ppadDown: null, padOpener: null, pgap: null, pstart: null, pstartR: null, pnd: null,
@@ -152,7 +154,7 @@ function fixture(seed) {
   assert(statsStart >= 0 && statsEnd > statsStart);
   const stats = html.slice(statsStart, statsEnd);
   const declarations = ['PKEY', 'proom', 'plive', 'clampN', 'pnew', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'PLIM', 'pnum', 'pbusy'];
-  const functions = ['padRows', 'closePad', 'pPadDraw', 'padKey', 'shake', 'padDone', 'padBad', 'pfinish', 'pkeyList', 'psync', 'pKey',
+  const functions = ['scEligible', 'padRows', 'closePad', 'pPadDraw', 'padKey', 'shake', 'padDone', 'padBad', 'pfinish', 'pkeyList', 'psync', 'pKey',
     'pminW', 'pcross', 'pputR', 'ppush', 'punpush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone',
     'psave', 'psaveNow', 'pload', 'proomOK', 'pnotesOK', 'pcheck', 'pbox', 'pvis', 'pDimViewport', 'pinB', 'pclamp', 'pask', 'pflush',
     'pcvDown', 'pPinch', 'pHand', 'phit', 'pwallAt', 'pChip'];
@@ -833,4 +835,27 @@ test('review confirmation cannot accept a self-intersecting room or bypass the g
   assert.equal(f.sheet.style.display, 'flex');
   assert.deepEqual(f.stats(), { n: 0, P: 0, M: 0 });
   assert.match(f.messages.at(-1), /交叉/);
+});
+
+test('section placement on a legacy room numbered zero blocks drawing and quiet reset cancels only the transient prompt', () => {
+  const seed = { v: 1, T: 120, nextId: 1, rooms: [{ id: 0, name: '舊房間', pts: rectangle, t: [120, 120, 120, 120], closed: true, ops: [] }] };
+  const f = fixture(seed), before = f.snapshot();
+  f.run("scPlacing=0;showBar('點房間裡要切的位置',[])");
+  assert.equal(f.run('pbusy()'), true, 'room id zero must still represent active placement');
+  f.run('pquiet()');
+  assert.equal(f.run('scPlacing'), null); assert.equal(f.bar.style.display, 'none');
+  assert.equal(f.run('pbusy()'), false); assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.state().pU.length, 0); assert.equal(f.state().pR.length, 0);
+});
+
+test('undo and redo cancel pending section placement without retaining an obsolete room reference', () => {
+  const seed = { v: 1, T: 120, nextId: 2, rooms: [{ id: 1, name: '客廳', pts: rectangle, t: [120, 120, 120, 120], closed: true, ops: [] }] };
+  const f = fixture(seed), before = f.snapshot();
+  f.run("ppush();plan.rooms[0].name='更名';scPlacing=1;showBar('點房間裡要切的位置',[])");
+  const edited = f.snapshot(); f.run('pUndo()');
+  assert.equal(f.run('scPlacing'), null); assert.equal(f.bar.style.display, 'none'); assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.state().pU.length, 0); assert.equal(f.state().pR.length, 1);
+  f.run("scPlacing=1;showBar('點房間裡要切的位置',[]);pRedo()");
+  assert.equal(f.run('scPlacing'), null); assert.equal(f.bar.style.display, 'none'); assert.deepEqual(f.snapshot(), edited);
+  assert.equal(f.state().pU.length, 1); assert.equal(f.state().pR.length, 0);
 });
