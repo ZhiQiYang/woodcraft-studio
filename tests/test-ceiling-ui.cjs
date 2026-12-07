@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const html = fs.readFileSync(path.join(__dirname, '../public/apps/ceiling-layout/index.html'), 'utf8');
-const scripts = ['ceiling-core', 'ceiling-app'].map(id => {
+const scripts = ['ceiling-core', 'ceiling-piece-detail', 'ceiling-app', 'ceiling-editor'].map(id => {
   const match = html.match(new RegExp('<script\\b[^>]*\\bid=["\']' + id + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
   assert.ok(match, 'shipped script exists: ' + id);
   return new vm.Script(match[1], { filename: id + '.js' });
@@ -14,7 +14,7 @@ const scripts = ['ceiling-core', 'ceiling-app'].map(id => {
 
 // Run the shipped UI and its actual event registrations. The fixture supplies
 // browser I/O seams only: DOM nodes, hit testing, pointer capture, and timers.
-function fixture({ failSave = false, stored = null } = {}) {
+function fixture({ failSave = false, stored = null, fixedNow = null } = {}) {
   let hit = null;
   let serial = 0;
   const frames = new Map();
@@ -33,6 +33,8 @@ function fixture({ failSave = false, stored = null } = {}) {
       }
       this.textContent = ''; this.value = ''; this.innerHTML = ''; this.hidden = false;
       this.disabled = false; this.parent = null; this.captured = new Set();
+      this.tagName = 'DIV'; this.checked = false;
+      this.style = { setProperty(name, value) { this[name] = String(value); }, removeProperty(name) { delete this[name]; } };
       const classes = new Set();
       this.classList = {
         add: value => classes.add(value), remove: value => classes.delete(value), contains: value => classes.has(value),
@@ -56,7 +58,8 @@ function fixture({ failSave = false, stored = null } = {}) {
     }
     querySelector() { return null; }
     scrollIntoView() {}
-    focus() {}
+    focus() { document.activeElement = this; }
+    select() { this.selectionStart = 0; this.selectionEnd = this.value.length; }
     append(node) { node.parent = this; }
     remove() { this.parent = null; }
     click() { return this.emit('click'); }
@@ -65,11 +68,33 @@ function fixture({ failSave = false, stored = null } = {}) {
     releasePointerCapture(id) { if (this.captured.has(id)) this.emit('lostpointercapture', { pointerId: id }); }
   }
   for (const match of html.slice(0, html.indexOf('<script')).matchAll(/\bid="([^"]+)"/g)) nodes.set(match[1], new Element(match[1]));
+  // Preserve native form defaults (especially select options and checked
+  // boxes), rather than teaching the fixture a second set of UI defaults.
+  const markup = html.slice(0, html.indexOf('<script'));
+  for (const match of markup.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*\bid="([^"]+)"[^>]*)>/gi)) {
+    const node = nodes.get(match[3]); if (!node) continue;
+    node.tagName = match[1].toUpperCase();
+    node.checked = /(?:^|\s)checked(?:\s|=|$)/.test(match[2]);
+    node.hidden = /(?:^|\s)hidden(?:\s|=|$)/.test(match[2]);
+    node.disabled = /(?:^|\s)disabled(?:\s|=|$)/.test(match[2]);
+    const value = /(?:^|\s)value="([^"]*)"/.exec(match[2]);
+    if (value) node.value = value[1];
+  }
+  for (const match of markup.matchAll(/<select\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/select>/gi)) {
+    const options = [...match[2].matchAll(/<option\b([^>]*)>/g)];
+    const selected = options.find(option => /(?:^|\s)selected(?:\s|=|$)/.test(option[1])) || options[0];
+    if (selected) nodes.get(match[1]).value = /\bvalue="([^"]*)"/.exec(selected[1])?.[1] ?? '';
+  }
   for (const [type, values, container] of [
     ['spec', ['915x1830', '910x1820'], 'spec-choices'],
     ['orientation', ['horizontal', 'vertical'], 'orientation-choices'],
-    ['corner', ['tl', 'tr', 'bl', 'br'], 'corner-choices']
+    ['corner', ['tl', 'tr', 'bl', 'br'], 'corner-choices'],
+    ['editorKind', ['preset', 'edge', 'vertex', 'hole'], 'editor-kind-choices'],
+    ['roomShape', ['rectangle', 'l', 'u', 'custom'], 'preset-choices'],
+    ['edgeMode', ['length', 'offset', 'split'], 'edge-modes']
   ]) for (const value of values) {
+    const attribute = type.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+    assert.ok(markup.includes(`data-${attribute}="${value}"`), 'the fixture choice exists in the actual HTML');
     const node = new Element('', { [type]: value }); node.parent = nodes.get(container); dataNodes.push(node);
   }
   const document = new Element('document');
@@ -78,10 +103,12 @@ function fixture({ failSave = false, stored = null } = {}) {
   document.elementFromPoint = () => hit;
   document.createElement = () => new Element();
   document.body = new Element('body');
+  document.documentElement = new Element('html');
+  document.activeElement = document.body;
   document.hidden = false;
   const windowEvents = new Element('window');
   const context = {
-    document, Intl, console, Blob,
+    document, Intl, console, Blob, innerWidth: 390, innerHeight: 844,
     localStorage: {
       getItem: () => stored,
       setItem(key, text) { if (failSave) throw new Error('quota exceeded'); writes.push({ key, text }); stored = text; }
@@ -94,6 +121,7 @@ function fixture({ failSave = false, stored = null } = {}) {
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     URL: { createObjectURL: () => 'blob:ceiling-test', revokeObjectURL() {} }
   };
+  if (fixedNow !== null) context.Date = class extends Date { static now() { return fixedNow; } };
   context.window = context;
   vm.createContext(context);
   scripts.forEach(script => script.runInContext(context));
@@ -107,8 +135,11 @@ function fixture({ failSave = false, stored = null } = {}) {
   flush();
   const plan = nodes.get('plan');
   return {
-    nodes, writes, timers, plan, flush,
+    nodes, writes, timers, plan, flush, document,
+    core: context.CeilingLayoutCore, ui: context.CeilingUI, editor: context.CeilingRoomEditor,
     config: () => stored ? JSON.parse(stored).config : null,
+    input(id, value, event = 'input') { const node = nodes.get(id); node.value = value; node.emit(event); flush(); },
+    click(id) { nodes.get(id).click(); flush(); },
     hit(dataset) { hit = new Element('', dataset); hit.parent = plan; return hit; },
     choice(container, key, value) {
       const target = dataNodes.find(node => node.dataset[key] === value);
@@ -247,4 +278,378 @@ test('損壞的專案匯入不覆蓋目前房間或已保存設定，檔案欄�
   assert.equal(f.nodes.get('plan-caption').textContent, caption);
   assert.match(f.nodes.get('notice').textContent, /無法匯入/);
   assert.equal(input.value, '');
+});
+
+test('手機房型流程：L 形預覽、套用尺寸、復原重做、選角點後顯示真實鋪板', () => {
+  const f = fixture();
+  f.choice('preset-choices', 'roomShape', 'l');
+  assert.equal(f.ui.getMode(), 'room');
+  assert.equal(f.editor.getRenderState().preview.points.length, 6);
+  assert.equal(f.writes.length, 0, 'a shape preview is not yet a saved room');
+  f.click('editor-apply');
+  assert.equal(f.config().room.preset.type, 'l');
+  assert.equal(f.ui.getLayout().stats.area, 10920000);
+  assert.equal(JSON.parse(f.writes.at(-1).text).schemaVersion, 2);
+  f.input('shape-cut-width', '1500');
+  f.click('editor-apply');
+  assert.equal(f.ui.getLayout().stats.area, 10650000);
+  f.click('undo-edit');
+  assert.equal(f.config().room.preset.cutWidth, 1200);
+  f.click('redo-edit');
+  assert.equal(f.config().room.preset.cutWidth, 1500);
+  f.click('room-next');
+  assert.equal(f.ui.getMode(), 'origin');
+  const vertex = f.config().room.points.find(p => p.x === 2500 && p.y === 0);
+  f.input('origin-vertex-select', vertex.id, 'change');
+  f.click('origin-done');
+  assert.equal(f.ui.getMode(), 'layout');
+  assert.equal(f.config().originVertex, vertex.id);
+  assert.deepEqual(f.config().origin, { x: 2500, y: 0 });
+  assert.match(f.plan.innerHTML, /data-piece="p1"[^>]*><path /, 'the installed piece uses a polygon path');
+});
+
+test('輪廓尺寸草稿在切板規格、點同表單尺寸及切步驟時都保留', () => {
+  for (const draft of ['', '1500']) {
+    const f = fixture();
+    f.choice('preset-choices', 'roomShape', 'l'); f.click('editor-apply');
+    f.input('shape-cut-width', draft);
+    f.choice('spec-choices', 'spec', '910x1820');
+    assert.equal(f.nodes.get('shape-cut-width').value, draft);
+    assert.equal(f.config().room.preset.cutWidth, 1200);
+    f.editor.onDimension('width'); f.flush();
+    assert.equal(f.document.activeElement, f.nodes.get('shape-width'));
+    assert.equal(f.nodes.get('draft-actions').hidden, true, 'moving within the same form does not open a leave-draft prompt');
+    assert.equal(f.nodes.get('shape-cut-width').value, draft);
+    f.click('mode-origin');
+    assert.equal(f.ui.getMode(), 'room');
+    assert.equal(f.nodes.get('draft-actions').hidden, false);
+    f.click('draft-continue');
+    assert.equal(f.nodes.get('shape-cut-width').value, draft);
+    f.click('editor-cancel');
+    assert.equal(f.nodes.get('shape-cut-width').value, '1200');
+  }
+});
+
+test('輸入法確認文字時不提交輪廓，組字結束後才可明確套用', () => {
+  const f = fixture(); f.choice('preset-choices', 'roomShape', 'l');
+  const form = f.nodes.get('editor-form');
+  form.emit('compositionstart'); f.input('shape-cut-width', '1500');
+  form.emit('submit'); f.flush();
+  assert.equal(f.writes.length, 0, 'a submit generated while composing cannot apply a draft');
+  assert.equal(f.nodes.get('shape-cut-width').value, '1500');
+  form.emit('compositionend'); f.click('editor-apply');
+  assert.equal(f.config().room.preset.cutWidth, 1500);
+});
+
+test('換轉角操作先保護草稿，取消離開保留數字，明確套用可使用預設斜角尺寸', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'vertex');
+  assert.equal(f.nodes.get('vertex-mode').value, 'cut', 'native default is cut, never an empty remove mode');
+  f.input('vertex-a', '600');
+  f.input('vertex-mode', 'chamfer', 'change');
+  assert.equal(f.nodes.get('vertex-mode').value, 'cut');
+  assert.equal(f.nodes.get('vertex-a').value, '600');
+  assert.equal(f.nodes.get('draft-actions').hidden, false);
+  f.click('draft-continue');
+  assert.equal(f.nodes.get('vertex-a').value, '600');
+  f.input('vertex-mode', 'chamfer', 'change');
+  f.click('draft-discard');
+  assert.equal(f.nodes.get('vertex-mode').value, 'chamfer');
+  assert.equal(f.editor.getRenderState().dirty, false);
+  f.click('editor-apply');
+  assert.equal(f.config().room.points.length, 5);
+  assert.equal(f.ui.getLayout().stats.area, 11625000);
+});
+
+test('新增不鋪區域可直接套用預設值，換參考側會換算淨距而不移動區域', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'hole');
+  f.click('editor-apply');
+  assert.equal(f.config().room.holes.length, 1, 'an explicit add click applies the displayed default dimensions');
+  const first = f.config().room.holes[0];
+  assert.deepEqual([first.x, first.y, first.width, first.depth], [1400, 1050, 400, 400]);
+  f.input('hole-ref-x', 'right', 'change');
+  f.input('hole-ref-y', 'bottom', 'change');
+  assert.equal(f.nodes.get('hole-x').value, '2200');
+  assert.equal(f.nodes.get('hole-y').value, '1550');
+  assert.equal(f.editor.getRenderState().dirty, false, 'a reference-side change alone does not edit geometry');
+  assert.deepEqual(JSON.parse(JSON.stringify(f.editor.getRenderState().preview.holes[0])), first);
+  f.input('hole-width', '500');
+  const before = JSON.parse(JSON.stringify(f.editor.getRenderState().preview.holes[0]));
+  f.input('hole-ref-x', 'left', 'change');
+  assert.equal(f.nodes.get('hole-x').value, '1300');
+  assert.equal(f.editor.getRenderState().dirty, true, 'existing dimension edits remain pending');
+  assert.deepEqual(JSON.parse(JSON.stringify(f.editor.getRenderState().preview.holes[0])), before);
+  f.click('editor-apply');
+  assert.equal(f.config().room.holes[0].width, 500);
+  assert.equal(f.config().room.holes[0].x, 1300);
+});
+
+test('牆面凹凸與加轉角切換量測端時，預覽位置保持一致', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'edge');
+  f.choice('edge-modes', 'edgeMode', 'offset');
+  f.input('edge-start', '500'); f.input('edge-width', '1000'); f.input('edge-depth', '300');
+  const coords = state => JSON.parse(JSON.stringify(state.preview.points.map(({ x, y }) => [x, y])));
+  const before = coords(f.editor.getRenderState());
+  f.input('edge-from-end', 'end', 'change');
+  assert.equal(f.nodes.get('edge-start').value, '2500');
+  assert.deepEqual(coords(f.editor.getRenderState()), before);
+  f.click('editor-apply');
+  assert.equal(f.ui.getLayout().stats.area, 11700000);
+  const split = fixture();
+  split.choice('editor-kind-choices', 'editorKind', 'edge');
+  split.choice('edge-modes', 'edgeMode', 'split');
+  split.input('edge-from-end', 'end', 'change');
+  assert.equal(split.nodes.get('edge-start').value, '3000');
+  split.click('editor-apply');
+  assert.equal(split.config().room.points.length, 5);
+  assert.ok(split.config().room.points.some(p => p.x === 1000 && p.y === 0));
+  assert.equal(split.ui.getLayout().stats.area, 12000000);
+});
+
+test('切換量測端遇到空白尺寸，保留草稿與原參考端而不猜測位置', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'hole');
+  f.input('hole-width', '');
+  f.input('hole-ref-x', 'right', 'change');
+  assert.equal(f.nodes.get('hole-ref-x').value, 'left');
+  assert.equal(f.nodes.get('hole-width').value, '');
+  assert.equal(f.nodes.get('hole-x').value, '1400');
+  assert.equal(f.nodes.get('editor-error').hidden, false);
+  assert.equal(f.writes.length, 0);
+});
+
+test('明確套用預設凹凸有效，僅瀏覽凹凸工具再下一步不會偷偷改房間', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'edge'); f.choice('edge-modes', 'edgeMode', 'offset');
+  f.click('room-next');
+  assert.deepEqual(JSON.parse(JSON.stringify(f.ui.getConfig().room)), { width: 4000, depth: 3000 });
+  f.click('mode-room'); f.click('editor-apply');
+  assert.equal(f.config().room.points.length, 8);
+  assert.equal(f.ui.getLayout().stats.area, 11100000);
+});
+
+test('U 形選不同牆面時清楚顯示量測起端', () => {
+  const f = fixture(); f.choice('preset-choices', 'roomShape', 'u');
+  for (const [side, label] of [['top', '左端'], ['right', '上端'], ['bottom', '右端'], ['left', '下端']]) {
+    f.input('shape-side', side, 'change');
+    assert.match(f.nodes.get('shape-start-label').textContent, new RegExp(label));
+  }
+});
+
+test('原起點被不鋪區域占用時會保留待選狀態，重新開啟也不能跳過重選', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'hole');
+  f.input('hole-x', '0'); f.input('hole-y', '0'); f.click('editor-apply');
+  assert.equal(f.config().originNeedsSelection, true);
+  f.click('mode-layout');
+  assert.equal(f.ui.getMode(), 'origin');
+  assert.doesNotMatch(f.plan.innerHTML, /data-piece=/);
+  assert.equal(f.nodes.get('play').disabled, true);
+  assert.doesNotMatch(f.nodes.get('coverage-text').textContent, /已鋪滿/);
+  const reopened = fixture({ stored: f.writes.at(-1).text });
+  assert.equal(reopened.ui.getMode(), 'origin');
+  reopened.click('origin-done');
+  assert.equal(reopened.ui.getMode(), 'origin');
+  assert.equal(reopened.ui.getConfig().originNeedsSelection, true);
+  const valid = reopened.ui.getConfig().room.points.find(p => reopened.core.pointInRoom(reopened.ui.getConfig().room, p));
+  reopened.input('origin-vertex-select', valid.id, 'change'); reopened.click('origin-done');
+  assert.equal(reopened.ui.getConfig().originNeedsSelection, false);
+  assert.equal(reopened.ui.getMode(), 'layout');
+  assert.match(reopened.plan.innerHTML, /data-piece=/);
+});
+
+test('舊任意起點遇到房間輪廓修改，明確要求重新確認且不自行宣告完成', () => {
+  const config = { room: { width: 4000, depth: 3000 }, boardSpec: '915x1830', orientation: 'horizontal', corner: null, origin: { x: 1000, y: 1000 }, direction: { x: 1, y: 1 } };
+  const f = fixture({ stored: JSON.stringify({ app: 'ceiling-layout', schemaVersion: 1, config }) });
+  f.choice('preset-choices', 'roomShape', 'l'); f.click('editor-apply');
+  assert.equal(f.config().originNeedsSelection, true);
+  assert.deepEqual(f.config().origin, { x: 1000, y: 1000 });
+  f.click('mode-layout');
+  assert.equal(f.ui.getMode(), 'origin');
+  assert.doesNotMatch(f.plan.innerHTML, /data-piece=/);
+});
+
+test('切換房型或缺口方向時重用的角點 id 不會靜默換起點，同範本尺寸修改仍追蹤原角', () => {
+  function selectOrigin(f, room, id) {
+    const vertex = room.points.find(point => point.id === id);
+    assert.ok(vertex);
+    f.ui.applyConfig({ ...f.ui.getConfig(), room, corner: null, originVertex: id, origin: { x: vertex.x, y: vertex.y }, originNeedsSelection: false });
+    f.flush();
+    assert.equal(f.config().originNeedsSelection, false);
+    f.click('mode-room');
+  }
+  const cases = [
+    { type: 'rectangle', options: {}, id: 'v2', change: f => f.choice('preset-choices', 'roomShape', 'l'), expected: ['l', 'tr', undefined] },
+    { type: 'l', options: { corner: 'tr', cutWidth: 1200, cutDepth: 900 }, id: 'v0', change: f => f.input('shape-corner', 'tl', 'change'), expected: ['l', 'tl', undefined] },
+    { type: 'u', options: { side: 'top', start: 600, cutWidth: 1200, cutDepth: 500 }, id: 'v0', change: f => f.input('shape-side', 'right', 'change'), expected: ['u', undefined, 'right'] }
+  ];
+  for (const scenario of cases) {
+    const f = fixture(), room = f.core.createPresetRoom(scenario.type, 4000, 3000, scenario.options);
+    selectOrigin(f, room, scenario.id);
+    scenario.change(f); f.click('editor-apply');
+    const config = f.config(), preset = config.room.preset;
+    assert.deepEqual([preset.type, preset.corner, preset.side], scenario.expected);
+    assert.ok(config.room.points.some(point => point.id === scenario.id), 'the old id still exists, so an id lookup alone cannot detect a different physical corner');
+    assert.equal(config.originNeedsSelection, true, scenario.type + ' must require a deliberate new origin after changing the template');
+    f.click('mode-layout');
+    assert.equal(f.ui.getMode(), 'origin');
+    assert.doesNotMatch(f.plan.innerHTML, /data-piece=/);
+  }
+  const f = fixture(), room = f.core.createPresetRoom('l', 4000, 3000, { corner: 'tr', cutWidth: 1200, cutDepth: 900 });
+  const vertex = room.points.find(point => point.x === 2800 && point.y === 0);
+  assert.ok(vertex);
+  selectOrigin(f, room, vertex.id);
+  f.input('shape-cut-width', '1500'); f.click('editor-apply');
+  assert.equal(f.config().originNeedsSelection, false, 'dimension edits within the same template preserve the confirmed corner');
+  assert.equal(f.config().originVertex, vertex.id);
+  assert.deepEqual(f.config().origin, { x: 2500, y: 0 });
+  f.click('mode-layout');
+  assert.equal(f.ui.getMode(), 'layout');
+  assert.match(f.plan.innerHTML, /data-piece=/);
+});
+
+test('自己畫以方向與長度逐段建立，退一步、閉合預覽與套用完成可用', () => {
+  const f = fixture(); f.choice('preset-choices', 'roomShape', 'custom');
+  f.click('draw-add');
+  f.input('draw-length', '4000'); f.input('draw-direction', 'right', 'change'); f.click('draw-add');
+  f.input('draw-length', '3000'); f.input('draw-direction', 'down', 'change'); f.click('draw-add');
+  assert.equal(f.editor.getRenderState().draftPoints.length, 3);
+  f.click('draw-back');
+  assert.equal(f.editor.getRenderState().draftPoints.length, 2);
+  f.click('draw-add'); f.click('draw-close');
+  assert.equal(f.editor.getRenderState().preview.points.length, 4, 'orthogonal closure previews the missing corner');
+  assert.equal(f.writes.length, 0);
+  f.click('editor-apply');
+  assert.equal(f.config().room.width, 4000);
+  assert.equal(f.config().room.depth, 3000);
+  assert.equal(f.ui.getLayout().stats.area, 12000000);
+});
+
+test('自己畫斜牆可輸入方向角，錯誤閉合不覆蓋目前房間', () => {
+  const f = fixture(); f.choice('preset-choices', 'roomShape', 'custom');
+  f.nodes.get('draw-orthogonal').checked = false; f.nodes.get('draw-orthogonal').emit('change'); f.flush();
+  f.click('draw-add');
+  f.input('draw-length', '4000'); f.input('draw-angle', '0'); f.click('draw-add');
+  f.input('draw-length', '3000'); f.input('draw-angle', '90'); f.click('draw-add');
+  f.click('draw-close'); f.click('editor-apply');
+  assert.equal(f.config().room.points.length, 3, 'free-angle closure uses the requested diagonal');
+  assert.equal(f.ui.getLayout().stats.area, 6000000);
+  const before = f.writes.at(-1).text;
+  f.choice('preset-choices', 'roomShape', 'custom');
+  f.click('draw-add');
+  f.input('draw-length', '4000'); f.input('draw-angle', '0'); f.click('draw-add');
+  f.input('draw-length', '2000'); f.input('draw-angle', '180'); f.click('draw-add');
+  f.click('draw-close'); f.click('editor-apply');
+  assert.equal(f.writes.at(-1).text, before);
+  assert.equal(f.editor.getRenderState().draftPoints.length, 3, 'invalid outline remains editable');
+  assert.equal(f.nodes.get('editor-error').hidden, false);
+});
+
+test('同一時刻連續新增區域與分段不產生重複 id', () => {
+  const f = fixture({ fixedNow: 123456 });
+  f.choice('editor-kind-choices', 'editorKind', 'hole'); f.click('editor-apply');
+  f.input('hole-select', 'new', 'change'); f.input('hole-x', '2200'); f.click('editor-apply');
+  const holes = f.config().room.holes;
+  assert.equal(holes.length, 2);
+  assert.equal(new Set(holes.map(h => h.id)).size, 2);
+  f.choice('editor-kind-choices', 'editorKind', 'edge'); f.choice('edge-modes', 'edgeMode', 'split');
+  f.click('editor-apply'); f.click('editor-apply');
+  assert.equal(f.config().room.points.length, 6);
+  assert.equal(new Set(f.config().room.points.map(p => p.id)).size, 6);
+});
+
+test('異形板片顯示外框與實際裁切詳圖，孔洞不會被當成實心板', () => {
+  const f = fixture();
+  const room = f.core.addHole(f.core.createPresetRoom('rectangle', 1830, 915), { id: 'column', x: 400, y: 300, width: 250, depth: 200 });
+  f.ui.applyRoom(room); f.flush();
+  f.input('origin-vertex-select', room.points.find(point => point.x === 0 && point.y === 0).id, 'change');
+  f.click('mode-layout');
+  f.input('piece-select', 'p1', 'change');
+  assert.match(f.nodes.get('piece-title').textContent, /異形裁切板/);
+  assert.match(f.nodes.get('piece-size').textContent, /外框/);
+  assert.match(f.nodes.get('piece-description').textContent, /內孔/);
+  assert.equal(f.nodes.get('piece-shape-detail').hidden, false);
+  assert.match(f.nodes.get('piece-shape-detail').innerHTML, /fill-rule="evenodd"/);
+  assert.match(f.plan.innerHTML, /data-piece="p1"[^>]*><path d="[^\"]*Z[^\"]*M[^\"]*Z"/, 'the board path includes a separate hole ring');
+});
+
+test('有效新版匯入遇到未套用草稿會先保護草稿，損壞新版仍不覆蓋現況', async () => {
+  const f = fixture(); f.choice('preset-choices', 'roomShape', 'l');
+  const candidate = f.core.normalizeConfig({ ...f.ui.getConfig(), room: f.core.createPresetRoom('u', 5000, 4000, { side: 'top', start: 1500, cutWidth: 2000, cutDepth: 800 }) });
+  const input = f.nodes.get('import-file'), valid = f.core.serializeProject(candidate);
+  input.files = [{ size: valid.length, text: async () => valid }];
+  await Promise.all(input.emit('change')); f.flush();
+  assert.equal(f.nodes.get('draft-actions').hidden, false);
+  assert.equal(f.writes.length, 0);
+  f.click('draft-continue');
+  assert.equal(f.editor.getRenderState().shapeType, 'l');
+  assert.equal(f.editor.getRenderState().dirty, true);
+  await Promise.all(input.emit('change')); f.flush(); f.click('draft-discard');
+  assert.equal(f.config().room.preset.type, 'u');
+  const before = f.writes.at(-1).text;
+  const invalid = JSON.parse(valid); invalid.config.room.points[0].x = -10;
+  const bad = JSON.stringify(invalid); input.files = [{ size: bad.length, text: async () => bad }];
+  await Promise.all(input.emit('change')); f.flush();
+  assert.equal(f.writes.at(-1).text, before);
+  assert.match(f.nodes.get('notice').textContent, /無法匯入/);
+});
+
+test('側欄房間與起點提交保護輪廓草稿，套用後繼續使用當時輸入值並保留舊縮小夾限', () => {
+  const room = fixture(); room.choice('preset-choices', 'roomShape', 'l');
+  room.input('shape-width', '4800');
+  room.input('room-width', '5000'); room.input('room-depth', '3200');
+  room.nodes.get('room-form').emit('submit'); room.flush();
+  assert.equal(room.writes.length, 0);
+  assert.equal(room.nodes.get('draft-actions').hidden, false);
+  room.click('draft-apply-next');
+  assert.equal(room.config().room.preset.type, 'l', 'the outline draft is applied before the pending sidebar command');
+  assert.equal(room.config().room.width, 5000, 'synchronizing controls while applying the draft must not replace the captured sidebar width');
+  assert.equal(room.config().room.depth, 3200);
+  const origin = fixture(); origin.choice('preset-choices', 'roomShape', 'l');
+  origin.input('origin-x', '500'); origin.input('origin-y', '600'); origin.input('origin-direction', '-1,1', 'change');
+  origin.nodes.get('origin-form').emit('submit'); origin.flush();
+  assert.equal(origin.writes.length, 0);
+  assert.equal(origin.nodes.get('draft-actions').hidden, false);
+  origin.click('draft-apply-next');
+  assert.equal(origin.config().room.preset.type, 'l');
+  assert.deepEqual(origin.config().origin, { x: 500, y: 600 });
+  assert.deepEqual(origin.config().direction, { x: -1, y: 1 });
+  const old = { room: { width: 4000, depth: 3000 }, boardSpec: '915x1830', orientation: 'horizontal', corner: null, origin: { x: 3200, y: 2600 }, direction: { x: 1, y: 1 } };
+  const shrink = fixture({ stored: JSON.stringify({ app: 'ceiling-layout', schemaVersion: 1, config: old }) });
+  shrink.input('room-width', '3000'); shrink.input('room-depth', '2400');
+  shrink.nodes.get('room-form').emit('submit'); shrink.flush();
+  assert.deepEqual(shrink.config().room, { width: 3000, depth: 2400 });
+  assert.deepEqual(shrink.config().origin, { x: 3000, y: 2400 });
+  assert.match(shrink.nodes.get('notice').textContent, /最近牆邊/);
+});
+
+test('側欄選角與圖上指定起點不能繞過草稿保護，取消指定後不再改起點', () => {
+  const corner = fixture(); corner.choice('preset-choices', 'roomShape', 'l');
+  corner.choice('corner-choices', 'corner', 'br');
+  assert.equal(corner.writes.length, 0);
+  assert.equal(corner.nodes.get('draft-actions').hidden, false);
+  corner.click('draft-continue');
+  assert.equal(corner.editor.getRenderState().dirty, true);
+  assert.equal(corner.ui.getConfig().corner, 'tl');
+  corner.choice('corner-choices', 'corner', 'br'); corner.click('draft-apply-next');
+  assert.equal(corner.config().room.preset.type, 'l');
+  assert.equal(corner.config().corner, 'br');
+  for (const cancel of ['button', 'escape']) {
+    const f = fixture(); f.choice('preset-choices', 'roomShape', 'l');
+    f.click('pick-origin');
+    assert.equal(f.ui.getMode(), 'room');
+    assert.equal(f.nodes.get('draft-actions').hidden, false);
+    f.click('draft-discard');
+    assert.equal(f.ui.getMode(), 'origin');
+    assert.equal(f.nodes.get('pick-origin').getAttribute('aria-pressed'), 'true');
+    if (cancel === 'button') f.click('cancel-pick'); else f.document.emit('keydown', { key: 'Escape' });
+    assert.equal(f.nodes.get('pick-origin').getAttribute('aria-pressed'), 'false');
+    const frame = f.frameRect(); f.hit({});
+    const x = frame.x + frame.width / 2, y = frame.y + frame.height / 2;
+    f.pointer('pointerdown', 1, x, y); f.pointer('pointerup', 1, x, y); f.plan.emit('click', { clientX: x, clientY: y }); f.flush();
+    assert.equal(f.writes.length, 0, cancel + ' must really stop arbitrary-point selection');
+    assert.equal(f.ui.getConfig().corner, 'tl');
+  }
 });
