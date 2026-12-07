@@ -89,7 +89,7 @@ function fixture(selected, landscape = false) {
     insertAdjacentHTML(_where, text) { this.innerHTML += text; }
     focus() { doc.activeElement = this; }
   }
-  const names = ['app', 'dock', 'ball', 'menu', 'scrim', 'sheet', 'toastEl', 'hint', 'bar', 'ov', 'pov', 'pcv', 'klist', 'padEl'];
+  const names = ['app', 'dock', 'ball', 'menu', 'scrim', 'sheet', 'toastEl', 'hint', 'bar', 'ov', 'pov', 'pcv', 'klist', 'padEl', 'vClear'];
   const elements = Object.fromEntries(names.map(name => [name, new Element()]));
   const { app, dock, ball, menu, sheet } = elements;
   app.clientWidth = 390; app.clientHeight = 844; doc.body = new Element('body'); doc.body.appendChild(app);
