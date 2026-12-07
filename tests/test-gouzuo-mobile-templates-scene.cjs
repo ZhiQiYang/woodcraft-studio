@@ -78,6 +78,7 @@ function fixture() {
     'ppush', 'prestore', 'pUndo', 'pRedo',
     'mtCanSave', 'mtCapture', 'mtAdapt', 'mtApply', 'mtThumb', 'thumb', 'stud', 'TPLS',
     'mtSourceEntry', 'openTemplates', 'mtOpenEntry',
+    'mtTemplateCards', 'mtApplyBuiltin',
   ];
   vm.runInContext(`
     const SKEY='gz-sec';
