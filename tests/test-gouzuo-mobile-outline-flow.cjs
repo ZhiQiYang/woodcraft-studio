@@ -127,6 +127,9 @@ function fixture(seed) {
     pfitBox: (...args) => { views.push(plain(args)); },
     pgo: value => { context.pview = plain(value); },
     pfitAbove: (...args) => { views.push(plain(args)); },
+    // View fitting is a boundary here; the real dimensions/viewport integration
+    // is covered by test-gouzuo-mobile-wall-dim-flow.cjs.
+    pDimFitView: (...args) => { views.push(plain(args)); return plain(context.pview); },
     pfitAll: () => {}, preveal: () => {}, pzoomSel: () => false,
     prender: () => { renders++; }, pfastOK: () => false,
     lsGet: key => storage.get(key) ?? null,
@@ -143,7 +146,7 @@ function fixture(seed) {
   const declarations = ['PKEY', 'proom', 'clampN', 'pnew', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'PLIM', 'pnum', 'pbusy'];
   const functions = ['padRows', 'closePad', 'pPadDraw', 'padKey', 'shake', 'padDone', 'pfinish', 'pkeyList', 'psync', 'pKey',
     'pminW', 'pcross', 'pputR', 'ppush', 'punpush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone',
-    'psave', 'psaveNow', 'pload', 'proomOK', 'pnotesOK', 'pcheck', 'pbox', 'pvis', 'pclamp', 'pask', 'pflush',
+    'psave', 'psaveNow', 'pload', 'proomOK', 'pnotesOK', 'pcheck', 'pbox', 'pvis', 'pDimViewport', 'pinB', 'pclamp', 'pask', 'pflush',
     'pcvDown', 'pPinch', 'pHand', 'phit', 'pwallAt'];
   for (const match of html.matchAll(/^function (p(?:Trace|Measure|Outline)\w*)\(/gm)) {
     if (!geometry.includes('function ' + match[1] + '(')) functions.push(match[1]);
