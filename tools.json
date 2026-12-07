@@ -32,6 +32,6 @@
     "name": "天花板鋪板",
     "url": "/apps/ceiling-layout/",
     "stage": "trial",
-    "description": "選起點、設定板材方向，鋪滿房間並查看裁切尺寸"
+    "description": "畫出房間凹凸、指定不鋪區域，選起點鋪板並查看裁切形狀"
   }
 ]
