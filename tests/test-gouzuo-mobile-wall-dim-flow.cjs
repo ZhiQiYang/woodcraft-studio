@@ -306,7 +306,9 @@ test('unknown, filled and calculated dimensions retain separate visual states', 
     assert.equal(!!leader, !!c.dim.leader);
     if (leader) {
       const coords = leader.getAttribute('d').match(/-?[\d.]+/g).map(Number);
-      coords.forEach((value, i) => assert(Math.abs(value - c.dim.leader.flat()[i]) <= 0.01, 'rendered leader ends at its own line'));
+      const expectedRoute = (c.dim.leaderPath || c.dim.leader).flat();
+      assert.equal(coords.length, expectedRoute.length, 'render the complete leader route');
+      coords.forEach((value, i) => assert(Math.abs(value - expectedRoute[i]) <= 0.01, 'rendered leader follows its unobstructed route to its own line'));
     }
     assert.equal(number.textContent.includes('？'), r.measure.values[c.index] == null);
     assert.equal(number.textContent.includes('算出來的'), r.measure.auto.includes(c.index));
@@ -435,6 +437,102 @@ for (const [width, height, measured] of [[390, 700, 'empty'], [390, 700, 'mixed'
     assert.deepEqual(f.snapshot(), before); assert.deepEqual(f.writes, []);
   });
 }
+
+// A number's full visible surface is a target. Testing only its centre misses
+// a later 40px transparent button covering the bottom/side of another number.
+const visibleNumberSamples = [
+  ['centre', .5, .5], ['top left', 0, 0], ['top right', 1, 0],
+  ['bottom left', 0, 1], ['bottom right', 1, 1],
+  ['top', .5, 0], ['right', 1, .5], ['bottom', .5, 1], ['left', 0, .5]
+];
+for (const [width, height, landscape] of viewports) for (const measured of ['empty', 'mixed', 'auto']) {
+  test(`F1 every visible number point selects its own wall at ${width}x${height} ${measured}`, () => {
+    const r = room({ measured }), f = fixture({ width, height, landscape, rooms: [r], fontWidths: rubikWidths });
+    f.fit(); const before = f.snapshot();
+    for (let i = 0; i < r.pts.length; i++) for (const [where, fx, fy] of visibleNumberSamples) {
+      const c = f.read('pchips(pview)').find(c => c.index === i), b = c.labelBounds;
+      const point = [b.x0 + 1 + (b.x1 - b.x0 - 2) * fx, b.y0 + 1 + (b.y1 - b.y0 - 2) * fy];
+      assert(contains(b, point), `${where} is inside the visible number, not its transparent margin`);
+      const target = f.elementAt(point);
+      assert(target, `wall ${i + 1} ${where} has a reachable DOM target`);
+      f.click(target, true, point);
+      assert.equal(f.read('ppad.index'), i,
+        `visible wall ${i + 1} number ${where} at ${point} was intercepted by ${target.dataset.qc}`);
+      assert.equal(f.read('psel.i'), i, 'canvas highlight and keypad identify the same wall');
+      assert.equal(f.padEl.querySelector('.pl-ro').querySelector('b').textContent, `第 ${i + 1} 面／共 10 面`);
+    }
+    assert.deepEqual(f.snapshot(), before, 'selecting visible text never changes measurements or history');
+    assert.deepEqual(f.writes, [], 'selecting a number does not save a new project state');
+  });
+}
+
+for (const [width, height, landscape] of viewports) for (const measured of ['empty', 'mixed', 'auto']) {
+  test(`F4 rendered short-wall leaders avoid every other number at ${width}x${height} ${measured}`, () => {
+    const r = room({ measured }), f = fixture({ width, height, landscape, rooms: [r], fontWidths: rubikWidths });
+    const before = f.snapshot(), result = f.fit();
+    inspectFit(result, r, `F4 ${width}x${height} ${measured}`);
+    let leaders = 0;
+    for (const c of result.chips) {
+      if (!c.dim.leader) continue;
+      leaders++;
+      const points = c.dim.leaderPath || c.dim.leader;
+      assert.deepEqual(points[0], c.dim.leader[0], 'leader starts at this number edge');
+      assert.deepEqual(points.at(-1), c.dim.mid, 'leader ends at its own dimension line, even after a detour');
+      const segments = points.slice(1).map((end, i) => [points[i], end]);
+      for (const other of result.chips) if (other.index !== c.index) {
+        assert(!segments.some(segment => hitsOrthogonalLine(other.labelBounds, segment)),
+          `wall ${c.index + 1} leader is hidden by wall ${other.index + 1} number`);
+      }
+      const group = f.pov.querySelectorAll('.pl-wall-dim').find(el => el.dataset['wall-index'] === String(c.index));
+      const line = group.querySelector('.pl-dim-leader');
+      assert(line, 'the visible SVG contains the leader');
+      const actual = line.getAttribute('d').match(/-?[\d.]+/g).map(Number), expected = points.flat();
+      assert.equal(actual.length, expected.length, 'the renderer uses every route point, not the obstructed straight chord');
+      actual.forEach((value, i) => assert(Math.abs(value - expected[i]) <= .01, 'SVG uses the collision-checked route'));
+    }
+    assert(leaders >= 3, 'the fixture exercises multiple neighbouring short-wall leaders');
+    assert.deepEqual(f.snapshot(), before, 'leader routing does not alter measurements or history');
+    assert.deepEqual(f.writes, []);
+  });
+}
+
+test('F4 legacy skew review keeps short-wall leaders clear after a modest manual zoom', () => {
+  const r = room({ measured: 'auto' });
+  // A legacy editor moved just one corner. Its old values still describe the
+  // original room; normalize must preserve the matching values for review.
+  r.pts[1][1] = 40;
+  const f = fixture({ width: 844, height: 390, landscape: true, rooms: [r], measure: false, fontWidths: rubikWidths });
+  f.run(shipped('pMeasureEdges') + '\n' + shipped('pMeasureNormalize'));
+  f.run('plan.rooms[0].measure=pMeasureNormalize(plan.rooms[0])');
+  assert.deepEqual(f.read('plan.rooms[0].measure'), {
+    v: 1, values: [null, null, 250, 200, 250, 1200, 2000, 500, 1500, 3500], auto: [8, 9], review: true
+  });
+  assert.equal(f.read('ppad'), null, 'legacy review uses the existing editor, not the orthogonal measurement keypad');
+  const before = f.snapshot();
+  // Populate the sum strip before fitting, as the real room selection does.
+  // Then simulate a 15% pinch around a visible part of the room. All labels
+  // still fit, but an end-to-end sideways detour is blocked at its far end.
+  f.run('prender();pfitBox(pbox(plan.rooms),false,.5)');
+  f.run('pview={s:pview.s*1.15,ox:480-(480-pview.ox)*1.15,oy:95-(95-pview.oy)*1.15};prender()');
+  const C = f.read('pchips(pview)'), safe = f.read('pDimViewport()'), short = C.find(c => c.index === 3);
+  assert(short.dim.leader, 'the 200mm wall requires a leader');
+  for (const c of C) {
+    within(c.bounds, safe, `legacy review wall ${c.index + 1}`);
+    if (!c.dim.leader) continue;
+    const P = c.dim.leaderPath || c.dim.leader;
+    assert.deepEqual(P[0], c.dim.leader[0]); assert.deepEqual(P.at(-1), c.dim.mid);
+    for (let i = 1; i < P.length; i++) for (const other of C) if (other.index !== c.index) {
+      assert(!hitsOrthogonalLine(other.labelBounds, [P[i - 1], P[i]]),
+        `legacy review wall ${c.index + 1} leader crosses wall ${other.index + 1} text`);
+    }
+  }
+  const group = f.pov.querySelectorAll('.pl-wall-dim').find(el => el.dataset['wall-index'] === '3');
+  const actual = group.querySelector('.pl-dim-leader').getAttribute('d').match(/-?[\d.]+/g).map(Number);
+  const expected = (short.dim.leaderPath || short.dim.leader).flat();
+  assert.equal(actual.length, expected.length);
+  actual.forEach((value, i) => assert(Math.abs(value - expected[i]) <= .01));
+  assert.deepEqual(f.snapshot(), before); assert.deepEqual(f.writes, []);
+});
 
 test('dimension targets keep drag-to-pan and two-finger pinch delegation without changing history', () => {
   const f = fixture(); f.fit(); const before = f.snapshot();

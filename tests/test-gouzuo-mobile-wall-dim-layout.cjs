@@ -141,6 +141,32 @@ test('a narrow concave notch moves its outside labels beyond the actual room flo
   }
 });
 
+for (const [screen, bounds] of Object.entries(screens)) for (const mode of ['unknown', 'mixed', 'known']) {
+  test(`F4 neighbouring short-wall leader routes stay clear of numbers at ${screen} ${mode}`, () => {
+    const { walls, result } = fitted(fixtures.notch, bounds, mode, true);
+    assertAttached(walls, result); assertClear(result);
+    let leaders = 0;
+    for (const item of result.items) {
+      if (!item.dim.leader) continue;
+      leaders++;
+      const points = item.dim.leaderPath || item.dim.leader;
+      pointClose(points[0], item.dim.leader[0], 'route starts at the number edge');
+      pointClose(points.at(-1), item.dim.mid, 'route ends at the original wall midpoint');
+      for (let i = 1; i < points.length; i++) {
+        const A = points[i - 1], B = points[i];
+        for (const other of result.items) if (other.index !== item.index) {
+          assert.equal(api.pDimHitsLine(other.labelBounds, A, B), false,
+            `wall ${item.index + 1} leader crosses the visible number of wall ${other.index + 1}`);
+        }
+        const segment = { x0: Math.min(A[0], B[0]), y0: Math.min(A[1], B[1]), x1: Math.max(A[0], B[0]), y1: Math.max(A[1], B[1]) };
+        assert(api.pDimInBounds(segment, item.dim.bounds), 'autofit includes every leader detour');
+        assert(api.pDimInBounds(segment, bounds), 'leader detours remain outside the keypad and viewport edges');
+      }
+    }
+    assert(leaders >= 3, 'multiple nearby short-wall leaders must be exercised');
+  });
+}
+
 test('only an adjacent room or a viewport edge allows a dimension to switch inside', () => {
   const rectangle = [[0, 0], [3000, 0], [3000, 2400], [0, 2400]], walls = wallsFor(rectangle, .08, 60, 70, 'unknown');
   const normal = api.pDimLayout(walls); assert.ok(normal.items.every(item => item.side === 1));
