@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10271f">
   <meta name="description" content="設定房間淨尺寸與矽酸鈣板規格，從指定角點鋪滿天花板，查看每片的排列與裁切尺寸。">
-  <meta name="ceiling-layout-version" content="2.0.2">
-  <meta name="ceiling-layout-updated-at" content="2026-12-07T20:05:28+08:00">
+  <meta name="ceiling-layout-version" content="2.0.3">
+  <meta name="ceiling-layout-updated-at" content="2026-12-08T03:48:20+08:00">
   <title>天花板鋪板｜正經工班</title>
   <style>
     /* gb:start — 正經工班 工具系統,與 design/gongban.css 同步,不要在這裡手改 */
@@ -454,16 +454,22 @@
     .help-list { padding-left: 20px; color: var(--gb-ink-2); font-size: 14px; }
     .help-list li { margin: 8px 0; }
     .release { padding: 8px 24px 24px; max-width: 1480px; margin: auto; font-size: 12px; color: var(--gb-ink-3); display: flex; flex-wrap: wrap; gap: 4px 14px; }
-    .mobile-settings-link, .project-return { display: none; }
+    .mobile-settings-link, .project-return, .mobile-board-summary, .setup-return { display: none; }
+    .canvas-toolbar { display: contents; }
     @media (max-width: 1079px) {
-      .header-inner { padding: 9px 14px; gap: 12px; min-height: 60px; }
-      h1 { font-size: 19px; }
-      .brand { font-size: 12px; }
-      .home-link { font-size: 13px; }
+      .header-inner { padding: 4px 8px; gap: 6px; min-height: 52px; }
+      .heading { min-width: 0; }
+      h1 { font-size: 17px; white-space: nowrap; }
+      .brand, .home-link span { display: none; }
+      .home-link { min-width: 44px; }
+      .mobile-board-summary { display: block; font-size: 11px; line-height: 16px; color: var(--gb-ink-2); white-space: nowrap; }
       .save-state { display: none; }
-      .layout { display: flex; flex-direction: column; gap: 12px; padding: 12px; max-width: 760px; }
+      .layout { display: flex; flex-direction: column; gap: 6px; padding: 6px; max-width: 760px; }
       .layout > * { width: 100%; }
-      .setup { order: -1; padding: 0 12px; }
+      .setup { display: none; order: -1; padding: 0 12px; }
+      .setup.is-open { display: block; max-height: min(42svh, 300px); overflow-y: auto; overscroll-behavior: contain; }
+      .setup.is-open .quick-settings { display: grid; }
+      .setup-return { display: block; margin: 0 0 10px; }
       .setup #room-settings { padding: 4px 0; }
       .setup #room-settings summary > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
       .quick-settings { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; }
@@ -473,15 +479,22 @@
       .quick-settings .choice { min-height: 44px; padding: 6px 3px; font-size: 13px; min-width: 44px; white-space: normal; }
       .quick-settings .choice[aria-pressed=true] { padding: 5px 2px; }
       .quick-settings .board-shape { display: none; }
-      .canvas-heading { padding: 12px 12px 4px; gap: 8px; }
-      .canvas-heading h2 { font-size: 16px; }
-      .canvas-heading p { font-size: 13px; }
-      .plan-wrap { height: clamp(260px, 35svh, 360px); }
-      .small-button { padding: 7px; }
-      .view-buttons { gap: 3px; }
+      .canvas-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 6px; }
+      .canvas-heading { padding: 0; }
+      .canvas-heading > div:first-child { display: none; }
+      .canvas-toolbar .edit-history { padding: 0; min-height: 44px; gap: 4px; }
+      .canvas-toolbar #mode-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .clear-button .desktop-label { display: none; }
+      .plan-wrap { height: max(260px, calc(var(--visible-height, 100svh) - var(--plan-top, 155px) - var(--plan-reserve, 56px))); }
+      .status-note { margin: 0; padding: 4px 10px; font-size: 13px; line-height: 20px; }
+      .small-button { padding: 6px; font-size: 13px; }
+      .view-buttons { gap: 4px; }
       .plan-hint { padding: 8px 12px; font-size: 13px; }
-      .piece-detail { padding: 8px 12px; min-height: 62px; }
-      .piece-size { font-size: 20px; }
+      .piece-detail { padding: 5px 10px; min-height: 56px; }
+      .piece-detail-top { gap: 8px; }
+      .piece-detail-top > div { min-width: 0; }
+      .piece-title { font-size: 13px; }
+      .piece-size { font-size: 16px; margin: 0; }
       .piece-selector { max-width: 120px; }
       .playback { padding: 10px 12px 12px; }
       .summary-stats { padding: 14px 4px; }
@@ -491,15 +504,12 @@
       .settings { padding: 0 16px; }
       .settings-block { padding: 14px 0; }
       .release { padding: 4px 16px max(18px, env(safe-area-inset-bottom)); max-width: 760px; }
-      .mobile-settings-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 12px; text-decoration: none; color: var(--gb-ink); font-size: 14px; border: 1px solid var(--gb-line-strong); border-radius: 6px; }
+      .mobile-settings-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; flex: none; padding: 6px 8px; text-decoration: none; color: var(--gb-ink); background: var(--gb-surface); font-size: 13px; border: 1px solid var(--gb-line-strong); border-radius: 6px; }
+      .mobile-settings-link[aria-expanded=true] { background: var(--gb-select-soft); color: var(--gb-select); border-color: var(--gb-select); }
       .project-return { display: block; margin-top: 12px; }
     }
     @media (max-width: 380px) {
-      .header-inner { gap: 8px; }
-      .home-link span { display: none; }
-      .layout { padding: 8px; }
-      .canvas-heading { padding-left: 10px; padding-right: 10px; }
-      .canvas-heading p { font-size: 12px; }
+      .header-inner { gap: 4px; padding-inline: 6px; }
       .piece-selector { max-width: 105px; }
       .play-buttons { gap: 5px; }
     }
@@ -554,39 +564,47 @@
     .board text { pointer-events:none; }
     @media (max-width:1079px) {
       .room-editor,.origin-picker { padding:10px 12px 12px; }
-      .flow-tabs { padding:8px 10px 0; }
+      .flow-tabs { padding:4px 6px 0; }
       .edit-history { padding:3px 10px; }
-      body[data-mode=room] .setup,body[data-mode=room] .origin-settings,body[data-mode=room] .plan-hint { display:none; }
-      body[data-mode=room] .layout { padding:8px; gap:0; }
-      body[data-mode=room] .drawing-card { height:calc(100svh - 80px); height:calc(var(--visible-height,100dvh) - 80px); display:flex; flex-direction:column; }
-      body[data-mode=room] .flow-tabs,body[data-mode=room] .edit-history,body[data-mode=room] .canvas-heading { flex:none; }
-      body[data-mode=room] .canvas-heading { padding-top:2px; }
-      body[data-mode=room] .canvas-heading p { display:none; }
-      body[data-mode=room] .plan-wrap { height:clamp(150px,28svh,260px); min-height:130px; flex:0 0 clamp(150px,28svh,260px); }
-      body[data-mode=room] .room-editor { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding-bottom:max(12px,env(safe-area-inset-bottom)); }
-      body.keyboard-open .app-header,body.keyboard-open .setup,body.keyboard-open .results,body.keyboard-open #settings,body.keyboard-open .release,body.keyboard-open .canvas-heading,body.keyboard-open .flow-tabs,body.keyboard-open .edit-history,body.keyboard-open .plan-hint,body.keyboard-open .edit-categories { display:none; }
+      body[data-mode=room] .origin-settings,body[data-mode=room] .plan-hint { display:none; }
+      body[data-mode=room] .drawing-card { display:flex; flex-direction:column; }
+      body[data-mode=room] .flow-tabs,body[data-mode=room] .canvas-toolbar { flex:none; }
+      body[data-mode=room] .plan-wrap { height:clamp(160px,40svh,360px); min-height:130px; flex:none; }
+      body[data-mode=room] .room-editor { height:max(220px,calc(var(--visible-height,100svh) - var(--plan-top,155px) - clamp(160px,40svh,360px) - 6px)); flex:none; overflow-y:auto; overscroll-behavior:contain; padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+      .origin-picker { padding:6px 8px; }
+      .origin-picker p { margin-bottom:4px; font-size:13px; line-height:18px; }
+      .origin-picker .selection-row { margin-bottom:4px; }
+      .origin-picker .field { gap:0; }
+      .origin-select-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      body[data-mode=origin] .plan-wrap { height:max(260px,calc(var(--visible-height,100svh) - var(--plan-top,155px) - var(--plan-reserve,150px))); }
+      body.keyboard-open .app-header,body.keyboard-open .setup,body.keyboard-open .results,body.keyboard-open #settings,body.keyboard-open .release,body.keyboard-open .canvas-toolbar,body.keyboard-open .flow-tabs,body.keyboard-open .plan-hint,body.keyboard-open .edit-categories { display:none; }
       body.keyboard-open .layout { padding:0; gap:0; }
       body.keyboard-open .drawing-card { height:var(--visible-height,480px); display:flex; flex-direction:column; border:0; }
       body.keyboard-open .plan-wrap { height:36%; min-height:130px; flex:0 0 36%; }
-      body.keyboard-open .room-editor { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+      body.keyboard-open .room-editor { height:auto; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
       body.keyboard-open .workspace { margin:0; }
     }
     @media(max-width:380px) { .shape-choices { grid-template-columns:repeat(2,1fr); } .shape-choices button { flex-direction:row; justify-content:center; min-height:52px; } .shape-choices button svg { width:38px;height:30px; } .edit-history span {font-size:12px;} }
     @media (max-width:1079px) and (max-height:680px) {
-      body[data-mode=room]:not(.keyboard-open) .drawing-card { height:auto; }
-      body[data-mode=room]:not(.keyboard-open) .plan-wrap { height:160px; flex:0 0 160px; }
+      body[data-mode=room]:not(.keyboard-open) .plan-wrap { height:clamp(160px,34svh,230px); flex:none; }
       body[data-mode=room]:not(.keyboard-open) .room-editor { height:clamp(220px,45svh,300px); min-height:220px; flex:none; }
     }
-    @media print { .flow-tabs,.edit-history,.room-editor,.origin-picker {display:none!important;} }
+    @media print {
+      .flow-tabs,.edit-history,.room-editor,.origin-picker {display:none!important;}
+      .canvas-toolbar {display:contents;}
+      .canvas-heading > div:first-child {display:block;}
+      .mobile-board-summary {display:none;}
+    }
 
   </style>
 </head>
 <body class="gb">
-  <header class="app-header">
+  <header class="app-header" id="app-header">
     <div class="header-inner">
       <a class="home-link" href="/" aria-label="回工作工具首頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h18"/></svg><span>工作工具</span></a>
-      <div class="heading"><h1>天花板鋪板</h1><p class="brand">正經工班</p></div>
+      <div class="heading"><h1>天花板鋪板</h1><p class="brand">正經工班</p><span class="mobile-board-summary" id="mobile-board-summary"></span></div>
       <span class="save-state" id="save-state" role="status">修改後自動保存在此裝置</span>
+      <button type="button" class="mobile-settings-link" id="mobile-setup-toggle" aria-expanded="false" aria-controls="basic-settings">設定</button>
       <a class="mobile-settings-link" id="mobile-project-link" href="#project-settings">保存／載入</a>
     </div>
     <p class="storage-warning" id="storage-warning" role="alert" hidden></p>
@@ -599,17 +617,17 @@
       </details>
       <div class="quick-settings"><fieldset class="settings-block"><legend>板材規格（mm）</legend><div class="choice-grid" id="spec-choices"><button type="button" class="choice" data-spec="915x1830" aria-pressed="true">915 × 1830</button><button type="button" class="choice" data-spec="910x1820" aria-pressed="false">910 × 1820</button></div></fieldset>
       <fieldset class="settings-block"><legend>板材長邊</legend><div class="choice-grid" id="orientation-choices"><button type="button" class="choice" data-orientation="horizontal" aria-label="長邊橫放" aria-pressed="true"><i class="board-shape" aria-hidden="true"></i>橫放</button><button type="button" class="choice" data-orientation="vertical" aria-label="長邊直放" aria-pressed="false"><i class="board-shape vertical" aria-hidden="true"></i>直放</button></div></fieldset></div>
+      <button type="button" class="plain-button full-width setup-return" id="close-setup">收起設定</button>
     </section>
     <section class="workspace" aria-label="天花板排版">
       <div class="drawing-card" id="drawing-card">
-        <nav class="flow-tabs" aria-label="房間與鋪板步驟">
+        <nav class="flow-tabs" id="flow-tabs" aria-label="房間與鋪板步驟">
           <button type="button" id="mode-room" aria-pressed="false">1 房型與尺寸</button>
           <button type="button" id="mode-origin" aria-pressed="false">2 選起點</button>
           <button type="button" id="mode-layout" aria-pressed="true">3 鋪板</button>
         </nav>
-        <div class="edit-history"><span id="mode-caption">設定房間後，選擇起點鋪滿天花板。</span><button type="button" id="clear-canvas" class="small-button clear-button">清空畫布</button><button type="button" id="undo-edit" class="small-button" disabled>復原</button><button type="button" id="redo-edit" class="small-button" disabled>重做</button></div>
-
-      <div id="notice" class="status-note" role="status" hidden></div>
+        <div class="canvas-toolbar" id="canvas-toolbar">
+        <div class="edit-history"><span id="mode-caption">設定房間後，選擇起點鋪滿天花板。</span><button type="button" id="clear-canvas" class="small-button clear-button" aria-label="清空畫布"><span>清空<span class="desktop-label">畫布</span></span></button><button type="button" id="undo-edit" class="small-button" disabled>復原</button><button type="button" id="redo-edit" class="small-button" disabled>重做</button></div>
         <div class="canvas-heading">
           <div><h2>房間平面圖</h2><p class="subtle" id="plan-caption">由上往下看 · 單位 mm</p></div>
           <div class="view-buttons" aria-label="檢視平面圖">
@@ -618,6 +636,8 @@
             <button type="button" class="small-button" id="fit-view">看全部</button>
           </div>
         </div>
+        </div>
+        <div id="notice" class="status-note" role="status" hidden></div>
         <div class="plan-wrap" id="plan-wrap"><svg id="plan" role="group" aria-label="房間平面圖，可點角點設定起點、點板片查看尺寸" xmlns="http://www.w3.org/2000/svg"></svg><div id="empty-canvas" class="empty-canvas" hidden><strong>畫布是空的</strong><p>選擇房型，或自己畫房間輪廓。</p><div class="editor-actions"><button type="button" id="empty-preset" class="plain-button">選房型開始</button><button type="button" id="empty-draw" class="primary">自己畫輪廓</button></div></div></div>
         <section id="room-editor" class="room-editor" aria-label="編輯房間輪廓" hidden>
           <div class="edit-categories" id="editor-kind-choices" role="group" aria-label="選擇輪廓操作">
@@ -675,10 +695,10 @@
           </form>
           <button type="button" class="plain-button full-width editor-next" id="room-next">輪廓完成，選起點</button>
         </section>
-        <section id="origin-picker" class="origin-picker" aria-label="起鋪點選擇" hidden><p id="origin-prompt">點房間的轉角，或指定房間內的位置。</p><div class="selection-row"><button type="button" id="origin-prev" class="small-button">上一角</button><label class="field grow">起鋪轉角<select id="origin-vertex-select"></select></label><button type="button" id="origin-next" class="small-button">下一角</button></div><button type="button" id="origin-done" class="primary full-width">確認起點，查看鋪板</button></section>
+        <section id="origin-picker" class="origin-picker" aria-label="起鋪點選擇" hidden><p id="origin-prompt">點房間的轉角，或指定房間內的位置。</p><div class="selection-row"><button type="button" id="origin-prev" class="small-button">上一角</button><label class="field grow"><span class="origin-select-label">起鋪轉角</span><select id="origin-vertex-select"></select></label><button type="button" id="origin-next" class="small-button">下一角</button></div><button type="button" id="origin-done" class="primary full-width">確認起點，查看鋪板</button></section>
 
         <div class="piece-detail" aria-live="polite">
-          <div class="piece-detail-top"><div><div class="piece-title" id="piece-title">點板片查看尺寸</div><div class="piece-size" id="piece-size">整片、邊條都能查看</div></div><select class="piece-selector" id="piece-select" aria-label="選取板片"><option value="">選擇板片</option></select></div>
+          <div class="piece-detail-top" id="piece-summary"><div><div class="piece-title" id="piece-title">點板片查看尺寸</div><div class="piece-size" id="piece-size">整片、邊條都能查看</div></div><select class="piece-selector" id="piece-select" aria-label="選取板片"><option value="">選擇板片</option></select></div>
           <p class="piece-description" id="piece-description">太窄的板片，也可以從右側選單選取。</p>
         </div>
         <div id="piece-shape-detail" class="piece-shape-detail" hidden></div>
@@ -704,7 +724,7 @@
       <details class="settings-block" id="project-settings"><summary><span>保存與使用說明</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="project-actions"><button type="button" class="plain-button" id="export-project">匯出專案</button><button type="button" class="plain-button" id="import-project">匯入專案</button><input type="file" id="import-file" accept=".json,application/json" hidden></div><p class="small-note">自動保存與匯出以已套用的設定為準；外框尺寸與起點位置請先按套用。</p><p class="small-note" id="storage-note">修改會自動保存在此裝置。換手機前請先匯出專案。</p><button type="button" id="return-to-plan" class="plain-button full-width project-return">回到畫布</button><ol class="help-list"><li>在「房型與尺寸」選範本或自己畫，再點牆、轉角與黃色尺寸修改。</li><li>加入柱子或其他不鋪區域，確認輪廓後選起鋪轉角，也可在圖上指定板角位置。</li><li>切換長邊方向，立即比較邊緣的裁切結果。</li><li>點板片讀尺寸；拖曳或雙指縮放查看細部。「看全部」回到整間房。</li><li>按「從起點演示」看鋪板順序，也可拖動進度或逐片前進。</li></ol><p class="small-note">支援凹凸與斜邊輪廓、矩形不鋪區域。板縫以零間距排列；尚未納入錯縫、骨架與餘料共用。</p></details>
     </aside>
   </main>
-  <footer class="release"><span>天花板鋪板 v2.0.2</span><span id="release-time">更新 2026-12-07 20:05:28（台灣時間）</span><span>所有尺寸均為 mm</span></footer>
+  <footer class="release"><span>天花板鋪板 v2.0.3</span><span id="release-time">更新 2026-12-08 03:48:20（台灣時間）</span><span>所有尺寸均為 mm</span></footer>
   <noscript><p style="padding:24px">請啟用 JavaScript 以計算及顯示天花板排版。</p></noscript>
   <script id="ceiling-core">
 /*
@@ -1570,6 +1590,25 @@ return module.exports; })();
     function stopPlayback() { playing = false; clearTimeout(playTimer); playTimer = null; }
 
     function guarded(action) { return window.CeilingRoomEditor ? window.CeilingRoomEditor.guard(action) : action(); }
+    function syncViewport() {
+      const height=window.visualViewport?.height||window.innerHeight;
+      document.documentElement.style.setProperty('--visible-height',Math.round(height)+'px');
+      // Document position stays stable while the user scrolls to details or saves.
+      // Measure actual chrome, including wrapped text, warnings and open settings.
+      const top=$('plan-wrap').getBoundingClientRect().top+(window.scrollY||0);
+      document.documentElement.style.setProperty('--plan-top',Math.round(top)+'px');
+      // Keep the actual selection summary or origin confirmation in the first
+      // viewport, including wrapped piece names and arbitrary-origin distances.
+      const panel=$(viewMode==='origin'?'origin-picker':'piece-summary');
+      const reserve=panel.getBoundingClientRect().height+(viewMode==='origin'?0:12);
+      document.documentElement.style.setProperty('--plan-reserve',Math.ceil(reserve)+'px');
+    }
+    function setSetupOpen(open) {
+      $('basic-settings').classList.toggle('is-open',open);
+      $('mobile-setup-toggle').setAttribute('aria-expanded',String(open));
+      $('mobile-setup-toggle').textContent=open?'收起':'設定';
+      syncViewport();scheduleRender();
+    }
     function updateHistory() { $('undo-edit').disabled=!undoStack.length; $('redo-edit').disabled=!redoStack.length; }
     function originText() {
       if(!config.room)return '先建立房間輪廓，再選起點。';
@@ -1588,7 +1627,7 @@ return module.exports; })();
       $('piece-shape-detail').hidden=mode!=='layout'||!selectedId;
       $('mode-caption').textContent=mode==='room'?'點牆、角點或黃色尺寸修改。':mode==='origin'?originText():'點板片查看裁切形狀；拖曳或雙指縮放。';
       if(mode!=='layout'){stopPlayback();renderProgress();}
-      setPicking(mode==='origin');scheduleRender();
+      setPicking(mode==='origin');if(window.innerWidth<1080)setSetupOpen(false);scheduleRender();
     }
     function applyConfig(next,message='',sync={}) {
       const previous=config,normalized=Core.normalizeConfig(next),result=Core.buildLayout(normalized);
@@ -1634,7 +1673,7 @@ return module.exports; })();
         details:Object.fromEntries(['room-settings','origin-details','project-settings'].map(id=>[id,!!$(id).open])),
         errors:Object.fromEntries(['room-error','origin-error'].map(id=>[id,{text:$(id).textContent,hidden:$(id).hidden}]))
       };
-      return {config,editor:window.CeilingRoomEditor?.getSnapshot(),settingsDraft,viewMode,shown,selectedId,camera:{...camera}};
+      return {config,editor:window.CeilingRoomEditor?.getSnapshot(),settingsDraft,setupOpen:$('basic-settings').classList.contains('is-open'),viewMode,shown,selectedId,camera:{...camera}};
     }
     function clearCanvas() {
       importGeneration++;
@@ -1659,6 +1698,7 @@ return module.exports; })();
           for(const [id,field] of Object.entries(next.settingsDraft.fields)){$(id).value=field.value;if(field.invalid===null)$(id).removeAttribute('aria-invalid');else $(id).setAttribute('aria-invalid',field.invalid);}
           for(const [id,open] of Object.entries(next.settingsDraft.details))$(id).open=open;
           for(const [id,error] of Object.entries(next.settingsDraft.errors)){$(id).textContent=error.text;$(id).hidden=error.hidden;}
+          setSetupOpen(!!next.setupOpen);
         }
       };
       if(redo&&redoStack[redoStack.length-1]?.editor)restore();else guarded(restore);
@@ -1676,6 +1716,7 @@ return module.exports; })();
       $('mode-origin').disabled=empty;$('mode-layout').disabled=empty;$('pick-origin').disabled=empty;
       if (roomInputs) { $('room-width').value = config.room?.width??''; $('room-depth').value = config.room?.depth??''; }
       $('board-summary').textContent = `${config.boardSpec.replace('x',' × ')} mm · ${config.orientation === 'horizontal' ? '長邊橫放' : '長邊直放'}`;
+      $('mobile-board-summary').textContent = `${config.boardSpec.replace('x',' × ')} · ${config.orientation === 'horizontal' ? '橫放' : '直放'}`;
       $('room-summary').textContent = empty?'尚未建立房間':`${fmt(config.room.width)} × ${fmt(config.room.depth)} mm`;
       if (originInputs) { $('origin-x').value = config.origin?.x??''; $('origin-y').value = config.origin?.y??'';
       $('origin-direction').value = `${config.direction.x},${config.direction.y}`; }
@@ -2022,8 +2063,10 @@ return module.exports; })();
     });
 
     for(const mode of ['room','origin','layout'])$('mode-'+mode).addEventListener('click',()=>setMode(mode));
+    $('mobile-setup-toggle').addEventListener('click',()=>setSetupOpen(!$('basic-settings').classList.contains('is-open')));
+    $('close-setup').addEventListener('click',()=>{setSetupOpen(false);$('mobile-setup-toggle').focus({preventScroll:true});});
     $('mobile-project-link').addEventListener('click',event=>{event.preventDefault();$('project-settings').open=true;$('project-settings').scrollIntoView({block:'start',behavior:'auto'});});
-    $('return-to-plan').addEventListener('click',()=>$('drawing-card').scrollIntoView({block:'start',behavior:'auto'}));
+    $('return-to-plan').addEventListener('click',()=>$(window.innerWidth<1080?'app-header':'drawing-card').scrollIntoView({block:'start',behavior:'auto'}));
     $('undo-edit').addEventListener('click',()=>historyMove());$('redo-edit').addEventListener('click',()=>historyMove(true));
     $('origin-vertex-select').addEventListener('change',event=>{if(event.target.value)setOriginVertex(event.target.value);});
     function adjacentOrigin(delta){if(!config.room)return;const vertices=Core.roomPoints(config.room).filter(p=>Core.pointInRoom(config.room,p));if(!vertices.length)return;const i=vertices.findIndex(p=>p.id===$('origin-vertex-select').value);setOriginVertex(vertices[(i+delta+vertices.length)%vertices.length].id);}
@@ -2036,7 +2079,12 @@ return module.exports; })();
     document.addEventListener('visibilitychange' ,()=>{if(document.hidden){stopPlayback();renderProgress();}});
     window.addEventListener('pagehide',stopPlayback);
     new ResizeObserver(scheduleRender).observe($('plan-wrap'));
+    const chromeObserver=new ResizeObserver(syncViewport);
+    for(const id of ['app-header','basic-settings','flow-tabs','canvas-toolbar','notice','origin-picker','piece-summary'])chromeObserver.observe($(id));
+    window.addEventListener('resize',syncViewport);
+    window.visualViewport?.addEventListener('resize',syncViewport);
     storageStatus(storageMessage);syncControls();setMode(viewMode,true);renderAll();updateHistory();
+    syncViewport();
   })();
   </script>
   <script id="ceiling-editor">
