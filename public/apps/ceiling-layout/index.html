@@ -508,8 +508,14 @@
     .flow-tabs button { min-height:44px; border:0; border-radius:6px; background:#eef0ec; color:#3f5047; font-size:14px; padding:8px 4px; }
     .flow-tabs button[aria-pressed=true] { background:#10271f; color:#fff; font-weight:700; }
     .edit-history { display:flex; align-items:center; gap:6px; padding:4px 12px; min-height:46px; }
-    .edit-history span { flex:1; font-size:13px; color:#3f5047; }
+    .edit-history span { flex:1; min-width:0; font-size:13px; color:#3f5047; }
     .edit-history .small-button { flex:none; }
+    .clear-button { color:#963c2d; }
+    .empty-canvas { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:16px; text-align:center; pointer-events:none; }
+    .empty-canvas strong { font-size:18px; }
+    .empty-canvas p { margin:0; font-size:14px; color:var(--gb-ink-2); }
+    .empty-canvas .editor-actions { margin:0; pointer-events:auto; }
+    body[data-empty=true] .origin-settings { display:none; }
     .room-editor, .origin-picker { border-top:1px solid var(--gb-line); padding:12px 16px 16px; background:#fff; }
     .edit-categories, .editor-segments { display:flex; gap:6px; margin-bottom:12px; }
     .edit-categories button, .editor-segments button { flex:1; min-width:44px; min-height:44px; padding:8px 4px; background:#fff; border:1px solid var(--gb-line-strong); border-radius:6px; font-size:14px; }
@@ -595,7 +601,7 @@
           <button type="button" id="mode-origin" aria-pressed="false">2 選起點</button>
           <button type="button" id="mode-layout" aria-pressed="true">3 鋪板</button>
         </nav>
-        <div class="edit-history"><span id="mode-caption">設定房間後，選擇起點鋪滿天花板。</span><button type="button" id="undo-edit" class="small-button" disabled>復原</button><button type="button" id="redo-edit" class="small-button" disabled>重做</button></div>
+        <div class="edit-history"><span id="mode-caption">設定房間後，選擇起點鋪滿天花板。</span><button type="button" id="clear-canvas" class="small-button clear-button">清空畫布</button><button type="button" id="undo-edit" class="small-button" disabled>復原</button><button type="button" id="redo-edit" class="small-button" disabled>重做</button></div>
 
       <div id="notice" class="status-note" role="status" hidden></div>
         <div class="canvas-heading">
@@ -606,7 +612,7 @@
             <button type="button" class="small-button" id="fit-view">看全部</button>
           </div>
         </div>
-        <div class="plan-wrap" id="plan-wrap"><svg id="plan" role="group" aria-label="房間平面圖，可點角點設定起點、點板片查看尺寸" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div class="plan-wrap" id="plan-wrap"><svg id="plan" role="group" aria-label="房間平面圖，可點角點設定起點、點板片查看尺寸" xmlns="http://www.w3.org/2000/svg"></svg><div id="empty-canvas" class="empty-canvas" hidden><strong>畫布是空的</strong><p>選擇房型，或自己畫房間輪廓。</p><div class="editor-actions"><button type="button" id="empty-preset" class="plain-button">選房型開始</button><button type="button" id="empty-draw" class="primary">自己畫輪廓</button></div></div></div>
         <section id="room-editor" class="room-editor" aria-label="編輯房間輪廓" hidden>
           <div class="edit-categories" id="editor-kind-choices" role="group" aria-label="選擇輪廓操作">
             <button type="button" data-editor-kind="preset" aria-pressed="true">房型</button><button type="button" data-editor-kind="edge" aria-pressed="false">牆面</button><button type="button" data-editor-kind="vertex" aria-pressed="false">轉角</button><button type="button" data-editor-kind="hole" aria-pressed="false">不鋪區域</button>
@@ -687,12 +693,12 @@
       </div>
     </section>
     <aside class="settings" id="settings" aria-label="起點與專案設定">
-      <fieldset class="settings-block"><legend>從哪裡開始鋪？</legend><div class="choice-grid corner-grid" id="corner-choices"><button type="button" class="choice" data-corner="tl" aria-pressed="true"><i class="corner-icon" aria-hidden="true"></i>左上角</button><button type="button" class="choice" data-corner="tr" aria-pressed="false"><i class="corner-icon tr" aria-hidden="true"></i>右上角</button><button type="button" class="choice" data-corner="bl" aria-pressed="false"><i class="corner-icon bl" aria-hidden="true"></i>左下角</button><button type="button" class="choice" data-corner="br" aria-pressed="false"><i class="corner-icon br" aria-hidden="true"></i>右下角</button></div><button type="button" id="pick-origin" class="plain-button full-width" aria-pressed="false">在圖上指定起點</button><p class="small-note" id="origin-description">從左上角朝房間內鋪設。</p><details class="origin-details" id="origin-details"><summary><span>輸入起點位置</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><form id="origin-form" novalidate><div class="field-row"><label class="field">距外框左側（mm）<input id="origin-x" type="text" inputmode="decimal" autocomplete="off" value="0" aria-describedby="origin-error"></label><label class="field">距外框上側（mm）<input id="origin-y" type="text" inputmode="decimal" autocomplete="off" value="0" aria-describedby="origin-error"></label></div><label class="field">第一片先往<select id="origin-direction"><option value="1,1">右下方</option><option value="-1,1">左下方</option><option value="1,-1">右上方</option><option value="-1,-1">左上方</option></select></label><p class="form-error" id="origin-error" role="alert" hidden></p><button type="submit" class="plain-button full-width" style="margin-top:12px">套用起點</button><p class="small-note">指定點對齊板角；會向四周補齊整個房間。</p></form></details></fieldset>
+      <fieldset class="settings-block origin-settings"><legend>從哪裡開始鋪？</legend><div class="choice-grid corner-grid" id="corner-choices"><button type="button" class="choice" data-corner="tl" aria-pressed="true"><i class="corner-icon" aria-hidden="true"></i>左上角</button><button type="button" class="choice" data-corner="tr" aria-pressed="false"><i class="corner-icon tr" aria-hidden="true"></i>右上角</button><button type="button" class="choice" data-corner="bl" aria-pressed="false"><i class="corner-icon bl" aria-hidden="true"></i>左下角</button><button type="button" class="choice" data-corner="br" aria-pressed="false"><i class="corner-icon br" aria-hidden="true"></i>右下角</button></div><button type="button" id="pick-origin" class="plain-button full-width" aria-pressed="false">在圖上指定起點</button><p class="small-note" id="origin-description">從左上角朝房間內鋪設。</p><details class="origin-details" id="origin-details"><summary><span>輸入起點位置</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><form id="origin-form" novalidate><div class="field-row"><label class="field">距外框左側（mm）<input id="origin-x" type="text" inputmode="decimal" autocomplete="off" value="0" aria-describedby="origin-error"></label><label class="field">距外框上側（mm）<input id="origin-y" type="text" inputmode="decimal" autocomplete="off" value="0" aria-describedby="origin-error"></label></div><label class="field">第一片先往<select id="origin-direction"><option value="1,1">右下方</option><option value="-1,1">左下方</option><option value="1,-1">右上方</option><option value="-1,-1">左上方</option></select></label><p class="form-error" id="origin-error" role="alert" hidden></p><button type="submit" class="plain-button full-width" style="margin-top:12px">套用起點</button><p class="small-note">指定點對齊板角；會向四周補齊整個房間。</p></form></details></fieldset>
 
       <details class="settings-block" id="project-settings"><summary><span>保存與使用說明</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="project-actions"><button type="button" class="plain-button" id="export-project">匯出專案</button><button type="button" class="plain-button" id="import-project">匯入專案</button><input type="file" id="import-file" accept=".json,application/json" hidden></div><p class="small-note" id="storage-note">修改會自動保存在此裝置。換手機前請先匯出專案。</p><ol class="help-list"><li>在「房型與尺寸」選範本或自己畫，再點牆、轉角與黃色尺寸修改。</li><li>加入柱子或其他不鋪區域，確認輪廓後選起鋪轉角，也可在圖上指定板角位置。</li><li>切換長邊方向，立即比較邊緣的裁切結果。</li><li>點板片讀尺寸；拖曳或雙指縮放查看細部。「看全部」回到整間房。</li><li>按「從起點演示」看鋪板順序，也可拖動進度或逐片前進。</li></ol><p class="small-note">支援凹凸與斜邊輪廓、矩形不鋪區域。板縫以零間距排列；尚未納入錯縫、骨架與餘料共用。</p></details>
     </aside>
   </main>
-  <footer class="release"><span>天花板鋪板 v2.0.0</span><span id="release-time">更新 2026-12-07 13:09:55（台灣時間）</span><span>所有尺寸均為 mm</span></footer>
+  <footer class="release"><span>天花板鋪板 v2.0.1</span><span id="release-time">更新 2026-12-07 19:45:18（台灣時間）</span><span>所有尺寸均為 mm</span></footer>
   <noscript><p style="padding:24px">請啟用 JavaScript 以計算及顯示天花板排版。</p></noscript>
   <script id="ceiling-core">
 /*
@@ -1263,9 +1269,11 @@ return module.exports; })();
     return normalizeRoom({...room,holes:room.holes.filter(h=>h.id!==id)});
   }
   function normalizeConfig(value) {
-    const input=object(value,'排板設定'),room=normalizeRoom(input.room),width=room.width,depth=room.depth;
+    const input=object(value,'排板設定'),room=input.room===null?null:normalizeRoom(input.room);
     if(typeof input.boardSpec!=='string'||!Object.hasOwn(SPECS,input.boardSpec))throw new Error('請選擇 915 × 1830 或 910 × 1820 mm 的板材規格。');
     if(input.orientation!=='horizontal'&&input.orientation!=='vertical')throw new Error('板材長邊方向必須是橫向或直向。');
+    if(room===null)return {room:null,boardSpec:input.boardSpec,orientation:input.orientation,origin:null,direction:{x:1,y:1},corner:null};
+    const width=room.width,depth=room.depth;
     let corner=input.corner===undefined?null:input.corner;
     if(corner!==null&&(typeof corner!=='string'||!Object.hasOwn(CORNERS,corner)))throw new Error('起鋪角點設定不正確。');
     let origin,direction;
@@ -1311,6 +1319,7 @@ return module.exports; })();
   }
   function buildLayout(value){
     const config=normalizeConfig(value),spec=SPECS[config.boardSpec],board=config.orientation==='horizontal'?{width:spec.long,height:spec.short}:{width:spec.short,height:spec.long};
+    if(config.room===null)return {config,board,pieces:[],region:[],stats:{total:0,full:0,cut:0,area:0,coveredArea:0,cutGroups:[],gridCells:0}};
     const rw=Math.round(config.room.width*10),rh=Math.round(config.room.depth*10),bw=board.width*10,bh=board.height*10;
     const xs=axisSpans(rw,Math.round(config.origin.x*10),bw,config.direction.x),ys=axisSpans(rh,Math.round(config.origin.y*10),bh,config.direction.y);
     const legacy=!config.room.points,region=regionUnits(config.room),pieces=[],groups=new Map();let full=0,covered=0,cells=0;
@@ -1344,11 +1353,12 @@ return module.exports; })();
     let data;try{data=JSON.parse(text);}catch{throw new Error('無法讀取 JSON，請選擇完整的天花板鋪板專案。');}
     object(data,'專案');if(data.app!==APP_ID)throw new Error('這不是天花板鋪板的專案檔案。');
     if(data.schemaVersion!==1&&data.schemaVersion!==2)throw new Error('目前不支援這個天花板鋪板專案版本。');
-    if(data.schemaVersion===2&&!data.config?.room?.points)throw new Error('新版房間專案缺少輪廓。');
+    if(data.schemaVersion===2&&data.config?.room!==null&&!data.config?.room?.points)throw new Error('新版房間專案缺少輪廓。');
     if(data.schemaVersion===1&&data.config?.room?.points!==undefined)throw new Error('輪廓房間必須使用新版專案格式。');
+    if(data.schemaVersion===1&&data.config?.room===null)throw new Error('空白專案必須使用新版專案格式。');
     return normalizeConfig(data.config);
   }
-  function serializeProject(value){const config=normalizeConfig(value);return JSON.stringify({app:APP_ID,schemaVersion:config.room.points?2:1,config},null,2);}
+  function serializeProject(value){const config=normalizeConfig(value);return JSON.stringify({app:APP_ID,schemaVersion:config.room===null||config.room.points?2:1,config},null,2);}
   root.CeilingLayoutCore=Object.freeze({APP_ID,SCHEMA_VERSION,SPECS,normalizeConfig,normalizeRoom,buildLayout,parseProject,serializeProject,roomPoints,roomRegion,pointInRoom,createRoom,createPresetRoom,updatePresetRoom,cutCorner,chamferCorner,offsetEdge,editEdge,moveVertex,resizeRoom,addHole,updateHole,removeHole});
 })(globalThis, ceilingPolygonClipping);
 
@@ -1514,7 +1524,7 @@ return module.exports; })();
     let storageMessage = '修改後自動保存在此裝置';
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) { config = Core.parseProject(stored); storageMessage = '已恢復上次的房間設定'; }
+      if (stored) { config = Core.parseProject(stored); storageMessage = config.room?'已恢復上次的房間設定':'已恢復上次的空白畫布'; }
     } catch { storageMessage = '未能讀取本機紀錄，目前顯示預設房間。可匯入已保存的專案。'; $('storage-warning').textContent=storageMessage; $('storage-warning').hidden=false; }
     let layout = Core.buildLayout(config);
     let shown = layout.pieces.length;
@@ -1525,7 +1535,7 @@ return module.exports; })();
     let camera = {zoom:1,x:0,y:0};
     let frame = null;
     let geometry = null;
-    let viewMode = config.originNeedsSelection ? 'origin' : 'layout';
+    let viewMode = !config.room ? 'room' : config.originNeedsSelection ? 'origin' : 'layout';
     let previewRegionKey = '', previewRegion = [];
     const undoStack = [], redoStack = [], configListeners = [];
     const plan = $('plan');
@@ -1546,12 +1556,14 @@ return module.exports; })();
     function guarded(action) { return window.CeilingRoomEditor ? window.CeilingRoomEditor.guard(action) : action(); }
     function updateHistory() { $('undo-edit').disabled=!undoStack.length; $('redo-edit').disabled=!redoStack.length; }
     function originText() {
+      if(!config.room)return '先建立房間輪廓，再選起點。';
       if(config.originNeedsSelection)return '房間輪廓已變更，請重新選起點。';
       if(config.originVertex){const i=Core.roomPoints(config.room).findIndex(p=>p.id===config.originVertex);return `從轉角 ${i+1} 起鋪。`;}
       return config.corner?`從${cornerNames[config.corner]}朝房間內鋪設。`:`起點距外框左側 ${fmt(config.origin.x)}、上側 ${fmt(config.origin.y)} mm，向四周補滿。`;
     }
     function setMode(mode,skipGuard=false) {
       if(!skipGuard)return guarded(()=>setMode(mode,true));
+      if(!config.room&&mode!=='room'){mode='room';notice('請先選房型或自己畫房間輪廓。');}
       if(mode==='layout'&&config.originNeedsSelection){mode='origin';notice('請先選擇有效起鋪點，再查看排板。');}
       viewMode=mode;
       document.body.setAttribute('data-mode',mode);
@@ -1564,13 +1576,13 @@ return module.exports; })();
     }
     function applyConfig(next,message='',sync={}) {
       const previous=config,normalized=Core.normalizeConfig(next),result=Core.buildLayout(normalized);
-      if(sync.history!==false&&JSON.stringify(normalized)!==JSON.stringify(config)){undoStack.push(config);if(undoStack.length>80)undoStack.shift();redoStack.length=0;}
+      if(sync.history!==false&&(sync.historySnapshot||JSON.stringify(normalized)!==JSON.stringify(config))){undoStack.push(sync.historySnapshot||{config});if(undoStack.length>80)undoStack.shift();redoStack.length=0;}
       stopPlayback();config=normalized;layout=result;shown=result.pieces.length;selectedId=null;
       setPicking(false);
       if(sync.keepCamera!==true)camera={zoom:1,x:0,y:0};
       const roomChanged=JSON.stringify(config.room)!==JSON.stringify(previous.room);
-      syncControls(sync.room??roomChanged,sync.origin??(config.corner!==previous.corner||config.originVertex!==previous.originVertex||config.origin.x!==previous.origin.x||config.origin.y!==previous.origin.y));
-      if(config.originNeedsSelection&&viewMode==='layout')setMode('origin',true);
+      syncControls(sync.room??roomChanged,sync.origin??(config.corner!==previous.corner||config.originVertex!==previous.originVertex||config.origin?.x!==previous.origin?.x||config.origin?.y!==previous.origin?.y));
+      if(!config.room)setMode('room',true);else if(config.originNeedsSelection&&viewMode==='layout')setMode('origin',true);
       renderAll();save();notice(message);updateHistory();
       for(const listener of configListeners)listener(previous,config);
     }
@@ -1578,53 +1590,80 @@ return module.exports; })();
       const r=Core.normalizeRoom(value);
       let next={...config,room:r};
       const presetIdentity=p=>p?JSON.stringify([p.type,p.corner??null,p.side??null]):null;
-      if(r.preset&&presetIdentity(r.preset)!==presetIdentity(config.room.preset))next.originNeedsSelection=true;
+      if(r.preset&&presetIdentity(r.preset)!==presetIdentity(config.room?.preset))next.originNeedsSelection=true;
       const arbitrary=!config.corner&&!config.originVertex;
       try{next=Core.normalizeConfig(next);if(arbitrary&&JSON.stringify(r)!==JSON.stringify(config.room))next.originNeedsSelection=true;}
       catch{
         const p=Core.roomPoints(r)[0];
         next={...config,room:r,corner:null,originVertex:p.id,origin:{x:p.x,y:p.y},direction:{x:1,y:1},originNeedsSelection:true};
       }
-      if(next.originNeedsSelection)message+=' 原起點需重新選擇；輪廓已保存。';
+      if(next.originNeedsSelection)message+=config.room?' 原起點需重新選擇；輪廓已保存。':' 請選擇起鋪點。';
       applyConfig(next,message,{room:true,origin:true});
     }
     function setCorner(corner) {
+      if(!config.room)return;
       try{const next={...config,corner};delete next.originVertex;if(Object.hasOwn(next,'originNeedsSelection'))next.originNeedsSelection=false;applyConfig(next);}
       catch(e){notice(e.message);}
     }
     function setOriginVertex(id) {
+      if(!config.room)return;
       const p=Core.roomPoints(config.room).find(p=>p.id===id);
       if(!p||!Core.pointInRoom(config.room,p)){notice('這個轉角不在可鋪範圍，請選其他轉角或在圖上指定位置。');return;}
       applyConfig({...config,corner:null,originVertex:id,origin:{x:p.x,y:p.y},originNeedsSelection:false,direction:{x:p.x>=config.room.width/2?-1:1,y:p.y>=config.room.depth/2?-1:1}});
     }
+    function captureWorkspace() {
+      return {config,editor:window.CeilingRoomEditor?.getSnapshot(),viewMode,shown,selectedId,camera:{...camera}};
+    }
+    function clearCanvas() {
+      const edit=window.CeilingRoomEditor?.getRenderState();
+      if(!config.room&&!edit?.dirty&&!edit?.draftPoints?.length){notice('畫布已經是空的，可直接選房型或自己畫。');return;}
+      const previous=captureWorkspace();
+      applyConfig({...config,room:null},'已清空畫布。按「復原」可還原房間與未套用的修改。',{room:true,origin:true,historySnapshot:previous});
+      window.CeilingRoomEditor?.clearDraft();
+      setMode('room',true);$('room-settings').open=false;
+      $('drawing-card').scrollIntoView({block:'start',behavior:'auto'});
+    }
     function historyMove(redo=false) {
-      guarded(()=>{const from=redo?redoStack:undoStack,to=redo?undoStack:redoStack;if(!from.length)return;const next=from.pop();to.push(config);applyConfig(next,redo?'已重做。':'已復原上一個操作。',{room:true,origin:true,history:false});});
+      const restore=()=>{
+        const from=redo?redoStack:undoStack,to=redo?undoStack:redoStack;if(!from.length)return;
+        const next=from.pop();to.push(next.editor?captureWorkspace():{config});
+        applyConfig(next.config,redo?'已重做。':'已復原上一個操作。',{room:true,origin:true,history:false});
+        if(next.editor){
+          window.CeilingRoomEditor?.restoreSnapshot(next.editor);setMode(next.viewMode,true);
+          shown=Math.min(next.shown,layout.pieces.length);selectedId=next.selectedId;camera={...next.camera};renderAll();
+        }
+      };
+      if(redo&&redoStack[redoStack.length-1]?.editor)restore();else guarded(restore);
     }
     function setPicking(value) {
-      picking=value;$('pick-origin').setAttribute('aria-pressed',String(value));$('pick-origin').textContent=value?'取消指定起點':'在圖上指定起點';$('cancel-pick').hidden=!value;
+      value=!!config.room&&value;picking=value;$('pick-origin').setAttribute('aria-pressed',String(value));$('pick-origin').textContent=value?'取消指定起點':'在圖上指定起點';$('cancel-pick').hidden=!value;
       $('plan-hint').classList.toggle('picking',value);plan.classList.toggle('picking',value);
       $('hint-text').textContent=viewMode==='room'?'選房型、點牆或轉角；修改在圖下方預覽。':value?'點可鋪範圍內的位置，或選一個轉角。':originText();
       $('mode-caption').textContent=viewMode==='room'?'點牆、角點或黃色尺寸修改。':viewMode==='origin'?originText():'點板片查看尺寸與裁切形狀。';
+      if(!config.room)$('mode-caption').textContent='選房型或自己畫，開始新房間。';
     }
     function syncControls(roomInputs = true, originInputs = true) {
-      if (roomInputs) { $('room-width').value = config.room.width; $('room-depth').value = config.room.depth; }
+      const empty=!config.room;
+      document.body.setAttribute('data-empty',String(empty));
+      $('mode-origin').disabled=empty;$('mode-layout').disabled=empty;$('pick-origin').disabled=empty;
+      if (roomInputs) { $('room-width').value = config.room?.width??''; $('room-depth').value = config.room?.depth??''; }
       $('board-summary').textContent = `${config.boardSpec.replace('x',' × ')} mm · ${config.orientation === 'horizontal' ? '長邊橫放' : '長邊直放'}`;
-      $('room-summary').textContent = `${fmt(config.room.width)} × ${fmt(config.room.depth)} mm`;
-      if (originInputs) { $('origin-x').value = config.origin.x; $('origin-y').value = config.origin.y;
+      $('room-summary').textContent = empty?'尚未建立房間':`${fmt(config.room.width)} × ${fmt(config.room.depth)} mm`;
+      if (originInputs) { $('origin-x').value = config.origin?.x??''; $('origin-y').value = config.origin?.y??'';
       $('origin-direction').value = `${config.direction.x},${config.direction.y}`; }
       for (const button of document.querySelectorAll('[data-spec]')) button.setAttribute('aria-pressed', String(button.dataset.spec === config.boardSpec));
       for (const button of document.querySelectorAll('[data-orientation]')) button.setAttribute('aria-pressed', String(button.dataset.orientation === config.orientation));
       for (const button of document.querySelectorAll('[data-corner]')) button.setAttribute('aria-pressed', String(button.dataset.corner === config.corner));
 
       $('origin-description').textContent=originText();$('origin-prompt').textContent=originText();
-      $('corner-choices').hidden=!!config.room.points;
-      const originVertices=Core.roomPoints(config.room).map((p,i)=>({...p,index:i})).filter(p=>Core.pointInRoom(config.room,p));
+      $('corner-choices').hidden=empty||!!config.room.points;
+      const originVertices=empty?[]:Core.roomPoints(config.room).map((p,i)=>({...p,index:i})).filter(p=>Core.pointInRoom(config.room,p));
       $('origin-vertex-select').innerHTML='<option value="">請選起鋪角</option>'+originVertices.map(p=>`<option value="${escapeHTML(p.id)}">轉角 ${p.index+1}</option>`).join('');
-      $('origin-vertex-select').value=config.originNeedsSelection?'':config.originVertex||(originVertices.find(p=>p.x===config.origin.x&&p.y===config.origin.y)?.id||'');
-      if(!originVertices.length)$('origin-prompt').textContent='外框角點都位於不鋪區域，請直接點圖上的可鋪範圍。';
-      $('origin-done').disabled=!!config.originNeedsSelection;
+      $('origin-vertex-select').value=empty||config.originNeedsSelection?'':config.originVertex||(originVertices.find(p=>p.x===config.origin.x&&p.y===config.origin.y)?.id||'');
+      if(!empty&&!originVertices.length)$('origin-prompt').textContent='外框角點都位於不鋪區域，請直接點圖上的可鋪範圍。';
+      $('origin-done').disabled=empty||!!config.originNeedsSelection;
 
-      $('plan-caption').textContent = `${fmt(config.room.width)} × ${fmt(config.room.depth)} mm · 由上往下看`;
+      $('plan-caption').textContent = empty?'尚未建立房間 · 單位 mm':`${fmt(config.room.width)} × ${fmt(config.room.depth)} mm · 由上往下看`;
       $('piece-select').innerHTML = '<option value="">選擇板片</option>' + layout.pieces.map(p=>`<option value="${p.id}">第 ${p.index} 片 · ${p.full?'完整':p.isRectangle===false?'異形':'裁切'} · ${fmt(p.width)} × ${fmt(p.height)}</option>`).join('');
       $('progress').max = layout.pieces.length;
       if (roomInputs) { setFormError('room-error',''); $('room-width').removeAttribute('aria-invalid'); $('room-depth').removeAttribute('aria-invalid'); }
@@ -1645,6 +1684,8 @@ return module.exports; })();
       $('coverage-text').textContent = shown === layout.pieces.length ? '已鋪滿整間' : `覆蓋 ${Math.floor(area/layout.stats.area*100)}%`;
       if(config.originNeedsSelection){$('progress-text').textContent='選起點後開始鋪設';$('coverage-text').textContent='待選起點';$('progress').setAttribute('aria-valuetext','待重新選擇起鋪點');}
       $('play').disabled=!!config.originNeedsSelection;
+      $('progress').disabled=!config.room||!!config.originNeedsSelection;
+      if(!config.room){$('progress-text').textContent='尚未建立房間';$('coverage-text').textContent='';$('progress').setAttribute('aria-valuetext','尚未建立房間');$('play').disabled=true;}
       $('play').textContent = playing ? '暫停演示' : shown === layout.pieces.length || shown === 0 ? '從起點演示' : '繼續演示';
       $('step').disabled = shown >= layout.pieces.length; $('fill').disabled = shown >= layout.pieces.length;
     }
@@ -1683,16 +1724,16 @@ return module.exports; })();
     function renderPlan() {
       const bounds=plan.getBoundingClientRect(),width=Math.max(280,bounds.width),height=Math.max(130,bounds.height);
       const edit=window.CeilingRoomEditor?.getRenderState(),editing=viewMode==='room';
-      const r=config.room,rw=r.width,rh=r.depth,referenceWidth=camera.fitWidth||rw,referenceDepth=camera.fitDepth||rh;
+      const r=config.room||defaultConfig.room,rw=r.width,rh=r.depth,referenceWidth=camera.fitWidth||rw,referenceDepth=camera.fitDepth||rh;
       const scale=Math.min((width-88)/referenceWidth,(height-90)/referenceDepth)*camera.zoom;
       const ox=(width-referenceWidth*scale)/2+8+camera.x,oy=(height-referenceDepth*scale)/2+camera.y;
       geometry={width,height,scale,ox,oy};plan.setAttribute('viewBox',`0 0 ${width} ${height}`);
       const px=x=>ox+x*scale,py=y=>oy+y*scale;
       const path=rings=>rings.map(ring=>ring.map((p,i)=>(i?'L':'M')+px(p.x)+','+py(p.y)).join('')+'Z').join('');
-      const ps=Core.roomPoints(r),region=layout.region||[[ps]],legacy=!r.points;
+      const ps=config.room?Core.roomPoints(r):[],region=layout.region||[[ps]],legacy=!!config.room&&!r.points;
       const output=[`<defs><pattern id="cut-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="9" height="9" fill="#f8efdf"/><line x1="0" y1="0" x2="0" y2="9" stroke="#cfb98d" stroke-width=".8"/></pattern><pattern id="void-hatch" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#e3e6e0"/><path d="M0 0L9 9" stroke="#bac2b8" stroke-width="1"/></pattern><pattern id="plan-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#dce2d9"/></pattern><clipPath id="plan-clip"><rect width="${width}" height="${height}"/></clipPath></defs><rect width="${width}" height="${height}" fill="url(#plan-dots)"/><g clip-path="url(#plan-clip)">`];
       if(legacy)output.push(`<rect x="${ox-5}" y="${oy-5}" width="${rw*scale+10}" height="${rh*scale+10}" fill="#d5d9d2" stroke="#69766c" stroke-width="1"/><rect x="${ox}" y="${oy}" width="${rw*scale}" height="${rh*scale}" fill="#fff"/>`);
-      else output.push(`<path d="${path([ps])}" fill="#e3e6e0" stroke="#69766c" stroke-width="6"/>`);
+      else if(config.room)output.push(`<path d="${path([ps])}" fill="#e3e6e0" stroke="#69766c" stroke-width="6"/>`);
       for(const polygon of region)output.push(`<path d="${path(polygon)}" fill="${editing?'#f3f5ef':'#fff'}" fill-rule="evenodd" stroke="#3f5047" stroke-width="2"/>`);
       const addPiece=(p,selected=false)=>{
         const x=px(p.x),y=py(p.y),w=p.width*scale,h=p.height*scale;
@@ -1710,6 +1751,7 @@ return module.exports; })();
       if(viewMode==='layout'&&!config.originNeedsSelection){for(const p of layout.pieces)if(p.id!==selectedId)addPiece(p);const p=layout.pieces.find(p=>p.id===selectedId);if(p)addPiece(p,true);}
       for(const polygon of region)output.push(`<path d="${path(polygon)}" fill="none" stroke="#3f5047" stroke-width="2.5" pointer-events="none"/>`);
       const previewRoom=editing&&edit?.preview;
+      $('empty-canvas').hidden=!!config.room||!!previewRoom||edit?.kind==='draw';
       if(previewRoom){
         const key=JSON.stringify(previewRoom);if(previewRegionKey!==key){previewRegionKey=key;previewRegion=Core.roomRegion(previewRoom);}
         for(const poly of previewRegion)output.push(`<path d="${path(poly)}" fill="#dfe8ff" fill-opacity=".5" fill-rule="evenodd" stroke="#1b4fd8" stroke-width="2.5" stroke-dasharray="7 4" pointer-events="none"/>`);
@@ -1738,7 +1780,7 @@ return module.exports; })();
         labels.push(placed.box);const cx=placed.cx,cy=placed.cy;
         output.push(`<g data-room-dimension="${escapeHTML(key)}" role="button" tabindex="0" aria-label="修改${label||'尺寸'} ${fmt(value)} mm"><line x1="${anchorX}" y1="${anchorY}" x2="${cx}" y2="${cy}" stroke="#5f6d65" stroke-width="1"/><rect x="${cx-w/2}" y="${cy-22}" width="${w}" height="44" fill="transparent"/><rect x="${cx-w/2}" y="${cy-13}" width="${w}" height="26" rx="3" fill="#ffd53d"/><text x="${cx}" y="${cy+5}" fill="#10271f" text-anchor="middle" font-size="14" font-weight="600">${escapeHTML(text)}</text></g>`);
       }
-      if(editing&&edit?.kind!=='draw'){
+      if(editing&&edit?.kind!=='draw'&&(config.room||previewRoom)){
         for(let i=0;i<ps.length;i++){
           const a=ps[i],b=ps[(i+1)%ps.length],selected=edit.kind==='edge'&&edit.edgeIndex===i;
           output.push(`<g data-plan-edge="${i}" role="button" tabindex="0" aria-label="選第 ${i+1} 面牆，${fmt(Math.hypot(a.x-b.x,a.y-b.y))} mm"><line x1="${px(a.x)}" y1="${py(a.y)}" x2="${px(b.x)}" y2="${py(b.y)}" stroke="transparent" stroke-width="22"/>${selected?`<line x1="${px(a.x)}" y1="${py(a.y)}" x2="${px(b.x)}" y2="${py(b.y)}" stroke="#1b4fd8" stroke-width="4"/>`:''}</g>`);
@@ -1774,10 +1816,10 @@ return module.exports; })();
         output.push(`<g ${attrs} role="button" tabindex="0" aria-label="${escapeHTML(label)}" aria-pressed="${active}"><rect x="${cx-22}" y="${cy-22}" width="44" height="44" fill="transparent"/><circle cx="${cx}" cy="${cy}" r="${content?12:10}" fill="${active?'#1b4fd8':'#fff'}" stroke="${active?'#1b4fd8':'#3f5047'}" stroke-width="2"/>${content?`<text x="${cx}" y="${cy+4}" font-size="12" text-anchor="middle" fill="${active?'#fff':'#3f5047'}" pointer-events="none">${escapeHTML(content)}</text>`:`<circle cx="${cx}" cy="${cy}" r="3" fill="${active?'#fff':'#3f5047'}" pointer-events="none"/>`}</g>`);
       }
       if(editing){
-        if(edit?.kind==='preset'&&edit.shapeType==='l'){
+        if(edit?.kind==='preset'&&edit.shapeType==='l'&&(config.room||previewRoom)){
           const pr=previewRoom||r;
           for(const [key,x,y]of[['tl',0,0],['tr',pr.width,0],['bl',0,pr.depth],['br',pr.width,pr.depth]])pin(x,y,`data-shape-corner="${key}"`,edit.shapeCorner===key,`缺掉${cornerNames[key]}`);
-        }else if(edit?.kind==='preset'&&edit.shapeType==='u'){
+        }else if(edit?.kind==='preset'&&edit.shapeType==='u'&&(config.room||previewRoom)){
           const pr=previewRoom||r;
           for(const [key,x,y,label]of[['top',pr.width/2,0,'上'],['right',pr.width,pr.depth/2,'右'],['bottom',pr.width/2,pr.depth,'下'],['left',0,pr.depth/2,'左']])pin(x,y,`data-shape-side="${key}"`,edit.shapeSide===key,`缺口在${label}方牆面`);
         }else if(edit?.kind==='draw'){
@@ -1788,7 +1830,7 @@ return module.exports; })();
       }else if(legacy){
         for(const [key,x,y]of[['tl',0,0],['tr',rw,0],['bl',0,rh],['br',rw,rh]])pin(x,y,`data-plan-corner="${key}"`,config.corner===key,`從${cornerNames[key]}起鋪`);
       }else ps.forEach((p,i)=>{if(Core.pointInRoom(r,p))pin(p.x,p.y,`data-origin-vertex="${escapeHTML(p.id)}"`,config.originVertex===p.id&&!config.originNeedsSelection,`從轉角 ${i+1} 起鋪`,String(i+1));});
-      if(!editing&&!config.originNeedsSelection){
+      if(!editing&&config.room&&!config.originNeedsSelection){
         const ax=px(config.origin.x),ay=py(config.origin.y);
         if(!config.corner&&!config.originVertex)output.push(`<circle cx="${ax}" cy="${ay}" r="11" fill="#1b4fd8" stroke="#fff" stroke-width="2" pointer-events="none"/>`);
         const labelX=Math.max(6,Math.min(width-70,ax+(config.direction.x>0?16:-76))),labelY=Math.max(4,Math.min(height-28,ay+(config.direction.y>0?-29:7)));
@@ -1804,6 +1846,7 @@ return module.exports; })();
       playTimer=setTimeout(tick,Math.max(90,Math.min(440,12000/layout.pieces.length)));
     }
     $('play').addEventListener('click',()=>{
+      if(!config.room){setMode('room');return;}
       if(config.originNeedsSelection){setMode('origin');return;}
       if(playing){stopPlayback();renderProgress();return;}
       if(shown>=layout.pieces.length) shown=0;
@@ -1821,6 +1864,7 @@ return module.exports; })();
       event.preventDefault();
       const width=readNumber($('room-width').value),depth=readNumber($('room-depth').value);
       guarded(()=>{
+      if(!config.room){try{applyRoom({width,depth},'已建立房間。');$('room-settings').open=false;}catch(error){setFormError('room-error',error.message);}return;}
       if(config.room.points){try{applyRoom(config.room.preset?Core.updatePresetRoom(config.room,{width,depth}):Core.resizeRoom(config.room,width,depth),'已更新房間外框尺寸。');$('room-settings').open=false;}catch(error){setFormError('room-error',error.message);}return;}
       let next={...config,room:{width,depth}},message='';
       if(!config.corner && (config.origin.x>width||config.origin.y>depth)) {
@@ -1834,6 +1878,7 @@ return module.exports; })();
     function readNumber(value) { const text=value.trim(); return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)?Number(text):NaN; }
     $('origin-form').addEventListener('submit',event=>{
       event.preventDefault();
+      if(!config.room){setFormError('origin-error','請先建立房間輪廓。');return;}
       const [xDirection,yDirection]=$('origin-direction').value.split(',').map(Number);
       const x=readNumber($('origin-x').value),y=readNumber($('origin-y').value);
       guarded(()=>{
@@ -1877,7 +1922,7 @@ return module.exports; })();
     }
     $('zoom-in').addEventListener('click',()=>zoomAt(1.5));
     $('zoom-out').addEventListener('click',()=>zoomAt(1/1.5));
-    $('fit-view').addEventListener('click',()=>{const r=window.CeilingRoomEditor?.getRenderState().preview||config.room;camera={zoom:1,x:0,y:0,fitWidth:r.width,fitDepth:r.depth};scheduleRender();});
+    $('fit-view').addEventListener('click',()=>{const r=window.CeilingRoomEditor?.getRenderState().preview||config.room||defaultConfig.room;camera={zoom:1,x:0,y:0,fitWidth:r.width,fitDepth:r.depth};scheduleRender();});
     plan.addEventListener('wheel',event=>{event.preventDefault();const p=pointFromEvent(event);zoomAt(Math.exp(-event.deltaY*.0015),p.x,p.y);},{passive:false});
     plan.addEventListener('pointerdown',event=>{
       if(event.button!==0&&event.pointerType==='mouse')return;
@@ -1920,7 +1965,7 @@ return module.exports; })();
     plan.addEventListener('lostpointercapture',event=>{if(pointers.has(event.pointerId))cancelGesture();});
     $('export-project').addEventListener('click',()=>{
       const blob=new Blob([Core.serializeProject(config)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
-      link.href=url;link.download=`ceiling-layout-${config.room.width}x${config.room.depth}.json`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('已匯出目前的房間與鋪板設定。');
+      link.href=url;link.download=config.room?`ceiling-layout-${config.room.width}x${config.room.depth}.json`:'ceiling-layout-empty.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('已匯出目前的房間與鋪板設定。');
     });
     $('import-project').addEventListener('click',()=>$('import-file').click());
     $('import-file').addEventListener('change',async event=>{
@@ -1934,9 +1979,12 @@ return module.exports; })();
     $('mobile-edit-room').addEventListener('click',event=>{event.preventDefault();setMode('room');});
     $('undo-edit').addEventListener('click',()=>historyMove());$('redo-edit').addEventListener('click',()=>historyMove(true));
     $('origin-vertex-select').addEventListener('change',event=>{if(event.target.value)setOriginVertex(event.target.value);});
-    function adjacentOrigin(delta){const vertices=Core.roomPoints(config.room).filter(p=>Core.pointInRoom(config.room,p));if(!vertices.length)return;const i=vertices.findIndex(p=>p.id===$('origin-vertex-select').value);setOriginVertex(vertices[(i+delta+vertices.length)%vertices.length].id);}
+    function adjacentOrigin(delta){if(!config.room)return;const vertices=Core.roomPoints(config.room).filter(p=>Core.pointInRoom(config.room,p));if(!vertices.length)return;const i=vertices.findIndex(p=>p.id===$('origin-vertex-select').value);setOriginVertex(vertices[(i+delta+vertices.length)%vertices.length].id);}
     $('origin-prev').addEventListener('click',()=>adjacentOrigin(-1));$('origin-next').addEventListener('click',()=>adjacentOrigin(1));
     $('origin-done').addEventListener('click',()=>setMode('layout'));
+    $('clear-canvas').addEventListener('click',clearCanvas);
+    $('empty-preset').addEventListener('click',()=>{window.CeilingRoomEditor?.open();$('room-editor').scrollIntoView({block:'nearest',behavior:'auto'});});
+    $('empty-draw').addEventListener('click',()=>{window.CeilingRoomEditor?.chooseShape('custom');$('room-editor').scrollIntoView({block:'nearest',behavior:'auto'});});
     window.CeilingUI=Object.freeze({getConfig:()=>config,getLayout:()=>layout,applyConfig,applyRoom,setMode,getMode:()=>viewMode,subscribe:fn=>configListeners.push(fn),render:scheduleRender,notice,undo:()=>historyMove(),redo:()=>historyMove(true)});
     document.addEventListener('visibilitychange' ,()=>{if(document.hidden){stopPlayback();renderProgress();}});
     window.addEventListener('pagehide',stopPlayback);
@@ -1957,8 +2005,8 @@ return module.exports; })();
     if (!(signed ? /^-?(?:\d+(?:\.\d*)?|\.\d+)$/ : /^(?:\d+(?:\.\d*)?|\.\d+)$/).test(text)) throw new Error('請完整輸入數字，尺寸單位為 mm。');
     const n=Number(text); if (!Number.isFinite(n)) throw new Error('尺寸需為有限數字。'); return n;
   };
-  const room = () => UI.getConfig().room;
-  const points = () => Core.roomPoints(room());
+  const room = () => UI.getConfig().room ?? {width:4000,depth:3000};
+  const points = () => UI.getConfig().room ? Core.roomPoints(UI.getConfig().room) : [];
   const length = (a,b) => Math.hypot(b.x-a.x,b.y-a.y);
   let kind='preset', shapeType='rectangle', edgeIndex=0, vertexIndex=0, edgeMode='length', holeId='new';
   let dirty=false, preview=null, pending=null, applying=false, previewError='', composing=false;
@@ -1966,6 +2014,7 @@ return module.exports; })();
   const referenceValues={'edge-from-end':'start','hole-ref-x':'left','hole-ref-y':'top'};
   let fieldSnapshot='';
   const inputIds=['shape-width','shape-depth','shape-cut-width','shape-cut-depth','shape-start','shape-corner','shape-side','edge-length','edge-fixed','edge-start','edge-width','edge-depth','edge-direction','edge-from-end','edge-orthogonal','vertex-mode','vertex-a','vertex-b','vertex-orthogonal','hole-width','hole-depth','hole-x','hole-y','hole-ref-x','hole-ref-y'];
+  const snapshotInputIds=[...inputIds,'draw-orthogonal','draw-direction','draw-length','draw-angle','draw-close-route'];
   function signature(){return JSON.stringify(inputIds.map(id=>[$(id).value,$(id).checked]));}
   function uniqueId(prefix){
     const used=new Set([...points(),...(room().holes||[])].map(item=>item.id));let id;
@@ -1975,7 +2024,11 @@ return module.exports; })();
   function error(message=''){previewError=message;$('editor-error').textContent=message;$('editor-error').hidden=!message;}
   function panels(){
     for(const name of ['preset','edge','vertex','hole','draw']) $(name+'-panel').hidden=kind!==name;
-    for(const button of document.querySelectorAll('[data-editor-kind]'))button.setAttribute('aria-pressed',String(button.dataset.editorKind===kind));
+    for(const button of document.querySelectorAll('[data-editor-kind]')){
+      button.setAttribute('aria-pressed',String(button.dataset.editorKind===kind));
+      button.disabled=!UI.getConfig().room&&button.dataset.editorKind!=='preset';
+    }
+    for(const id of ['edge-prev','edge-next','vertex-prev','vertex-next','edge-select','vertex-select','hole-select'])$(id).disabled=!UI.getConfig().room;
     for(const button of document.querySelectorAll('[data-room-shape]'))button.setAttribute('aria-pressed',String(button.dataset.roomShape===shapeType));
     for(const button of document.querySelectorAll('[data-edge-mode]'))button.setAttribute('aria-pressed',String(button.dataset.edgeMode===edgeMode));
     $('editor-apply').textContent=kind==='hole' ? (holeId==='new'?'加入不鋪區域':'套用區域') : kind==='edge'?'套用牆面':kind==='vertex'?'套用轉角':'套用輪廓';
@@ -2010,13 +2063,13 @@ return module.exports; })();
     $('shape-cut-width').value=existing?p.cutWidth:round(r.width*.3);
     $('shape-cut-depth').value=existing?p.cutDepth:round(r.depth*.3);
     $('shape-start').value=existing?(p.start??round(r.width*.35)):round(r.width*.35);
-    $('shape-note').textContent=r.points&&!p?'選擇範本並套用會取代目前輪廓；原有不鋪區域會保留，超出新範圍時需先調整。':'點圖上的黃色數字可直接輸入。剩餘牆長會自動計算。';
+    $('shape-note').textContent=!UI.getConfig().room?'選房型或輸入尺寸，按「套用輪廓」建立房間。':r.points&&!p?'選擇範本並套用會取代目前輪廓；原有不鋪區域會保留，超出新範圍時需先調整。':'點圖上的黃色數字可直接輸入。剩餘牆長會自動計算。';
   }
   function fillSelections(){
     const ps=points();edgeIndex=Math.max(0,Math.min(ps.length-1,edgeIndex));vertexIndex=Math.max(0,Math.min(ps.length-1,vertexIndex));
     $('edge-select').innerHTML=ps.map((p,i)=>`<option value="${i}">第 ${i+1} 面牆 · ${fmt(length(p,ps[(i+1)%ps.length]))} mm</option>`).join('');
     $('vertex-select').innerHTML=ps.map((p,i)=>`<option value="${i}">轉角 ${i+1}</option>`).join('');
-    $('edge-select').value=String(edgeIndex);$('vertex-select').value=String(vertexIndex);
+    $('edge-select').value=ps.length?String(edgeIndex):'';$('vertex-select').value=ps.length?String(vertexIndex):'';
     const holes=room().holes||[];
     $('hole-select').innerHTML='<option value="new">新增不鋪區域</option>'+holes.map((h,i)=>`<option value="${esc(h.id)}">區域 ${i+1} · ${fmt(h.width)} × ${fmt(h.depth)}</option>`).join('');
     if(!holes.some(h=>h.id===holeId))holeId='new';$('hole-select').value=holeId;
@@ -2046,16 +2099,53 @@ return module.exports; })();
   }
   function resetEditor(){
     dirty=false;preview=null;closedDraft=null;error();pending=null;$('draft-actions').hidden=true;
+    if(!UI.getConfig().room){
+      kind='preset';shapeType='rectangle';edgeIndex=0;vertexIndex=0;edgeMode='length';holeId='new';holeDraftId=null;draftPoints=[];
+      selectedVertexMode='cut';$('vertex-mode').value='cut';
+    }
     fillSelections();
     if(kind==='preset')loadPreset();else if(kind==='edge')loadEdge();else if(kind==='vertex')loadVertex();else if(kind==='hole')loadHole();
     else {draftPoints=[];updateDrawControls();}
     fieldSnapshot=signature();panels();changes();UI.render();
   }
+  function clearDraft(){
+    kind='preset';shapeType='rectangle';edgeIndex=0;vertexIndex=0;edgeMode='length';holeId='new';holeDraftId=null;
+    draftPoints=[];selectedVertexMode='cut';composing=false;applying=false;
+    $('vertex-mode').value='cut';
+    $('draw-orthogonal').checked=true;$('draw-direction').value='right';$('draw-length').value='3000';$('draw-angle').value='0';$('draw-close-route').value='horizontal';
+    Object.assign(referenceValues,{'edge-from-end':'start','hole-ref-x':'left','hole-ref-y':'top'});
+    for(const id of Object.keys(referenceValues))$(id).value=referenceValues[id];
+    resetEditor();updateDrawControls();$('room-editor').scrollTop=0;
+  }
+  function getSnapshot(){
+    return JSON.parse(JSON.stringify({
+      kind,shapeType,edgeIndex,vertexIndex,edgeMode,holeId,holeDraftId,dirty,preview,previewError,draftPoints,closedDraft,drawSerial,idSerial,selectedVertexMode,fieldSnapshot,
+      fields:Object.fromEntries(snapshotInputIds.map(id=>[id,{value:$(id).value,checked:$(id).checked}])),
+      referenceValues:{...referenceValues},notes:{shape:$('shape-note').textContent,edge:$('edge-note').textContent},scrollTop:$('room-editor').scrollTop||0
+    }));
+  }
+  function restoreSnapshot(value){
+    if(!value){resetEditor();return;}
+    const s=JSON.parse(JSON.stringify(value));
+    kind=s.kind;shapeType=s.shapeType;edgeIndex=s.edgeIndex;vertexIndex=s.vertexIndex;edgeMode=s.edgeMode;holeId=s.holeId;holeDraftId=s.holeDraftId;
+    if(!UI.getConfig().room&&!['preset','draw'].includes(kind)){clearDraft();return;}
+    dirty=s.dirty;preview=s.preview;draftPoints=s.draftPoints;closedDraft=s.closedDraft;selectedVertexMode=s.selectedVertexMode;fieldSnapshot=s.fieldSnapshot;
+    drawSerial=Math.max(drawSerial,s.drawSerial||0);idSerial=Math.max(idSerial,s.idSerial||0);
+    pending=null;applying=false;composing=false;$('draft-actions').hidden=true;
+    fillSelections();
+    for(const id of snapshotInputIds){const field=s.fields[id];$(id).value=field.value;$(id).checked=field.checked;}
+    Object.assign(referenceValues,s.referenceValues);
+    $('shape-note').textContent=s.notes.shape;$('edge-note').textContent=s.notes.edge;
+    panels();updateDrawControls();error(s.previewError);changes();$('room-editor').scrollTop=s.scrollTop||0;UI.render();
+  }
   function guard(action){
     if(!dirty){action();return true;}
     pending=action;$('draft-actions').hidden=false;UI.setMode('room',true);$('draft-actions').scrollIntoView({block:'nearest'});return false;
   }
-  function chooseKind(next){guard(()=>{kind=next;resetEditor();UI.setMode('room',true);});}
+  function chooseKind(next){
+    if(!UI.getConfig().room&&!['preset','draw'].includes(next)){UI.notice('請先建立房間輪廓。');return;}
+    guard(()=>{kind=next;resetEditor();UI.setMode('room',true);});
+  }
   function chooseShape(type){guard(()=>{
     UI.setMode('room',true);
     if(type==='custom'){kind='draw';shapeType='custom';draftPoints=[];closedDraft=null;dirty=false;preview=null;error();panels();updateDrawControls();changes();UI.render();return;}
@@ -2070,6 +2160,7 @@ return module.exports; })();
   }
   function buildPreview(){
     const r=room();
+    if(!UI.getConfig().room&&!['preset','draw'].includes(kind))throw new Error('請先建立房間輪廓。');
     if(kind==='preset'){
       const width=number('shape-width'),depth=number('shape-depth');
       const options={corner:$('shape-corner').value,side:$('shape-side').value};
@@ -2103,7 +2194,7 @@ return module.exports; })();
   function changes(){
     const panel=$('editor-changes');panel.hidden=!preview;
     if(!preview){panel.innerHTML='';return;}
-    const r=room(),before=Core.roomPoints(r),after=Core.roomPoints(preview),list=[];
+    const r=room(),before=points(),after=Core.roomPoints(preview),list=[];
     if(kind==='preset'&&shapeType==='l')list.push(`剩餘橫向 ${fmt(preview.width-Number($('shape-cut-width').value))}、縱向 ${fmt(preview.depth-Number($('shape-cut-depth').value))} mm（自動計算）`);
     if(kind!=='preset')for(let i=0;i<before.length;i++){
       const a=before[i],b=before[(i+1)%before.length],j=after.findIndex(p=>p.id===a.id);
@@ -2118,7 +2209,10 @@ return module.exports; })();
   }
   function applyEditor(force=false){
     if(composing)return false;
-    if(!dirty&&!force)return true;
+    if(!dirty&&!force){
+      if(!UI.getConfig().room){UI.notice('請先選房型並套用輪廓，或自己畫出房間。');return false;}
+      return true;
+    }
     try{
       let next=buildPreview();
       if(kind==='hole'&&holeId==='new'){
@@ -2131,7 +2225,7 @@ return module.exports; })();
       fieldSnapshot=signature();panels();changes();UI.render();return true;
     }catch(e){applying=false;error(e.message);return false;}
   }
-  function stepSelection(which,delta){guard(()=>{
+  function stepSelection(which,delta){if(!points().length)return;guard(()=>{
     if(which==='edge'){kind='edge';edgeIndex=(edgeIndex+delta+points().length)%points().length;}
     else {kind='vertex';vertexIndex=(vertexIndex+delta+points().length)%points().length;}
     resetEditor();UI.setMode('room',true);
@@ -2278,7 +2372,7 @@ return module.exports; })();
   $('draw-orthogonal').addEventListener('change',()=>{closedDraft=null;preview=null;updateDrawControls();changes();UI.render();});
   $('draw-direction').addEventListener('change',()=>{$('draw-angle').value={right:0,down:90,left:180,up:270}[$('draw-direction').value];});
   UI.subscribe((previous,next)=>{if(!applying&&JSON.stringify(previous.room)!==JSON.stringify(next.room))resetEditor();});
-  window.CeilingRoomEditor=Object.freeze({guard,onPlanTap,onDimension,apply:applyEditor,reset:resetEditor,
+  window.CeilingRoomEditor=Object.freeze({guard,onPlanTap,onDimension,apply:applyEditor,reset:resetEditor,clearDraft,getSnapshot,restoreSnapshot,chooseShape,
     getRenderState:()=>({kind,shapeType,edgeIndex,vertexIndex,edgeMode,holeId,holeDraftId,holeRefX:$('hole-ref-x').value,holeRefY:$('hole-ref-y').value,dirty,preview,previewError,draftPoints:kind==='draw'?draftPoints:[],closedDraft,shapeCorner:$('shape-corner').value,shapeSide:$('shape-side').value,vertexMode:$('vertex-mode').value}),
     open:()=>{UI.setMode('room',true);if(!dirty)resetEditor();}
   });

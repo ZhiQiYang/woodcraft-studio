@@ -653,3 +653,147 @@ test('側欄選角與圖上指定起點不能繞過草稿保護，取消指定�
     assert.equal(f.ui.getConfig().corner, 'tl');
   }
 });
+
+test('清空已鋪且含不鋪區域的畫布可復原重做，重新開啟仍保持真正空白', () => {
+  const f = fixture();
+  const room = f.core.addHole(f.core.createPresetRoom('l', 4800, 3600, { corner: 'tr', cutWidth: 1200, cutDepth: 900 }),
+    { id: 'column', x: 1600, y: 1200, width: 400, depth: 500 });
+  f.ui.applyRoom(room); f.flush();
+  f.input('origin-vertex-select', room.points.find(p => p.x === 0 && p.y === 0).id, 'change');
+  f.click('mode-layout');
+  f.choice('spec-choices', 'spec', '910x1820');
+  f.choice('orientation-choices', 'orientation', 'vertical');
+  f.input('piece-select', 'p2', 'change'); f.click('play');
+  assert.equal(f.timers.size, 1);
+  const before = JSON.parse(JSON.stringify(f.ui.getConfig()));
+  f.click('clear-canvas');
+  assert.equal(f.timers.size, 0, 'clearing stops the active installation timer');
+  assert.equal(f.config().room, null);
+  assert.equal(f.config().origin, null);
+  assert.equal(f.config().boardSpec, '910x1820');
+  assert.equal(f.config().orientation, 'vertical');
+  assert.equal(f.ui.getMode(), 'room');
+  assert.equal(f.ui.getLayout().pieces.length, 0);
+  assert.equal(f.ui.getLayout().region.length, 0);
+  assert.equal(f.ui.getLayout().stats.area, 0);
+  assert.equal(f.nodes.get('empty-canvas').hidden, false);
+  assert.equal(f.nodes.get('piece-select').value, '');
+  assert.equal(f.nodes.get('piece-shape-detail').hidden, true);
+  assert.equal(f.nodes.get('total-count').textContent, '0');
+  assert.doesNotMatch(f.plan.innerHTML, /data-(?:piece|plan-hole|plan-edge|plan-vertex|origin-vertex|room-dimension)=/);
+  assert.doesNotMatch(f.nodes.get('coverage-text').textContent, /已鋪滿/);
+  assert.equal(f.editor.getRenderState().preview, null);
+  assert.equal(f.editor.getRenderState().draftPoints.length, 0);
+  f.click('undo-edit');
+  assert.deepEqual(f.config(), before, 'undo restores the exact room, holes, origin, and board settings');
+  assert.match(f.plan.innerHTML, /data-piece=/);
+  f.click('redo-edit');
+  assert.equal(f.config().room, null);
+  assert.equal(f.nodes.get('empty-canvas').hidden, false);
+  const reopened = fixture({ stored: f.writes.at(-1).text });
+  assert.equal(reopened.ui.getConfig().room, null, 'a reload must not silently resurrect the default or previous room');
+  assert.equal(reopened.ui.getMode(), 'room');
+  assert.equal(reopened.nodes.get('empty-canvas').hidden, false);
+  assert.equal(reopened.ui.getLayout().stats.total, 0);
+  assert.doesNotMatch(reopened.plan.innerHTML, /data-(?:piece|plan-hole|plan-edge|plan-vertex|origin-vertex|room-dimension)=/);
+});
+
+test('清空後復原會還原尚未套用的尺寸草稿，包含空白輸入，再套用仍有效', () => {
+  for (const value of ['', '1500']) {
+    const f = fixture(); f.choice('preset-choices', 'roomShape', 'l'); f.click('editor-apply');
+    const applied = JSON.parse(JSON.stringify(f.ui.getConfig()));
+    f.input('shape-cut-width', value);
+    assert.equal(f.editor.getRenderState().dirty, true);
+    f.click('clear-canvas');
+    assert.equal(f.config().room, null);
+    assert.equal(f.nodes.get('draft-actions').hidden, true, 'the explicit clear action leaves no stale pending operation');
+    f.click('undo-edit');
+    assert.deepEqual(f.config(), applied, 'restoring a draft must not implicitly commit its candidate room');
+    assert.equal(f.ui.getMode(), 'room');
+    assert.equal(f.editor.getRenderState().kind, 'preset');
+    assert.equal(f.editor.getRenderState().shapeType, 'l');
+    assert.equal(f.editor.getRenderState().dirty, true);
+    assert.equal(f.nodes.get('shape-cut-width').value, value);
+    if (value === '') assert.equal(f.nodes.get('editor-error').hidden, false);
+    f.input('shape-cut-width', '1500'); f.click('editor-apply');
+    assert.equal(f.config().room.preset.cutWidth, 1500);
+    assert.equal(f.editor.getRenderState().dirty, false);
+  }
+});
+
+test('空畫布自己畫到一半再清空，可復原未閉合轉角與下一段輸入並繼續完成', () => {
+  const f = fixture(); f.click('clear-canvas');
+  f.choice('preset-choices', 'roomShape', 'custom');
+  f.click('draw-add'); f.input('draw-length', '4000'); f.click('draw-add');
+  f.input('draw-direction', 'down', 'change'); f.input('draw-length', '3000');
+  const before = JSON.parse(JSON.stringify(f.editor.getRenderState().draftPoints));
+  assert.equal(before.length, 2);
+  assert.equal(f.ui.getConfig().room, null);
+  assert.equal(f.nodes.get('clear-canvas').disabled, false, 'an uncommitted outline is still content that can be cleared');
+  f.click('clear-canvas');
+  assert.equal(f.ui.getConfig().room, null);
+  assert.equal(f.editor.getRenderState().draftPoints.length, 0);
+  assert.equal(f.editor.getRenderState().preview, null);
+  f.click('undo-edit');
+  assert.equal(f.ui.getConfig().room, null);
+  assert.equal(f.editor.getRenderState().kind, 'draw');
+  assert.equal(f.editor.getRenderState().dirty, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.editor.getRenderState().draftPoints)), before);
+  assert.equal(f.nodes.get('draw-direction').value, 'down');
+  assert.equal(f.nodes.get('draw-length').value, '3000');
+  assert.equal(f.nodes.get('draw-orthogonal').checked, true);
+  f.click('draw-add'); f.click('draw-close'); f.click('editor-apply');
+  assert.equal(f.config().room.width, 4000);
+  assert.equal(f.config().room.depth, 3000);
+  assert.equal(f.config().room.points.length, 4);
+  assert.equal((f.config().room.holes || []).length, 0);
+  assert.equal(f.config().originNeedsSelection, true);
+});
+
+test('清空後重新選房型不帶回舊區域，建立輪廓後仍須明確選起點', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'hole'); f.click('editor-apply');
+  assert.equal(f.config().room.holes.length, 1);
+  f.click('clear-canvas');
+  f.choice('preset-choices', 'roomShape', 'l');
+  f.input('shape-width', '5000'); f.input('shape-depth', '3500');
+  f.input('shape-cut-width', '1000'); f.input('shape-cut-depth', '800');
+  assert.equal(f.ui.getConfig().room, null, 'selecting a template only previews it');
+  assert.equal(f.editor.getRenderState().preview.points.length, 6);
+  f.click('editor-apply');
+  assert.equal(f.config().room.preset.type, 'l');
+  assert.equal((f.config().room.holes || []).length, 0);
+  assert.equal(f.ui.getLayout().stats.area, 16700000);
+  assert.equal(f.config().originNeedsSelection, true);
+  f.click('mode-layout');
+  assert.equal(f.ui.getMode(), 'origin');
+  assert.doesNotMatch(f.plan.innerHTML, /data-piece=/);
+  const first = f.ui.getConfig().room.points[0];
+  f.input('origin-vertex-select', first.id, 'change'); f.click('origin-done');
+  assert.equal(f.ui.getMode(), 'layout');
+  assert.equal(f.ui.getConfig().originNeedsSelection, false);
+  assert.match(f.plan.innerHTML, /data-piece=/);
+});
+
+test('空畫布不能跳過建房選起點或播放，切換板材與方向也不會自動建立房間', () => {
+  const f = fixture(); f.click('clear-canvas');
+  assert.equal(f.nodes.get('play').disabled, true);
+  assert.equal(f.nodes.get('step').disabled, true);
+  assert.equal(f.nodes.get('fill').disabled, true);
+  for (const action of ['mode-origin', 'mode-layout', 'origin-done', 'room-next', 'pick-origin']) {
+    f.click(action);
+    assert.equal(f.ui.getMode(), 'room', action + ' cannot bypass creating a room');
+    assert.equal(f.ui.getConfig().room, null);
+    assert.equal(f.nodes.get('pick-origin').getAttribute('aria-pressed'), 'false');
+  }
+  for (const button of f.document.querySelectorAll('[data-editor-kind]')) {
+    if (button.dataset.editorKind !== 'preset') assert.equal(button.disabled, true, 'there is no existing wall, corner, or void to edit yet');
+  }
+  f.choice('spec-choices', 'spec', '910x1820'); f.choice('orientation-choices', 'orientation', 'vertical');
+  assert.equal(f.config().room, null);
+  assert.equal(f.config().boardSpec, '910x1820');
+  assert.equal(f.config().orientation, 'vertical');
+  assert.equal(f.ui.getLayout().stats.total, 0);
+  assert.equal(f.nodes.get('empty-canvas').hidden, false);
+  assert.equal(f.timers.size, 0);
+});
