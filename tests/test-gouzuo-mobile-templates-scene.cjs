@@ -73,7 +73,7 @@ function fixture() {
     pjson: value => { try { return JSON.parse(value); } catch (_) { return null; } },
   });
   const functions = [
-    'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2',
+    'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision',
     'sdStoredSetting', 'scheck', 'sapply', 'sdContext', 'scOverflow',
     'ppush', 'prestore', 'pUndo', 'pRedo',
     'mtCanSave', 'mtCapture', 'mtAdapt', 'mtApply', 'mtThumb', 'thumb', 'stud', 'TPLS',
