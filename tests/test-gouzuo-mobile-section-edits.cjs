@@ -47,7 +47,7 @@ function fixture(initial = {}) {
     c.dialog = { title, init, presets, onOK, onCancel, ext };
   };
   run(c, `
-    const env = {room:true,RW:input.RW}; let H=input.H;
+    const env = {room:true,RW:input.RW}; let H=input.H, slActiveId=null;
     let items=input.items, lines=input.lines, nextId=20;
     let sel=items[0]?.id ?? null, selL=lines[0]?.id ?? null, mode=null;
     let undoStack=[], redoStack=[];
