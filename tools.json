@@ -26,5 +26,12 @@
     "url": "/apps/gouzuo/",
     "stage": "trial",
     "description": "從截面配置材料、生成結構，手機版可畫平面圖 · v1.17.35 · 手機新介面 v2.3.1"
+  },
+  {
+    "id": "ceiling-layout",
+    "name": "天花板鋪板",
+    "url": "/apps/ceiling-layout/",
+    "stage": "trial",
+    "description": "選起點、設定板材方向，鋪滿房間並查看裁切尺寸"
   }
 ]
