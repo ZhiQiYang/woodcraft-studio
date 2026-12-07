@@ -147,6 +147,8 @@ function fixture(selected, landscape = false, planSelection) {
     toast: text => effects.push(['toast', text]), toastOff: () => {}, relayout: () => {}, render: () => {},
     openOrient: () => effects.push(['orientation']), switchPage: page => effects.push(['page', page]),
     startRepeat: item => effects.push(['repeat', item.id]), cutBoard: item => effects.push(['cut', item.id]),
+    sdOpenItem: id => { effects.push(['material-depth', id]); context.openSheet('材料深度', '<p>深度輸入邊界</p>'); },
+    sdOpenBill: () => { effects.push(['material-bill']); context.openSheet('用料清單', '<p>用料輸出邊界</p>'); },
     swapEdge: item => effects.push(['swap', item.id]), rotate: item => effects.push(['rotate', item.id]),
     fitHome: value => effects.push(['home', value]), fitAll: value => effects.push(['all', value]),
     fitItems: () => {}, fitWork: () => {}, keepWork: () => true, go: (target, animated) => effects.push(['camera', target, animated]),
@@ -411,3 +413,45 @@ test('narrow-screen page switching stays in the scrollable actions beside the fi
   assert.deepEqual(f.effects, [['page', 'plan']]);
   assert(!f.dock.classList.contains('mopen'));
 });
+
+for (const selection of ['board', 'stud', 'rc', 'line', null]) {
+  test(`material depth: ${selection || 'empty'} selection keeps takeoff reachable in both tool menus`, () => {
+    const f = fixture(selection), before = f.api.state();
+    f.api.openMenu(selection !== 'line' && selection !== null);
+    const depth = f.menu.querySelectorAll('button').find(node => node.textContent === '深度');
+    assert.equal(!!depth, selection === 'board' || selection === 'stud', 'only construction materials expose the material-depth action');
+    f.click(f.menu, '用料');
+    assert.equal(f.title(), '用料清單');
+    assert.equal(f.api.state(), before, 'viewing takeoff must preserve the selected material, drawing and history');
+    assert(!f.dock.classList.contains('mopen'), 'the automatic material menu must not cover the takeoff drawer');
+    f.api.autoMenu();
+    assert(!f.dock.classList.contains('mopen'));
+    f.api.closeSheet();
+    f.open(); f.click(f.sheet, '用料');
+    assert.equal(f.title(), '用料清單');
+    assert.equal(f.api.state(), before);
+    assert(!f.dock.classList.contains('mopen'), 'launching takeoff from all tools must close the restored automatic menu');
+    assert.deepEqual(f.effects, [['material-bill'], ['material-bill']]);
+    assert.deepEqual(f.writes, []);
+  });
+}
+
+for (const [selection, id] of [['board', 1], ['stud', 2]]) {
+  test(`material depth: opening and cancelling the ${selection} drawer restores the same automatic actions`, () => {
+    const f = fixture(selection), before = f.api.state();
+    f.api.autoMenu(); f.click(f.menu, '深度');
+    assert.equal(f.title(), '材料深度');
+    assert.deepEqual(f.effects, [['material-depth', id]]);
+    assert.equal(f.api.state(), before);
+    assert.equal(f.dock.inert, true);
+    assert(!f.dock.classList.contains('mopen'));
+    f.api.autoMenu(); assert(!f.dock.classList.contains('mopen'));
+    f.api.closeSheet();
+    assert.equal(f.dock.inert, false);
+    assert(f.menu.dataset.auto, 'closing depth restores automatic actions for the selected material');
+    f.click(f.menu, '轉向');
+    assert.deepEqual(f.effects, [['material-depth', id], ['rotate', id]]);
+    assert.equal(f.api.state(), before);
+    assert.deepEqual(f.writes, []);
+  });
+}
