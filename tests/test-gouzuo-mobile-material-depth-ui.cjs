@@ -7,7 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
+const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
+const html = fs.readFileSync(sourcePath, 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -30,7 +31,7 @@ const room = changes => ({ id: 11, name: '客廳', closed: true, pts: [[0, 0], [
 const cut = changes => ({ id: 1, label: 'A', rid: 11, roomName: '客廳', axis: 'h', side: 1, at: [3000, 1000], resolvedDepth: 3000, ...changes });
 
 function fixture(options = {}) {
-  const seed = plain({ items: [material()], depth: 3600, width: 390, height: 700, landscape: false, ...options });
+  const seed = plain({ items: [material()], depth: 3600, width: 390, height: 700, landscape: false, reducedMotion: true, RW: 6000, H: 6000, ...options });
   const classes = () => {
     const names = new Set();
     return { add: (...xs) => xs.forEach(x => names.add(x)), remove: (...xs) => xs.forEach(x => names.delete(x)), contains: x => names.has(x) };
@@ -39,12 +40,19 @@ function fixture(options = {}) {
     get textContent() { return this.innerHTML.replace(/<[^>]*>/g, ''); } });
   const nodes = { '.readout': node(), '.chips': node(), '#svtx': node() };
   const sheet = { classList: classes(), style: { display: 'none' }, offsetHeight: seed.landscape ? seed.height : 420,
-    offsetWidth: seed.landscape ? 350 : seed.width, firstElementChild: {},
+    offsetWidth: seed.landscape ? 340 : seed.width, firstElementChild: {},
     querySelector: selector => nodes[selector] || null, contains: () => false };
   const ctx = vm.createContext({ console, seed, sheet, events: [], writes: [], views: [], navigator: {},
     document: { activeElement: null, execCommand: () => true },
+    matchMedia: () => ({ matches: seed.reducedMotion }),
+    performance: { now: () => 0 },
+    requestAnimationFrame: callback => { callback(300); return 1; }, cancelAnimationFrame() {},
     openSheet(title, body, onCancel) {
       ctx.dialog = { title, body, onCancel }; sheet.style.display = 'flex'; sheet.firstElementChild = {};
+      if (seed.drawerHeights) {
+        const currentMode = /data-sdmode="(full|range|repeat)" aria-pressed="true"/.exec(body)?.[1] || 'keypad';
+        sheet.offsetHeight = seed.landscape ? seed.height : seed.drawerHeights[currentMode];
+      }
       for (const n of Object.values(nodes)) n.innerHTML = '';
     },
     closeSheet(silent) {
@@ -54,15 +62,16 @@ function fixture(options = {}) {
     },
     $: selector => nodes[selector] || null,
   });
-  const declarations = ['snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'mk', 'maxX', 'hit2', 'overlaps', 'repDir', 'sheetInset'];
+  const declarations = ['snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'mk', 'maxX', 'hit2', 'overlaps', 'repDir', 'sheetInset', 'OUT_X'];
   vm.runInContext(`
     let items=seed.items,lines=[],nextId=20,sel=items[0]?.id??null,selL=null,mode=null;
-    let H=6000,env={room:true,RW:6000},sdDepth=seed.depth,undoStack=[],redoStack=[];
+    let H=seed.H,env={room:true,RW:seed.RW},sdDepth=seed.depth,undoStack=[],redoStack=[];
     let slActiveId=seed.cut ? seed.cut.id : null;
     let plan={rooms:seed.room?[seed.room]:[],sections:seed.cut?[seed.cut]:[]};
-    let view={s:.25,ox:30,oy:620},pview={s:.1,ox:20,oy:30},kpKey=null;
+    let view={s:.25,ox:30,oy:620},pview={s:.1,ox:20,oy:30},kpKey=null,anim=0;
     const lsOn=seed.landscape,app={clientWidth:seed.width,clientHeight:seed.height};
-    const dock={offsetWidth:64,offsetHeight:56},EDGE=24;
+    const dock={offsetWidth:64,offsetHeight:56};
+    ${script.match(/\bconst EDGE = [^\n;]+;/)[0]}
     const W=()=>seed.width-(lsOn?dock.offsetWidth:0),VH=()=>seed.height-(lsOn?0:dock.offsetHeight);
     const LS=()=>lsOn,gutL=()=>0,gutR=()=>0;
     const sx=x=>view.ox+x*view.s,sy=y=>view.oy-y*view.s;
@@ -73,8 +82,7 @@ function fixture(options = {}) {
     const slLinked=()=>plan.sections.find(c=>c.id===slActiveId)||null,proom=id=>plan.rooms.find(r=>r.id===id);
     const menuOpen=()=>false,closeMenu=()=>{},hideBar=()=>{},keepWork=()=>true;
     let saved=JSON.stringify({items,lines,sdDepth});
-    const render=()=>{const now=JSON.stringify({items,lines,sdDepth});if(now!==saved){writes.push(now);saved=now;}};
-    const go=(v,animate)=>{view={...v};views.push({view:{...v},animate});};
+    const render=()=>{views.push({...view});const now=JSON.stringify({items,lines,sdDepth});if(now!==saved){writes.push(now);saved=now;}};
     const pgo=(v,animate)=>{pview={...v};views.push({pview:{...v},animate});};
     const zoomTo=()=>render(),fitItems=()=>render(),fitWork=()=>{},scFit=()=>{};
     const ppush=()=>{undoStack.push(JSON.stringify(plan));redoStack=[];};
@@ -85,7 +93,7 @@ function fixture(options = {}) {
     ${block('/* ---------- 材料深度存檔 ---------- */', '/* ---------- 材料深度存檔結束 ---------- */')}
     ${block('/* ---------- 材料深度操作 ---------- */', '/* ---------- 材料深度操作結束 ---------- */')}
     ${declarations.map(n => shipped(n, 'const')).join('\n')}
-    ${['keypad','fit','fitAll','scGet','scName','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(n => shipped(n)).join('\n')}
+    ${['keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(n => shipped(n)).join('\n')}
   `, ctx);
   const run = source => vm.runInContext(source, ctx);
   const get = source => plain(run(source));
@@ -204,6 +212,71 @@ for (const dimensions of [[390, 700, false], [320, 700, false], [700, 390, true]
     };
     f.run('sdOpenItem(1)'); visible(); f.click('sdmode', 'range'); f.click('sdf', 'end'); visible();
     f.type(2400); f.click('ok'); visible();
+  });
+}
+
+// DOM dimensions remain a measurement boundary. The 533.3 px repeat drawer is
+// from the 390×700 browser failure; narrower wrapped content and the side drawer
+// supply additional dimensions. Camera fitting, clamping and animation execute
+// the shipped implementation, including the final view used for these bounds.
+const depthViewports = [
+  { width: 390, height: 700, landscape: false, reducedMotion: false, drawerHeights: { full: 330, range: 443, repeat: 533.3, keypad: 374 } },
+  { width: 320, height: 700, landscape: false, reducedMotion: true, drawerHeights: { full: 354, range: 464, repeat: 574, keypad: 394 } },
+  { width: 844, height: 390, landscape: true, reducedMotion: false, drawerHeights: { full: 390, range: 390, repeat: 390, keypad: 390 } }
+];
+
+function assertMaterialOutsideDrawer(f, viewport, description) {
+  const b = f.get('({x0:sx(items[0].x),x1:sx(items[0].x+items[0].w),y0:sy(items[0].y+items[0].h),y1:sy(items[0].y)})');
+  const right = viewport.width - (viewport.landscape ? f.sheet.offsetWidth : 0);
+  const bottom = viewport.height - (viewport.landscape ? 0 : f.sheet.offsetHeight);
+  const label = `${description}: ${JSON.stringify({ material: b, right, bottom, view: f.get('view') })}`;
+  assert(b.x0 >= -0.01 && b.x1 <= right + 0.01, 'material is outside the side drawer: ' + label);
+  assert(b.y0 >= 75.99 && b.y1 <= bottom - 7.99, 'material is above the drawer and below the section header: ' + label);
+  assert.equal(f.sheet.firstElementChild._sdid, 1, 'the active material remains identifiable through relayout');
+}
+
+for (const viewport of depthViewports) {
+  test(`real camera clamp keeps corner timber visible as depth drawer changes height at ${viewport.width}×${viewport.height}`, () => {
+    for (const [x, y] of [[0, 0], [3567, 0], [0, 2773], [3567, 2773]]) {
+      const f = fixture({ ...viewport, RW: 3600, H: 2800, items: [material({ k: 'studH', stud: true, x, y, w: 33, h: 27 })] });
+      f.run('go({...view},false)'); const originalView = f.get('view'), originalState = f.state();
+      f.run('sdOpenItem(1)'); assertMaterialOutsideDrawer(f, viewport, `full (${x},${y})`);
+      f.click('sdmode', 'range'); assertMaterialOutsideDrawer(f, viewport, `range (${x},${y})`);
+      f.click('sdmode', 'repeat'); assertMaterialOutsideDrawer(f, viewport, `repeat (${x},${y})`);
+      f.click('sdf', 'end'); assertMaterialOutsideDrawer(f, viewport, `child keypad (${x},${y})`);
+      f.ctx.closeSheet(); assertMaterialOutsideDrawer(f, viewport, `return from child (${x},${y})`);
+      f.click('sd-source'); assertMaterialOutsideDrawer(f, viewport, `source depth keypad (${x},${y})`);
+      f.ctx.closeSheet(); assertMaterialOutsideDrawer(f, viewport, `return from source (${x},${y})`);
+      f.click('x');
+      assert.deepEqual(f.get('view'), originalView, 'cancel restores the original valid camera with ordinary clamping');
+      assert.equal(f.state(), originalState, 'camera fitting and mode changes must not alter history or scene data');
+      assert.deepEqual(f.ctx.writes, []);
+    }
+  });
+}
+
+test('ordinary camera movement still clamps to room bounds after closing material depth', () => {
+  const f = fixture({ ...depthViewports[0], RW: 3600, H: 2800, items: [material({ k: 'studH', stud: true, x: 0, y: 0, w: 33, h: 27 })] });
+  f.run('sdOpenItem(1)'); f.click('sdmode', 'repeat'); assertMaterialOutsideDrawer(f, depthViewports[0], 'open repeat');
+  f.click('x');
+  for (const [target, expected] of [
+    [{ s: 1, ox: 99999, oy: -99999 }, { s: 1, ox: 64, oy: 464 }],
+    [{ s: .1, ox: -99999, oy: 99999 }, { s: .1, ox: 28, oy: 614 }]
+  ]) {
+    f.ctx.target = target;
+    f.run('go({...target},false)'); assert.deepEqual(f.get('view'), expected);
+    assert.notDeepEqual(f.get('view'), target, 'unclamped fitting must be limited to explicit drawer focus calls');
+  }
+});
+
+for (const viewport of depthViewports) {
+  test(`real camera fits a full-length board beside the repeat-depth drawer at ${viewport.width}×${viewport.height}`, () => {
+    const f = fixture({ ...viewport, RW: 3600, H: 2800, items: [material({ x: 0, y: 0, w: 9, h: 1830 })] });
+    f.run('sdOpenItem(1)'); f.click('sdmode', 'repeat');
+    assertMaterialOutsideDrawer(f, viewport, '1830 mm board');
+    const before = f.get('items[0]'); f.click('sdf', 'size'); assertMaterialOutsideDrawer(f, viewport, '1830 mm board child keypad');
+    f.ctx.closeSheet(); assertMaterialOutsideDrawer(f, viewport, '1830 mm board returned to repeat');
+    assert.deepEqual(f.get('items[0]'), before); assert.equal(f.run('undoStack.length'), 0);
   });
 }
 
