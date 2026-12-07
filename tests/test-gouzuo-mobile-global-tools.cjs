@@ -34,12 +34,12 @@ class Classes {
   toggle(name, force = !this.contains(name)) { force ? this.add(name) : this.remove(name); return force; }
 }
 
-function fixture(selected, landscape = false) {
-  const effects = [], writes = [], doc = { activeElement: null, lastModified: '2026-12-07T00:00:00Z' };
+function fixture(selected, landscape = false, planSelection) {
+  const effects = [], writes = [], doc = { activeElement: null, lastModified: '2026-12-07T00:00:00Z', title: '構作 手機版 v2.3.4' };
   class Element {
     constructor(tag = 'div', attrs = {}) {
       this.tagName = tag.toUpperCase(); this.attrs = attrs; this.dataset = {};
-      this.classList = new Classes(); this.style = { display: 'none' }; this.children = [];
+      this.classList = new Classes(); this.style = { display: 'none', setProperty(name, value) { this[name] = value; }, removeProperty(name) { delete this[name]; } }; this.children = []; this.ownText = ''; this.listeners = {};
       this.scrollLeft = this.scrollTop = 0; this.scrollWidth = this.clientWidth = 200;
       this.scrollHeight = this.clientHeight = this.offsetHeight = 52; this.offsetWidth = 64;
       this.offsetLeft = this.offsetTop = 12; this.disabled = 'disabled' in attrs;
@@ -50,25 +50,43 @@ function fixture(selected, landscape = false) {
     set className(value) { this.classList.values = new Set(value.split(/\s+/).filter(Boolean)); }
     get previousElementSibling() { return this.parentNode?.children[this.parentNode.children.indexOf(this) - 1] || null; }
     set innerHTML(value) {
-      this.markup = value; this.children = [];
-      for (const m of value.matchAll(/<(button|a|h2)\b([^>]*)>([\s\S]*?)<\/\1>/g)) {
-        const attrs = {};
-        for (const a of m[2].matchAll(/([^\s=]+)(?:="([^"]*)")?/g)) attrs[a[1]] = a[2] || '';
-        const node = new Element(m[1], attrs); node.innerHTML = m[3]; this.appendChild(node);
+      this.markup = value; this.children = []; this.ownText = '';
+      const stack = [this];
+      // Preserve real wrapper ancestry so footer placement and event bubbling
+      // are tested against the shipped menu, rather than a flattened button list.
+      for (const token of value.match(/<!--[^]*?-->|<[^>]+>|[^<]+/g) || []) {
+        if (token.startsWith('<!--')) continue;
+        const end = /^<\/([\w-]+)/.exec(token);
+        if (end) { if (stack.length > 1) stack.pop(); continue; }
+        const start = /^<([\w-]+)\b([^>]*)>/.exec(token);
+        if (start) {
+          const attrs = {};
+          for (const attr of start[2].matchAll(/([^\s=/>]+)(?:="([^"]*)")?/g)) attrs[attr[1]] = attr[2] || '';
+          const node = new Element(start[1], attrs); stack.at(-1).appendChild(node);
+          if (!/\/$/.test(start[2]) && !/^(input|img|br|hr|meta|link)$/i.test(start[1])) stack.push(node);
+        } else stack.at(-1).ownText += token;
       }
     }
     get innerHTML() { return this.markup || ''; }
-    get textContent() { return this.innerHTML.replace(/<[^>]*>/g, ''); }
+    get textContent() { return this.ownText + this.children.map(node => node.textContent).join(''); }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.firstChild; }
+    get lastElementChild() { return this.children.at(-1) || null; }
     appendChild(node) {
       if (node.parentNode) node.parentNode.children = node.parentNode.children.filter(child => child !== node);
       node.parentNode = this; this.children.push(node); return node;
     }
+    removeChild(node) { this.children = this.children.filter(child => child !== node); node.parentNode = null; return node; }
+    remove() { this.parentNode?.removeChild(this); }
+    append(...nodes) { for (const node of nodes) this.appendChild(node); }
+    replaceChildren(...nodes) { this.children.forEach(node => { node.parentNode = null; }); this.children = []; this.append(...nodes); }
     after(node) {
       const parent = this.parentNode; parent.appendChild(node); parent.children.pop();
       parent.children.splice(parent.children.indexOf(this) + 1, 0, node);
     }
     contains(node) { return node === this || this.children.some(child => child.contains(node)); }
     matches(selector) {
+      if (/^[a-z]+$/i.test(selector)) return this.tagName === selector.toUpperCase();
       if (selector === 'button:not([disabled])') return this.tagName === 'BUTTON' && !this.disabled;
       if (selector === 'a[href]') return this.tagName === 'A' && 'href' in this.attrs;
       if (selector.startsWith('#')) return this.id === selector.slice(1);
@@ -84,17 +102,24 @@ function fixture(selected, landscape = false) {
       walk(this); return result;
     }
     querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
-    setAttribute(name, value) { this.attrs[name] = String(value); }
+    setAttribute(name, value) { this.attrs[name] = String(value); if (name === 'id') this.id = String(value); if (name === 'class') this.className = String(value); }
+    getAttribute(name) { return this.attrs[name] ?? null; }
+    addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
     removeAttribute(name) { delete this.attrs[name]; }
-    insertAdjacentHTML(_where, text) { this.innerHTML += text; }
+    insertAdjacentHTML(where, text) {
+      const fragment = new Element(); fragment.innerHTML = text; const nodes = [...fragment.children];
+      if (where === 'beforebegin') { const parent = this.parentNode, index = parent.children.indexOf(this); for (const node of nodes) node.parentNode = parent; parent.children.splice(index, 0, ...nodes); }
+      else for (const node of nodes) this.appendChild(node);
+    }
     focus() { doc.activeElement = this; }
   }
-  const names = ['app', 'dock', 'ball', 'menu', 'scrim', 'sheet', 'toastEl', 'hint', 'bar', 'ov', 'pov', 'pcv', 'klist', 'padEl', 'vClear'];
+  const names = ['app', 'dock', 'ball', 'menu', 'scrim', 'sheet', 'toastEl', 'hint', 'bar', 'ov', 'pov', 'pcv', 'klist', 'padEl'];
   const elements = Object.fromEntries(names.map(name => [name, new Element()]));
   const { app, dock, ball, menu, sheet } = elements;
   app.clientWidth = 390; app.clientHeight = 844; doc.body = new Element('body'); doc.body.appendChild(app);
   app.appendChild(dock); dock.appendChild(ball); dock.appendChild(menu);
   names.filter(name => !['app', 'dock', 'ball', 'menu'].includes(name)).forEach(name => app.appendChild(elements[name]));
+  doc.createElement = tag => new Element(tag);
   doc.activeElement = ball; if (landscape) app.classList.add('ls');
   const board = { id: 1, k: 'ply', stud: false, w: 9, h: 1830, x: 0, y: 0, fixed: false };
   const stud = { id: 2, k: 'studH', stud: true, w: 33, h: 27, x: 0, y: 1830, fixed: false };
@@ -106,40 +131,56 @@ function fixture(selected, landscape = false) {
     sel: selected === 'rc-only' ? rc.id : state[selected] && selected !== 'line' ? state[selected].id : null,
     selL: selected === 'line' ? line.id : null, mode: null, nextId: 5,
     env: { room: true, RW: 3600 }, H: 2800, undoStack: ['before'], redoStack: ['redo-before'],
-    page: 'sec', NOAUTO: false, amKey: null, amOff: null, pts: new Map(), ballPos: null,
+    page: planSelection === undefined ? 'sec' : 'plan',
+    plan: { v: 1, T: 120, rooms: [{ id: 11, name: '房間', closed: true, pts: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], ops: [{ id: 21, k: 'd', dt: '' }, { id: 22, k: 'w' }] }], notes: [{ id: 31, text: '只有備註也能清空' }] },
+    psel: planSelection ?? null, pstart: null, pnotePick: false,
+    NOAUTO: false, amKey: null, amOff: null, pts: new Map(), ballPos: null,
     panelClose: null, sheetClose: null, sheetOpener: null, kpKey: null, orientTmp: null,
     boardDir: 'v', view: { s: 0.2, ox: 50, oy: 700 }, BW: 56, BH: 52,
     MATS: [{ k: 'ply', h: 1830, w: 9, name: '夾板', size: '厚 9', short: '夾板' }],
     TPLS: [{ name: '空房間', sub: '測試範本', items: () => [] }],
     $: selector => app.querySelector(selector), LS: () => landscape, W: () => 390, VH: () => 780,
     ic: name => `<svg data-icon="${name}"></svg>`, esc: text => String(text), fmt: value => String(Math.round(value)),
-    setBall: () => {}, syncViews: () => {}, focusBack: element => (element || ball).focus(),
+    BALL_N: '<b>工具</b>', BALL_O: '<b>收起</b>', syncViews: () => {}, focusBack: element => (element || ball).focus(),
     toast: text => effects.push(['toast', text]), toastOff: () => {}, relayout: () => {}, render: () => {},
     openOrient: () => effects.push(['orientation']), switchPage: page => effects.push(['page', page]),
     startRepeat: item => effects.push(['repeat', item.id]), cutBoard: item => effects.push(['cut', item.id]),
     swapEdge: item => effects.push(['swap', item.id]), rotate: item => effects.push(['rotate', item.id]),
     fitHome: value => effects.push(['home', value]), fitAll: value => effects.push(['all', value]),
-    fitItems: () => {}, fitWork: () => {}, keepWork: () => true, go: () => {},
+    fitItems: () => {}, fitWork: () => {}, keepWork: () => true, go: (target, animated) => effects.push(['camera', target, animated]),
     startPins: (_mat, item, near) => effects.push(['pins', item && item.id, near]),
     matMini: () => '', thumb: () => '', sheetInset: () => ({}), barInset: () => ({}),
     sy: value => value, sx: value => value, keypad: () => {}, startRC: () => {},
     localStorage: { getItem: () => '1', setItem: (...args) => writes.push(args) },
+    pAct: action => effects.push(['plan-action', action]), pClear: () => effects.push(['plan-clear']),
+    pisW: room => room.k === 'wall', wGeo: () => ({ t: 120, L: 4000 }),
     Date, effects
   });
   const functions = ['openMenu', 'openGlobalTools', 'autoMenu', 'showPanel', 'menuMore', 'menuFocus', 'closeMenu',
-    'openSheet', 'closeSheet', 'syncBall', 'syncInert', 'openRoom', 'openTemplates', 'openMaterials', 'startLine', 'lineBar', 'showBar', 'hideBar', 'cancelMode', 'secClear'];
-  const declarations = ['isBoard', 'boardLen', 'specOf', 'edgeOf', 'SPECS', 'matOf', 'label', 'menuOpen', 'boardMat', 'panelThumb', 'snapshot', 'pushUndo'];
+    'openSheet', 'closeSheet', 'syncBall', 'syncInert', 'openRoom', 'openTemplates', 'openMaterials', 'startLine', 'lineBar', 'showBar', 'hideBar', 'cancelMode', 'secClear', 'clearCanvas',
+    'syncMenuClear', 'withMenuClear', 'menuScroll', 'layoutMenuColumns', 'dismissMenu', 'toggleMenu', 'openPlanMenu'];
+  const declarations = ['isBoard', 'boardLen', 'specOf', 'edgeOf', 'SPECS', 'matOf', 'label', 'menuOpen', 'boardMat', 'panelThumb', 'snapshot', 'pushUndo', 'setBall', 'PAGE_ITEM'];
   const api = vm.runInContext(declarations.map(sourceLine).join('\n') + '\n' + functions.map(shippedFunction).join('\n') + `
+    function syncViews() { syncMenuClear(); }
+    function proom(id) { return plan.rooms.find(room => room.id === id); }
     function focusItem() { return items.find(item => item.id === sel) || null; }
-    ({ openMenu, closeSheet, autoMenu,
-       state: () => JSON.stringify({items, lines, sel, selL, mode, undoStack, redoStack}),
+    ({ openMenu, openPlanMenu, closeMenu, closeSheet, autoMenu, toggleMenu, syncMenuClear,
+       state: () => JSON.stringify({items, lines, sel, selL, mode, undoStack, redoStack, plan, psel}),
+       select: id => { sel = id; selL = null; },
+       setEmptyPlan: keepNotes => { plan.rooms = []; if (!keepNotes) delete plan.notes; psel = null; },
+       setMode: value => { mode = value; },
        selection: () => [sel, selL], mode: () => mode,
        cutEdge: edge => { items[0].edge = edge; items[0].h = 600; },
        setOnlyRC: () => { items = items.filter(item => item.rc); lines = []; sel = items[0].id; selL = null; }
     });`, context);
+  const pageListener = html.split('\n').find(line => line.startsWith("menu.addEventListener('click'") && line.includes('data-qa=\"page\"'));
+  assert(pageListener, 'missing delegated narrow-screen page switch');
+  vm.runInContext(pageListener, context);
   function click(container, text) {
-    const button = container.children.find(node => node.tagName === 'BUTTON' && node.textContent === text);
-    assert(button, 'missing visible action: ' + text); button.focus(); container.onclick({ target: button });
+    const button = container.querySelectorAll('button').find(node => node.textContent === text);
+    assert(button, 'missing visible action: ' + text); assert(!button.disabled, 'disabled action: ' + text); button.focus();
+    const event = { target: button, stopPropagation() { this.stopped = true; } };
+    for (let node = button; node && !event.stopped; node = node.parentNode) { node.onclick?.(event); for (const listener of node.listeners.click || []) listener(event); }
   }
   const open = () => { api.openMenu(selected !== 'line' && selected !== null); click(menu, '全部工具'); };
   return { ...elements, api, effects, writes, click, open, title: () => sheet.querySelector('#sheetT').textContent };
@@ -149,11 +190,11 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
   test(`F09: global tools stay reachable with ${selection || 'no selection'} and opening them preserves the drawing`, () => {
     const f = fixture(selection), before = f.api.state();
     f.api.openMenu(selection !== 'line' && selection !== null);
-    assert.equal(f.menu.children[0].textContent, '全部工具');
+    assert.equal(f.menu.querySelector('button').textContent, '全部工具');
     f.click(f.menu, '全部工具');
     assert.equal(f.title(), '全部工具');
     for (const label of ['放材料', '畫完成面線', '範本', '房間和樑柱', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
-      assert(f.sheet.children.some(node => node.textContent === label), label);
+      assert(f.sheet.querySelectorAll('button').some(node => node.textContent === label), label);
     }
     assert.equal(f.sheet.querySelector('a.mfull').attrs.href, '../?classic=1');
     assert.equal(f.api.state(), before, 'opening a menu must not alter selection, geometry or history');
@@ -214,6 +255,154 @@ test('F09: view actions retain the selected object and work in landscape', () =>
 
 test('F09: clear is disabled for an RC-only drawing and cannot fire through the drawer callback', () => {
   const f = fixture('rc-only'), before = f.api.state(); f.open();
-  const clear = f.sheet.children.find(node => node.textContent === '清空畫布'); assert.equal(clear.disabled, true);
+  const clear = f.sheet.querySelectorAll('button').find(node => node.textContent === '清空畫布'); assert.equal(clear.disabled, true);
   f.sheet.onclick({ target: clear }); assert.equal(f.title(), '全部工具'); assert.equal(f.api.state(), before);
+});
+
+test('manual tools expose one clear action outside the scrollable actions for every section selection', () => {
+  for (const selection of ['board', 'stud', 'rc', 'line', null, 'rc-only']) {
+    for (const landscape of [false, true]) {
+      const f = fixture(selection, landscape), before = f.api.state();
+      f.api.openMenu();
+      const clear = f.menu.querySelector('[data-clear]');
+      assert(clear, String(selection));
+      assert.equal(clear.textContent, '清空畫布');
+      assert.equal(f.menu.querySelectorAll('[data-clear]').length, 1);
+      assert(clear.closest('.menu-clear'), 'clear has its own fixed region');
+      assert.equal(clear.closest('.menu-actions'), null, 'clear must not scroll away with material actions');
+      assert.equal(clear.disabled, selection === 'rc-only');
+      assert(f.menu.classList.contains('manual'));
+      assert.equal(f.api.state(), before, 'opening tools must retain selection, geometry and history');
+      assert.deepEqual(f.writes, []);
+    }
+  }
+});
+
+test('automatic material actions become manual tools in one toolbox tap and stay closed when dismissed', () => {
+  const f = fixture('board'), before = f.api.state();
+  f.api.autoMenu();
+  assert.equal(f.menu.dataset.auto, '1');
+  assert(f.dock.classList.contains('am'), 'automatic actions keep the history group');
+  assert.equal(f.menu.querySelector('[data-clear]'), null, 'clear does not compete with material shortcuts');
+  assert.equal(f.ball.textContent, '工具');
+  assert.equal(f.ball.getAttribute('aria-expanded'), 'true');
+  assert.equal(f.ball.getAttribute('aria-label'), '打開工具選單');
+
+  f.api.toggleMenu();
+  assert.equal(f.menu.dataset.auto, undefined);
+  assert(!f.dock.classList.contains('am'));
+  assert(f.menu.querySelector('[data-clear]'));
+  assert.equal(f.ball.textContent, '收起');
+  assert.equal(f.ball.getAttribute('aria-expanded'), 'true');
+  assert.equal(f.ball.getAttribute('aria-label'), '收起工具');
+  assert.equal(f.api.state(), before);
+
+  f.api.toggleMenu();
+  f.api.autoMenu();
+  assert(!f.dock.classList.contains('mopen'), 'the same selection must not immediately reopen the dismissed menu');
+  assert.equal(f.ball.getAttribute('aria-expanded'), 'false');
+  assert.equal(f.api.state(), before);
+
+  f.api.select(2); f.api.autoMenu();
+  assert.equal(f.menu.dataset.auto, '1', 'choosing a different material can show its shortcuts');
+  assert.equal(f.menu.querySelector('[data-clear]'), null);
+  assert.deepEqual(f.writes, []);
+});
+
+test('manual clear reaches the shipped confirmation and cancelling retains the selected drawing', () => {
+  const f = fixture('board'), before = f.api.state();
+  f.api.openMenu(); f.click(f.menu, '清空畫布');
+  assert.equal(f.bar.style.display, 'flex');
+  assert.match(f.bar.textContent, /材料 2 個/);
+  assert.match(f.bar.textContent, /完成面線 1 條/);
+  assert.equal(f.api.state(), before);
+  assert.deepEqual(f.writes, []);
+  f.click(f.bar, '取消');
+  assert.equal(f.bar.style.display, 'none');
+  assert.equal(f.api.state(), before);
+  // Cancelling can restore automatic material actions. One toolbox tap must
+  // still reach the same clear entry without deselecting that material.
+  f.api.toggleMenu();
+  assert(f.menu.querySelector('[data-clear]'));
+  assert.equal(f.api.state(), before);
+});
+
+test('a clear action already in the menu becomes disabled while another operation is pending', () => {
+  const states = [
+    f => { f.bar.style.display = 'flex'; },
+    f => { f.sheet.style.display = 'flex'; },
+    f => { f.app.classList.add('pl-pad'); },
+    f => f.api.setMode({ t: 'line', pts: [[10, 20], [500, 20]] })
+  ];
+  for (const setup of states) {
+    const f = fixture('board'); f.api.openMenu(); setup(f);
+    const before = f.api.state();
+    f.api.syncMenuClear();
+    const clear = f.menu.querySelector('[data-clear]');
+    assert.equal(clear.disabled, true);
+    assert.equal(clear.title, '請先完成或取消目前操作');
+    assert.equal(f.api.state(), before);
+    assert.deepEqual(f.writes, []);
+  }
+});
+
+test('manual clear is available for every plan selection, including notes without rooms', () => {
+  const selections = [null,
+    { k: 'room', rid: 11 }, { k: 'wall', rid: 11, i: 0 }, { k: 'corner', rid: 11, i: 0 },
+    { k: 'op', rid: 11, oid: 21 }, { k: 'op', rid: 11, oid: 22 }, { k: 'note', id: 31 }];
+  for (const selection of selections) {
+    const f = fixture(null, false, selection), before = f.api.state();
+    f.api.openPlanMenu();
+    const clear = f.menu.querySelector('[data-clear]');
+    assert(clear, JSON.stringify(selection));
+    assert.equal(clear.disabled, false);
+    assert.equal(clear.closest('.menu-actions'), null);
+    assert.equal(f.menu.querySelectorAll('button').filter(node => /^清空/.test(node.textContent)).length, 1);
+    assert.equal(f.api.state(), before);
+    f.click(f.menu, '清空畫布');
+    assert.deepEqual(f.effects, [['plan-clear']], 'the shared entry routes to the current page');
+    assert.equal(f.api.state(), before);
+  }
+  for (const keepNotes of [true, false]) {
+    const f = fixture(null, false, null); f.api.setEmptyPlan(keepNotes);
+    f.api.openPlanMenu();
+    const clear = f.menu.querySelector('[data-clear]');
+    assert(clear, 'empty plans keep the same discoverable entry');
+    assert.equal(clear.disabled, !keepNotes);
+  }
+});
+
+test('the material picker and its direction rebuild do not inherit the manual clear footer', () => {
+  const f = fixture('board'), before = f.api.state();
+  f.api.openMenu(); f.click(f.menu, '放材料');
+  assert(f.menu.classList.contains('mats'));
+  assert.equal(f.menu.querySelector('[data-clear]'), null);
+  assert(!f.menu.classList.contains('manual'));
+  f.click(f.menu, '方向直的');
+  assert(f.menu.querySelector('[data-dir="v"]'), 'the picker switched to horizontal boards');
+  assert.equal(f.menu.querySelector('[data-clear]'), null);
+  f.api.autoMenu();
+  assert(f.menu.classList.contains('mats'), 'automatic shortcuts cannot replace a manually opened picker');
+  f.api.closeMenu();
+  assert.equal(f.effects[0][0], 'camera', 'cancelling restores the picker opening view');
+  assert.equal(f.api.state(), before);
+
+  const placed = fixture('board');
+  placed.api.openMenu(); placed.click(placed.menu, '放材料');
+  const material = placed.menu.querySelector('[data-m]');
+  placed.menu.onclick({ target: material });
+  assert.deepEqual(placed.effects, [['pins', 1, true]], 'choosing material preserves the neighbor and does not run cancellation');
+});
+
+test('narrow-screen page switching stays in the scrollable actions beside the fixed clear region', () => {
+  const f = fixture(null); f.app.classList.add('pgN');
+  f.api.toggleMenu();
+  const pageSwitch = f.menu.querySelector('[data-qa="page"]'), clear = f.menu.querySelector('[data-clear]');
+  assert(pageSwitch);
+  assert(pageSwitch.closest('.menu-actions'));
+  assert(clear.closest('.menu-clear'));
+  assert.equal(clear.closest('.menu-actions'), null);
+  f.click(f.menu, '平面圖');
+  assert.deepEqual(f.effects, [['page', 'plan']]);
+  assert(!f.dock.classList.contains('mopen'));
 });

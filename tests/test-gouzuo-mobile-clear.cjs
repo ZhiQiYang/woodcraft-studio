@@ -45,7 +45,7 @@ function element() {
 
 function fixture(page = 'sec') {
   const storage = new Map(), writes = [], timers = new Map(), messages = [];
-  const nodes = Object.fromEntries(['app', 'ball', 'bar', 'sheet', 'hint', 'vClear', 'vMat', 'vUndo', 'vRedo',
+  const nodes = Object.fromEntries(['app', 'ball', 'bar', 'sheet', 'hint', 'menu', 'vMat', 'vUndo', 'vRedo',
     'dock', 'ov', 'pov', 'pcv', 'klist', 'padEl', 'pkeys'].map(name => [name, element()]));
   let timerId = 0, now = 1000, rejectBackup = false;
   const context = vm.createContext({
@@ -73,7 +73,7 @@ function fixture(page = 'sec') {
     pjson: value => { try { return JSON.parse(value); } catch (_) { return null; } },
     pnum: value => typeof value === 'number' && Number.isFinite(value),
     esc: value => String(value), toast: message => messages.push(message), toastOff() {},
-    menuOpen: () => false, closeMenu() {}, autoMenu() {}, focusBack() {}, relayout() {},
+    menuOpen: () => false, closeMenu() {}, autoMenu() {}, syncMenuClear() {}, focusBack() {}, relayout() {},
     pkeyList: () => [], pgapOff() {}, pnoteOff() {}, pbarOff() {}, closePad() {}, pPadDraw() {},
     povNew: () => '', prender() {},
     pnRooms: plan => plan.rooms.length + ' 間', pping: () => '3.63',
@@ -193,11 +193,10 @@ test('mobile plan backup failure offers recovery choices and cancelling still re
   assert.deepEqual(f.state(), before); assert.deepEqual(f.writes, []);
 });
 
-test('mobile direct clear entry targets the current page without changing data before confirmation', () => {
+test('mobile clear entry targets the current page without changing data before confirmation', () => {
   for (const page of ['sec', 'plan']) {
     const f = fixture(page), before = f.state();
     f.run('syncBall(); syncViews(); clearCanvas()');
-    assert.equal(f.vClear.disabled, false);
     assert.equal(f.bar.style.display, 'flex');
     assert.deepEqual(f.state(), before);
     assert.deepEqual(f.writes, []);
@@ -214,23 +213,19 @@ test('mobile direct clear entry targets the current page without changing data b
   }
 });
 
-test('mobile direct clear stays visible for normal selection, is disabled for empty canvases, and cannot clear them', () => {
+test('mobile clear is a no-op for empty canvases even with a retained selection', () => {
   for (const page of ['sec', 'plan']) {
     const f = fixture(page);
     f.run('syncBall(); syncViews()');
-    assert.notEqual(f.vClear.style.visibility, 'hidden');
-    assert.equal(f.vClear.disabled, false);
     f.run(page === 'sec' ? 'items = items.filter(item => item.rc); lines = [];' : 'plan.rooms = []; delete plan.notes;');
     const before = f.state();
     f.run('syncBall(); syncViews(); clearCanvas()'); f.flush();
-    assert.notEqual(f.vClear.style.visibility, 'hidden');
-    assert.equal(f.vClear.disabled, true);
     assert.equal(f.bar.style.display, 'none');
     assert.deepEqual(f.state(), before); assert.deepEqual(f.writes, []);
   }
 });
 
-test('mobile direct clear cannot interrupt a confirmation, a sheet, a drawing keypad or an unfinished draft', () => {
+test('mobile clear cannot interrupt a confirmation, a sheet, a drawing keypad or an unfinished draft', () => {
   for (const setup of [
     "bar.style.display = 'flex'",
     "sheet.style.display = 'flex'",
@@ -240,30 +235,26 @@ test('mobile direct clear cannot interrupt a confirmation, a sheet, a drawing ke
     const f = fixture(); f.run(setup);
     const before = f.state(), originalPrompt = f.bar.innerHTML;
     f.run('syncBall(); syncInert(); clearCanvas()'); f.flush();
-    assert.equal(f.vClear.style.visibility, 'hidden', setup);
     assert.deepEqual(f.state(), before, setup);
     assert.equal(f.bar.innerHTML, originalPrompt, 'must not replace the active confirmation or draft');
     assert.deepEqual(f.writes, []);
-    if (setup.includes('sheet') || setup.includes('pl-pad')) assert.equal(f.vClear.inert, true);
+    if (setup.includes('sheet') || setup.includes('pl-pad')) assert.equal(f.dock.inert, true);
   }
 });
 
 test('mobile plan notes remain clearable even without rooms and are restored by undo', () => {
   const f = fixture('plan'); f.run('plan.rooms = []; syncViews();');
   const before = f.state();
-  assert.equal(f.vClear.disabled, false);
   f.run('clearCanvas()');
   assert.match(f.bar.innerHTML, /備註 1 則/);
   f.click('清空'); f.flush();
   assert.equal(f.state().plan.notes, undefined);
-  assert.equal(f.vClear.disabled, true);
   f.run('pUndo()'); f.flush();
   assert.deepEqual(f.state().plan, before.plan);
   assert.deepEqual(JSON.parse(f.storage.get('gz-plan')).notes, before.plan.notes);
-  assert.equal(f.vClear.disabled, false);
 });
 
-test('mobile clear becomes visible again after cancelling the repeat-material sheet', () => {
+test('mobile repeat-sheet cancellation restores the toolbox and allows clearing through confirmation', () => {
   const f = fixture(); f.run('sel = 2; selL = null;');
   const before = f.state();
   // Capture the real repeat action's cancellation callback at the sheet boundary.
@@ -281,13 +272,18 @@ test('mobile clear becomes visible again after cancelling the repeat-material sh
   `);
   assert.equal(f.state().mode.t, 'repeat');
   assert.equal(f.sheet.style.display, 'flex');
-  assert.equal(f.vClear.style.visibility, 'hidden');
+  assert.equal(f.ball.style.visibility, 'hidden');
   f.run('closeSheet()'); f.flush();
   assert.equal(f.sheet.style.display, 'none');
   assert.equal(f.state().mode, null);
-  assert.notEqual(f.vClear.style.visibility, 'hidden');
-  assert.equal(f.vClear.inert, false);
-  assert.equal(f.vClear.disabled, false);
+  assert.notEqual(f.ball.style.visibility, 'hidden');
+  assert.equal(f.dock.inert, false);
+  assert.deepEqual(f.state(), before);
+  assert.deepEqual(f.writes, []);
+  f.run('clearCanvas()');
+  assert.equal(f.bar.style.display, 'flex');
+  assert.match(f.bar.innerHTML, /材料 2 個/);
+  f.click('取消'); f.flush();
   assert.deepEqual(f.state(), before);
   assert.deepEqual(f.writes, []);
 });
