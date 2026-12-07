@@ -107,7 +107,7 @@ function makeOverlay(width, events) {
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
-const functions = ['secLabelLayout', 'secPlaceLabels', 'fit', 'clampView', 'tidy', 'fitAll', 'zoomTo', 'render', 'lenHandles', 'editField', 'rotate']
+const functions = ['secLabelLayout', 'secPlaceLabels', 'fit', 'clampView', 'tidy', 'fitAll', 'zoomTo', 'render', 'lenHandles', 'editField', 'rotate', 'sdMarker']
   .map(name => shippedFunction(name, name.startsWith('sec'))).join('\n');
 const click = section("ov.addEventListener('click', e => {", 'function startFree');
 const stud = (id, x, y, w = 27, h = 33) => ({ id, k:'studV', stud:true, x, y, w, h, fixed:false });
@@ -144,6 +144,23 @@ function fixture(initial = {}) {
   else run(c,'zoomTo(items[0],false)');
   return c;
 }
+
+test('material depth marker is rendered without moving or replacing existing dimension controls', () => {
+  const base = panel(1, 400, 200, 915, 9), f = fixture({items:[base]});
+  const controls = () => f.overlay.nodes.filter(n => n.dataset.f !== undefined).map(n => ({
+    field: n.dataset.f, text: n.textContent, left: n.style.left, top: n.style.top
+  }));
+  const before = controls();
+  assert(before.length >= 4, 'the original dimensions and positioning controls are present');
+  assert.doesNotMatch(f.cvG.innerHTML, /data-depth-item/);
+  run(f, 'items[0].depth={mode:"range",start:100,end:2400};render()');
+  assert.match(f.cvG.innerHTML, /data-depth-item="1" pointer-events="none"/);
+  assert.deepEqual(controls(), before, 'depth markers must not change the placement or meaning of dimension buttons');
+  run(f, 'delete items[0].depth;render()');
+  assert.doesNotMatch(f.cvG.innerHTML, /data-depth-item/);
+  assert.deepEqual(controls(), before);
+});
+
 function rect(node, touch = false) {
   const vertical=node.classList.contains('v'), w=node.offsetWidth,h=node.offsetHeight,x=px(node.style.left),y=px(node.style.top);
   const hw=(vertical?h:w)/2,hh=(vertical?w:h)/2;
