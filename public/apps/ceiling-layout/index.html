@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10271f">
+  <meta name="description" content="設定房間淨尺寸與矽酸鈣板規格，從指定角點鋪滿天花板，查看每片的排列與裁切尺寸。">
+  <meta name="ceiling-layout-version" content="1.0.0">
+  <meta name="ceiling-layout-updated-at" content="2026-12-07T08:31:46+08:00">
+  <title>天花板鋪板｜正經工班</title>
+  <style>
+    /* gb:start — 正經工班 工具系統,與 design/gongban.css 同步,不要在這裡手改 */
+/* 正經工班 工具系統 — generated from tokens.json */
+:root, [data-theme="light"] {
+  --gb-ground: #eef0ec;
+  --gb-surface: #ffffff;
+  --gb-sunken: #e4e8e3;
+  --gb-line: #d2d8d1;
+  --gb-line-strong: #7c8880;
+  --gb-ink: #10271f;
+  --gb-ink-hover: #22443a;
+  --gb-ink-2: #3f5047;
+  --gb-ink-3: #5f6d65;
+  --gb-on-ink: #ffffff;
+  --gb-select: #1b4fd8;
+  --gb-select-soft: #e2eafd;
+  --gb-on-select: #ffffff;
+  --gb-measure: #ffd53d;
+  --gb-on-measure: #10271f;
+  --gb-measure-edge: #8a6d00;
+  --gb-ok: #0b7468;
+  --gb-ok-soft: #dcf2ee;
+  --gb-warn: #8f4d00;
+  --gb-warn-soft: #fdebd3;
+  --gb-danger: #b3261a;
+  --gb-danger-soft: #fde6e2;
+  --gb-scrim: rgba(12, 22, 19, 0.45);
+  --mat-wood: #c8915a;
+  --mat-wood-light: #dcb485;
+  --mat-wood-dark: #a3703f;
+  --mat-concrete: #b9beb6;
+  --mat-concrete-light: #d5d9d2;
+  --mat-concrete-dark: #8f968f;
+  --mat-cut: #3f5047;
+  --gb-shadow-float: 0 1px 2px rgba(16, 39, 31, 0.14), 0 6px 20px rgba(16, 39, 31, 0.14);
+  --gb-shadow-sheet: 0 -6px 28px rgba(16, 39, 31, 0.18);
+  --gb-focus-ring: 0 0 0 2px #ffffff, 0 0 0 5px #1b4fd8;
+}
+[data-theme="dark"] {
+  --gb-ground: #0c1613;
+  --gb-surface: #15221d;
+  --gb-sunken: #1d2d27;
+  --gb-line: #2b3d35;
+  --gb-line-strong: #73857b;
+  --gb-ink: #eef4f0;
+  --gb-ink-hover: #ffffff;
+  --gb-ink-2: #b7c5bd;
+  --gb-ink-3: #8c9c93;
+  --gb-on-ink: #10271f;
+  --gb-select: #9db8ff;
+  --gb-select-soft: #1c2f63;
+  --gb-on-select: #0a1a45;
+  --gb-measure-edge: #ffd53d;
+  --gb-ok: #62d3c4;
+  --gb-ok-soft: #103a35;
+  --gb-warn: #ffb45c;
+  --gb-warn-soft: #3d2a10;
+  --gb-danger: #ff9484;
+  --gb-danger-soft: #45201b;
+  --mat-cut: #b7c5bd;
+  --gb-shadow-float: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --gb-shadow-sheet: 0 -6px 28px rgba(0, 0, 0, 0.55);
+  --gb-focus-ring: 0 0 0 2px #15221d, 0 0 0 5px #9db8ff;
+}
+:root {
+  --gb-space-1: 4px;
+  --gb-space-2: 8px;
+  --gb-space-3: 12px;
+  --gb-space-4: 16px;
+  --gb-space-6: 24px;
+  --gb-space-8: 32px;
+  --gb-radius-xs: 3px;
+  --gb-radius-sm: 6px;
+  --gb-radius-md: 10px;
+  --gb-radius-full: 999px;
+  --gb-size-control: 44px;
+  --gb-size-control-sm: 36px;
+  --gb-size-bar: 52px;
+  --gb-size-icon: 20px;
+  --gb-size-panel: 272px;
+  --gb-size-inspector: 328px;
+  --gb-border-hair: 1px;
+  --gb-border-rule: 2px;
+  --gb-border-select: 3px;
+  --font-ui: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --font-num: "Barlow Semi Condensed", system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+.gb-title { font-family: var(--font-ui); font-size: 18px; line-height: 26px; font-weight: 700; }
+.gb-heading { font-family: var(--font-ui); font-size: 15px; line-height: 22px; font-weight: 700; }
+.gb-body { font-family: var(--font-ui); font-size: 14px; line-height: 22px; font-weight: 400; }
+.gb-strong { font-family: var(--font-ui); font-size: 14px; line-height: 22px; font-weight: 600; }
+.gb-label { font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: 600; }
+.gb-caption { font-family: var(--font-ui); font-size: 12px; line-height: 16px; font-weight: 400; }
+.gb-num-display { font-family: var(--font-num); font-size: 28px; line-height: 32px; font-weight: 600; }
+.gb-num-input { font-family: var(--font-num); font-size: 18px; line-height: 24px; font-weight: 500; }
+.gb-num-body { font-family: var(--font-num); font-size: 15px; line-height: 20px; font-weight: 500; }
+.gb-num-chip { font-family: var(--font-num); font-size: 13px; line-height: 16px; font-weight: 600; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("/fonts/barlow-semi-condensed-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("/fonts/barlow-semi-condensed-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+/* 正經工班 工具系統 — 元件樣式。只讀 tokens.css 的變數,不宣告任何 token 值。
+   純 CSS:原生 JS 與 React 都用同一組 class。根元素加上 class="gb"。 */
+
+/* ---------- 基礎 ---------- */
+.gb { font-family: var(--font-ui); font-size: 14px; line-height: 22px; color: var(--gb-ink); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+.gb, .gb *, .gb *::before, .gb *::after { box-sizing: border-box; }
+.gb :where(button, input, select, textarea) { font: inherit; color: inherit; margin: 0; }
+.gb :where(button) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.gb [hidden] { display: none !important; }
+.gb-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 500; }
+.gb-icon { width: var(--gb-size-icon); height: var(--gb-size-icon); flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gb-dense { --gb-h: var(--gb-size-control-sm); }
+.gb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.gb-preview { margin: 0; padding: var(--gb-space-4); background: var(--gb-ground); display: flex; flex-wrap: wrap; align-items: center; gap: var(--gb-space-3); }
+.gb-preview--surface { background: var(--gb-surface); }
+.gb-preview--col { flex-direction: column; align-items: stretch; }
+
+/* ---------- Button ---------- */
+.gb-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--gb-space-2); min-height: var(--gb-h, var(--gb-size-control)); min-width: var(--gb-h, var(--gb-size-control)); padding: 0 var(--gb-space-4); border: var(--gb-border-hair) solid var(--gb-line-strong); border-radius: var(--gb-radius-sm); background: var(--gb-surface); color: var(--gb-ink); font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer; user-select: none; -webkit-user-select: none; transition: background-color .12s ease-out, border-color .12s ease-out; }
+.gb-btn:hover { background: var(--gb-sunken); }
+.gb-btn:active { background: var(--gb-line); }
+.gb-btn:focus-visible, .gb-iconbtn:focus-visible, .gb-seg__item:focus-visible, .gb-row:focus-visible, .gb-menu__item:focus-visible, .gb-input__step:focus-visible, .gb-dim:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--gb-focus-ring); position: relative; z-index: 1; }
+.gb-btn--primary { background: var(--gb-ink); border-color: var(--gb-ink); color: var(--gb-on-ink); }
+.gb-btn--primary:hover, .gb-btn--primary:active { background: var(--gb-ink-hover); border-color: var(--gb-ink-hover); }
+.gb-btn--quiet { background: transparent; border-color: transparent; }
+.gb-btn--danger { color: var(--gb-danger); border-color: var(--gb-danger); }
+.gb-btn--danger:hover, .gb-btn--danger:active { background: var(--gb-danger-soft); }
+.gb-btn[aria-pressed="true"] { background: var(--gb-select-soft); border-color: var(--gb-select); color: var(--gb-select); }
+.gb-btn:disabled, .gb-btn[aria-disabled="true"] { background: var(--gb-sunken); border-color: var(--gb-line); color: var(--gb-ink-3); cursor: not-allowed; }
+.gb-btn--block { display: flex; width: 100%; }
+.gb-btn--lg { min-height: 48px; font-size: 15px; }
+
+/* ---------- IconButton ---------- */
+.gb-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: var(--gb-h, var(--gb-size-control)); height: var(--gb-h, var(--gb-size-control)); flex: none; padding: 0; border: var(--gb-border-hair) solid transparent; border-radius: var(--gb-radius-sm); background: transparent; color: var(--gb-ink); cursor: pointer; transition: background-color .12s ease-out; }
+.gb-iconbtn:hover { background: var(--gb-sunken); }
+.gb-iconbtn:active { background: var(--gb-line); }
+.gb-iconbtn--outline { border-color: var(--gb-line-strong); background: var(--gb-surface); }
+.gb-iconbtn[aria-pressed="true"] { background: var(--gb-select-soft); border-color: var(--gb-select); color: var(--gb-select); }
+.gb-iconbtn:disabled { color: var(--gb-ink-3); cursor: not-allowed; background: transparent; }
+
+/* ---------- Segmented ---------- */
+.gb-seg { display: inline-flex; gap: 2px; padding: 3px; border: var(--gb-border-hair) solid var(--gb-line-strong); border-radius: var(--gb-radius-sm); background: var(--gb-sunken); }
+.gb-seg__item { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: calc(var(--gb-h, var(--gb-size-control)) - 8px); padding: 0 var(--gb-space-3); border: 0; border-radius: var(--gb-radius-xs); background: transparent; color: var(--gb-ink-2); font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.gb-seg__item:hover { color: var(--gb-ink); }
+.gb-seg__item[aria-pressed="true"], .gb-seg__item[aria-selected="true"] { background: var(--gb-ink); color: var(--gb-on-ink); }
+.gb-seg--block { display: flex; }
+.gb-seg--block .gb-seg__item { flex: 1 1 0; min-width: 0; }
+
+/* ---------- Field / Input ---------- */
+.gb-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gb-field__label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--gb-ink-2); }
+.gb-field__hint { display: flex; align-items: flex-start; gap: var(--gb-space-1); font-size: 12px; line-height: 16px; color: var(--gb-ink-3); }
+.gb-field__hint .gb-icon { width: 14px; height: 14px; margin-top: 1px; }
+.gb-input { display: flex; align-items: stretch; min-height: var(--gb-h, var(--gb-size-control)); border: var(--gb-border-hair) solid var(--gb-line-strong); border-radius: var(--gb-radius-sm); background: var(--gb-surface); overflow: hidden; }
+.gb-input:focus-within { border-color: var(--gb-select); box-shadow: var(--gb-focus-ring); }
+.gb-input__control { flex: 1 1 0; min-width: 0; width: 100%; padding: 0 var(--gb-space-3); border: 0; outline: 0; background: transparent; font-size: 16px; line-height: 24px; -moz-appearance: textfield; appearance: textfield; }
+.gb-input__control::-webkit-outer-spin-button, .gb-input__control::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.gb-input__control.gb-num { font-size: 18px; }
+.gb-input__control::placeholder { color: var(--gb-ink-3); }
+.gb-input__prefix, .gb-input__unit { display: inline-flex; align-items: center; flex: none; font-family: var(--font-num); font-size: 14px; font-weight: 600; color: var(--gb-ink-2); }
+.gb-input__prefix { padding-left: var(--gb-space-3); }
+.gb-input__prefix + .gb-input__control { padding-left: var(--gb-space-2); }
+.gb-input__unit { padding-right: var(--gb-space-3); font-weight: 500; }
+.gb-input__step { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--gb-h, var(--gb-size-control)); padding: 0; border: 0; border-left: var(--gb-border-hair) solid var(--gb-line); background: transparent; cursor: pointer; }
+.gb-input__step:hover { background: var(--gb-sunken); }
+.gb-input[data-readonly="true"] { background: var(--gb-sunken); border-color: var(--gb-line); }
+.gb-field[data-invalid="true"] .gb-input { border-color: var(--gb-danger); }
+.gb-field[data-invalid="true"] .gb-field__hint { color: var(--gb-danger); font-weight: 600; }
+.gb-dense .gb-input__control { font-size: 14px; }
+.gb-dense .gb-input__control.gb-num { font-size: 16px; }
+
+/* ---------- Select ---------- */
+.gb-select { position: relative; display: block; min-width: 0; }
+.gb-select select { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-height: var(--gb-h, var(--gb-size-control)); padding: 0 40px 0 var(--gb-space-3); border: var(--gb-border-hair) solid var(--gb-line-strong); border-radius: var(--gb-radius-sm); background: var(--gb-surface); font-size: 16px; line-height: 24px; text-overflow: ellipsis; cursor: pointer; }
+.gb-select::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--gb-ink-2); border-bottom: 2px solid var(--gb-ink-2); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.gb-select select:focus-visible { outline: 2px solid transparent; border-color: var(--gb-select); box-shadow: var(--gb-focus-ring); }
+.gb-dense .gb-select select { font-size: 14px; }
+
+/* ---------- ListRow ---------- */
+.gb-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.gb-row { display: flex; align-items: center; gap: var(--gb-space-3); width: 100%; min-height: 56px; padding: var(--gb-space-2) var(--gb-space-3) var(--gb-space-2) var(--gb-space-4); border: 0; border-bottom: var(--gb-border-hair) solid var(--gb-line); background: transparent; text-align: left; cursor: pointer; }
+.gb-row:hover { background: var(--gb-sunken); }
+.gb-row[aria-selected="true"], .gb-row[aria-current="true"] { background: var(--gb-select-soft); box-shadow: inset 0 0 0 var(--gb-border-rule) var(--gb-select); }
+.gb-row__swatch { width: 14px; height: 14px; flex: none; border-radius: var(--gb-radius-xs); border: var(--gb-border-hair) solid var(--mat-wood-dark); background: var(--mat-wood); }
+.gb-row__swatch--concrete { border-color: var(--mat-concrete-dark); background: var(--mat-concrete); }
+.gb-row__main { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+.gb-row__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-row__meta { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--gb-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-row__end { display: inline-flex; align-items: center; gap: var(--gb-space-1); flex: none; color: var(--gb-ink-2); }
+.gb-row.is-hidden .gb-row__main, .gb-row.is-hidden .gb-row__swatch { opacity: .5; }
+.gb-dense .gb-row { min-height: 48px; }
+
+/* ---------- Panel ---------- */
+.gb-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--gb-surface); }
+.gb-panel--left { border-right: var(--gb-border-hair) solid var(--gb-line); }
+.gb-panel--right { border-left: var(--gb-border-hair) solid var(--gb-line); }
+.gb-panel__head { display: flex; align-items: center; gap: var(--gb-space-2); flex: none; min-height: 48px; padding: 0 var(--gb-space-2) 0 var(--gb-space-4); border-bottom: var(--gb-border-hair) solid var(--gb-line); }
+.gb-panel__title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 700; }
+.gb-panel__count { font-family: var(--font-num); font-size: 15px; font-weight: 500; color: var(--gb-ink-2); margin-right: auto; }
+.gb-panel__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.gb-panel__foot { display: flex; gap: var(--gb-space-2); flex: none; padding: var(--gb-space-3) var(--gb-space-4); border-top: var(--gb-border-hair) solid var(--gb-line); }
+.gb-section { display: flex; flex-direction: column; gap: var(--gb-space-3); padding: var(--gb-space-4); border-bottom: var(--gb-border-hair) solid var(--gb-line); }
+.gb-section__title { margin: 0; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--gb-ink-2); }
+.gb-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gb-space-3); }
+.gb-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gb-space-2); }
+.gb-stat { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gb-space-3); }
+.gb-stat__label { font-size: 13px; font-weight: 600; color: var(--gb-ink-2); }
+.gb-stat__value { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 28px; line-height: 32px; font-weight: 600; }
+
+/* ---------- Sheet(手機底部抽屜) ---------- */
+.gb-sheet { display: flex; flex-direction: column; max-height: 85vh; max-height: 85dvh; border-radius: var(--gb-radius-md) var(--gb-radius-md) 0 0; background: var(--gb-surface); box-shadow: var(--gb-shadow-sheet); }
+.gb-sheet__grip { flex: none; width: 40px; height: 4px; margin: var(--gb-space-2) auto 0; border-radius: var(--gb-radius-full); background: var(--gb-line-strong); }
+.gb-sheet__head { display: flex; align-items: center; gap: var(--gb-space-2); flex: none; min-height: 52px; padding: 0 var(--gb-space-2) 0 var(--gb-space-4); border-bottom: var(--gb-border-hair) solid var(--gb-line); }
+.gb-sheet__title { margin: 0 auto 0 0; font-size: 18px; line-height: 26px; font-weight: 700; }
+.gb-sheet__body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.gb-scrim { background: var(--gb-scrim); }
+
+/* ---------- ToolDock(畫布工具列) ---------- */
+.gb-dock { display: inline-flex; align-items: center; gap: 2px; padding: var(--gb-space-1); border: var(--gb-border-hair) solid var(--gb-line); border-radius: var(--gb-radius-md); background: var(--gb-surface); box-shadow: var(--gb-shadow-float); }
+.gb-dock--v { flex-direction: column; }
+.gb-dock__sep { width: 1px; height: 24px; margin: 0 var(--gb-space-1); background: var(--gb-line); }
+.gb-dock--v .gb-dock__sep { width: 24px; height: 1px; margin: var(--gb-space-1) 0; }
+.gb-dock__label { padding: 0 var(--gb-space-2); font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 500; color: var(--gb-ink-2); white-space: nowrap; }
+
+/* ---------- DimChip(尺寸標籤) ---------- */
+.gb-dim { display: inline-flex; align-items: center; gap: 3px; min-height: 22px; padding: 0 6px; border: var(--gb-border-hair) solid var(--gb-measure-edge); border-radius: var(--gb-radius-xs); background: var(--gb-measure); color: var(--gb-on-measure); font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.gb-dim:where(button) { cursor: pointer; }
+.gb-dim__unit { font-weight: 500; }
+.gb-dim--active { border-color: var(--gb-measure); background: var(--gb-on-measure); color: var(--gb-measure); }
+.gb-dim--ref { border-color: var(--gb-line-strong); background: var(--gb-surface); color: var(--gb-ink); }
+.gb-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--gb-space-2); border-radius: var(--gb-radius-xs); background: var(--gb-select); color: var(--gb-on-select); font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+
+/* ---------- StatusPill(儲存狀態) ---------- */
+.gb-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--gb-ink-2); white-space: nowrap; }
+.gb-status::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: var(--gb-radius-full); background: var(--gb-ok); }
+.gb-status--saving::before { background: transparent; border: 2px solid var(--gb-warn); }
+.gb-status--error { color: var(--gb-danger); }
+.gb-status--error::before { border-radius: 1px; background: var(--gb-danger); transform: rotate(45deg); }
+
+/* ---------- Notice(提示條) ---------- */
+.gb-notice { display: flex; align-items: flex-start; gap: var(--gb-space-2); padding: var(--gb-space-3); border: var(--gb-border-hair) solid var(--gb-warn); border-radius: var(--gb-radius-sm); background: var(--gb-warn-soft); color: var(--gb-ink); font-size: 14px; line-height: 20px; }
+.gb-notice > .gb-icon { margin-top: 0; color: var(--gb-warn); }
+.gb-notice__body { flex: 1 1 0; min-width: 0; }
+.gb-notice__title { display: block; font-weight: 700; }
+.gb-notice--danger { border-color: var(--gb-danger); background: var(--gb-danger-soft); }
+.gb-notice--danger > .gb-icon { color: var(--gb-danger); }
+.gb-notice--ok { border-color: var(--gb-ok); background: var(--gb-ok-soft); }
+.gb-notice--ok > .gb-icon { color: var(--gb-ok); }
+
+/* ---------- Menu ---------- */
+.gb-menu { display: flex; flex-direction: column; min-width: 232px; max-width: calc(100vw - 24px); padding: var(--gb-space-1); border: var(--gb-border-hair) solid var(--gb-line); border-radius: var(--gb-radius-md); background: var(--gb-surface); box-shadow: var(--gb-shadow-float); }
+.gb-menu__item { display: flex; align-items: center; gap: var(--gb-space-3); width: 100%; min-height: var(--gb-size-control); padding: 0 var(--gb-space-3); border: 0; border-radius: var(--gb-radius-sm); background: transparent; text-align: left; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer; }
+.gb-menu__item:hover { background: var(--gb-sunken); }
+.gb-menu__item > .gb-icon { color: var(--gb-ink-2); }
+.gb-menu__meta { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--gb-ink-3); }
+.gb-menu__item--danger, .gb-menu__item--danger > .gb-icon { color: var(--gb-danger); }
+.gb-menu__sep { height: 1px; margin: var(--gb-space-1) 0; border: 0; background: var(--gb-line); }
+.gb-menu__label { padding: var(--gb-space-2) var(--gb-space-3) var(--gb-space-1); font-size: 12px; line-height: 16px; font-weight: 700; color: var(--gb-ink-3); }
+
+/* ---------- AppBar(頁首) ---------- */
+.gb-appbar { display: flex; align-items: center; gap: var(--gb-space-1); flex: none; min-height: var(--gb-size-bar); padding: 0 var(--gb-space-2); border-bottom: var(--gb-border-hair) solid var(--gb-line); background: var(--gb-surface); }
+.gb-appbar__home { display: inline-flex; align-items: center; justify-content: center; width: var(--gb-size-control); height: var(--gb-size-control); flex: none; border-radius: var(--gb-radius-sm); color: var(--gb-ink); }
+.gb-appbar__home:hover { background: var(--gb-sunken); }
+.gb-appbar__home:focus-visible { outline: 2px solid transparent; box-shadow: var(--gb-focus-ring); }
+.gb-mark { display: grid; grid-template-columns: repeat(2, 8px); gap: 2px; width: 18px; height: 18px; }
+.gb-mark i { background: currentColor; }
+.gb-appbar__titles { display: flex; flex-direction: column; min-width: 0; margin-right: auto; padding: 0 var(--gb-space-1); }
+.gb-appbar__tool { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--gb-ink-2); white-space: nowrap; }
+.gb-appbar__project { padding: 0; border: 0; background: transparent; text-align: left; font-size: 15px; line-height: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.gb-appbar__center { display: flex; justify-content: center; flex: none; }
+.gb-appbar__actions { display: flex; align-items: center; gap: var(--gb-space-1); flex: none; }
+
+/* ---------- ActionBar(手機底部操作列) ---------- */
+.gb-actionbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--gb-space-2); flex: none; padding: var(--gb-space-2) var(--gb-space-3) calc(var(--gb-space-2) + env(safe-area-inset-bottom, 0px)); border-top: var(--gb-border-hair) solid var(--gb-line); background: var(--gb-surface); }
+.gb-actionbar .gb-btn { min-height: 48px; padding: 0 var(--gb-space-2); font-size: 15px; }
+
+/* ---------- DataTable ---------- */
+.gb-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.gb-table th { padding: var(--gb-space-2) var(--gb-space-3); border-bottom: var(--gb-border-rule) solid var(--gb-ink); text-align: left; font-size: 13px; font-weight: 700; color: var(--gb-ink-2); white-space: nowrap; }
+.gb-table td { padding: 10px var(--gb-space-3); border-bottom: var(--gb-border-hair) solid var(--gb-line); vertical-align: top; }
+.gb-table td.gb-num, .gb-table th.gb-num { text-align: right; font-size: 15px; white-space: nowrap; }
+.gb-table th.gb-num { font-family: inherit; font-size: 13px; font-weight: 700; }
+.gb-table tfoot td { border-top: var(--gb-border-rule) solid var(--gb-ink); border-bottom: 0; font-weight: 700; }
+.gb-table__sub { display: block; font-size: 12px; line-height: 16px; color: var(--gb-ink-3); }
+.gb-table-wrap { overflow-x: auto; }
+
+/* ---------- App 外殼 ---------- */
+.gb-app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; background: var(--gb-ground); }
+.gb-app__body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.gb-app__side { display: none; }
+.gb-canvas { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--gb-ground); }
+.gb-canvas--paper { background: var(--gb-surface); }
+.gb-canvas__tl, .gb-canvas__tr, .gb-canvas__bl, .gb-canvas__br, .gb-canvas__bc { position: absolute; z-index: 2; display: flex; align-items: center; gap: var(--gb-space-2); }
+.gb-canvas__tl { top: var(--gb-space-3); left: var(--gb-space-3); }
+.gb-canvas__tr { top: var(--gb-space-3); right: var(--gb-space-3); }
+.gb-canvas__bl { bottom: var(--gb-space-3); left: var(--gb-space-3); }
+.gb-canvas__br { bottom: var(--gb-space-3); right: var(--gb-space-3); }
+.gb-canvas__bc { bottom: var(--gb-space-3); left: 50%; transform: translateX(-50%); }
+.gb-canvas__label { padding: 2px var(--gb-space-2); border-radius: var(--gb-radius-xs); background: var(--gb-surface); border: var(--gb-border-hair) solid var(--gb-line); font-size: 12px; line-height: 16px; font-weight: 600; color: var(--gb-ink-2); white-space: nowrap; }
+.gb-app__top { display: flex; flex-direction: column; min-width: 0; }
+.gb-viewbar { padding: var(--gb-space-2) var(--gb-space-3); border-bottom: var(--gb-border-hair) solid var(--gb-line); background: var(--gb-surface); }
+.gb-app .gb-appbar__center { display: none; }
+.gb-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; min-height: 0; }
+.gb-split > .gb-canvas + .gb-canvas { border-left: var(--gb-border-hair) solid var(--gb-line-strong); }
+.gb-canvas__stage { position: absolute; }
+.gb-canvas__stage > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gb-canvas__chip { position: absolute; z-index: 1; transform: translate(-50%, -50%); }
+/* 畫布(SVG)裡的標示 */
+.gb-sel-halo { fill: none; stroke: var(--gb-surface); stroke-width: 6px; stroke-linejoin: round; }
+.gb-sel { fill: none; stroke: var(--gb-select); stroke-width: var(--gb-border-select); stroke-linejoin: round; }
+.gb-dimline { fill: none; stroke: var(--gb-ink-2); stroke-width: 1px; }
+.gb-hidden-line { fill: none; stroke: var(--gb-ink-2); stroke-width: 1px; stroke-dasharray: 5 4; }
+.gb-handle { fill: var(--gb-surface); stroke: var(--gb-ink); stroke-width: 1.5px; }
+/* 寬版(桌機):左右側欄出現,底部操作列與檢視列隱藏。gb-app--wide / gb-app--narrow 可強制指定。 */
+.gb-app--wide .gb-app__body { grid-template-columns: var(--gb-size-panel) minmax(0, 1fr) var(--gb-size-inspector); }
+.gb-app--wide .gb-app__side { display: flex; }
+.gb-app--wide .gb-actionbar, .gb-app--wide .gb-viewbar { display: none; }
+.gb-app--wide .gb-appbar__center { display: flex; }
+@media (min-width: 1080px) {
+  .gb-app:not(.gb-app--narrow) .gb-app__body { grid-template-columns: var(--gb-size-panel) minmax(0, 1fr) var(--gb-size-inspector); }
+  .gb-app:not(.gb-app--narrow) .gb-app__side { display: flex; }
+  .gb-app:not(.gb-app--narrow) .gb-actionbar, .gb-app:not(.gb-app--narrow) .gb-viewbar { display: none; }
+  .gb-app:not(.gb-app--narrow) .gb-appbar__center { display: flex; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb *, .gb *::before, .gb *::after { transition: none !important; animation: none !important; }
+}
+@media print {
+  .gb-appbar, .gb-actionbar, .gb-dock, .gb-app__side { display: none !important; }
+}
+/* gb:end */
+    html { background: var(--gb-ground); }
+    body { margin: 0; }
+    body.gb { font-size: 16px; line-height: 1.5; }
+    button, summary, a { -webkit-tap-highlight-color: transparent; }
+    button, select { touch-action: manipulation; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .55; }
+    button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--gb-select); outline-offset: 3px; }
+    .app-header { background: var(--gb-surface); border-bottom: 1px solid var(--gb-line); }
+    .header-inner { max-width: 1480px; margin: auto; min-height: 68px; display: flex; align-items: center; gap: 16px; padding: 10px 24px; }
+    .home-link { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; color: var(--gb-ink); text-decoration: none; font-size: 14px; white-space: nowrap; }
+    .home-link svg { width: 20px; height: 20px; }
+    .heading { flex: 1; }
+    h1 { font-size: 22px; line-height: 1.35; margin: 0; }
+    .brand { color: var(--gb-ink-3); font-size: 13px; margin: 0; }
+    .storage-warning { margin: 0; padding: 10px 16px; background: var(--gb-warn-soft); color: var(--gb-ink); font-size: 14px; }
+    .save-state { font-size: 13px; color: var(--gb-ink-3); max-width: 220px; text-align: right; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0,1fr); gap: 20px; max-width: 1480px; margin: auto; padding: 24px; align-items: start; }
+    .workspace { min-width: 0; grid-column: 1; grid-row: 1 / span 2; }
+    .setup { grid-column: 2; grid-row: 1; }
+    aside.settings { grid-column: 2; grid-row: 2; }
+    .quick-settings .settings-block { padding-top: 18px; }
+    .drawing-card, .settings, .results { background: var(--gb-surface); border: 1px solid var(--gb-line); border-radius: 10px; overflow: hidden; }
+    .canvas-heading { padding: 16px 20px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h2, h3 { margin: 0; font-size: 17px; line-height: 1.5; }
+    .subtle { color: var(--gb-ink-3); font-size: 14px; }
+    .canvas-heading p { margin: 2px 0 0; }
+    .view-buttons { display: flex; gap: 4px; flex: none; }
+    .small-button { min-width: 44px; min-height: 44px; border: 1px solid var(--gb-line); border-radius: 6px; background: var(--gb-surface); padding: 8px 10px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    .small-button:hover, .plain-button:hover { background: var(--gb-sunken); }
+    .small-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+    .plan-wrap { height: clamp(390px, 58vh, 650px); position: relative; background: #fafbf9; overflow: hidden; }
+    #plan { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #plan.picking { cursor: crosshair; }
+    #plan.dragging { cursor: grabbing; }
+    #plan .board { cursor: pointer; }
+    #plan .board:focus-visible rect { stroke: var(--gb-select); stroke-width: 3px; }
+    #plan text { font-family: var(--font-ui); pointer-events: none; }
+    .plan-hint { padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; border-top: 1px solid var(--gb-line); font-size: 14px; color: var(--gb-ink-2); }
+    .plan-hint.picking { background: var(--gb-select-soft); color: var(--gb-ink); }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 0 16px 12px; font-size: 13px; color: var(--gb-ink-2); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 16px; height: 16px; border: 1px solid #69766c; display: inline-block; background: #edeee7; border-radius: 2px; }
+    .swatch.cut { background: repeating-linear-gradient(135deg, #f7eddb 0px, #f7eddb 4px, #dccbaa 5px, #f7eddb 6px); border-color: #8f4d00; }
+    .swatch.start { border-radius: 50%; background: var(--gb-select); border-color: var(--gb-select); width: 12px; height: 12px; }
+    .piece-detail { border-top: 1px solid var(--gb-line); padding: 14px 16px; background: #fff; min-height: 68px; }
+    .piece-detail-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .piece-title { font-weight: 700; font-size: 15px; }
+    .piece-size { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.4; margin: 2px 0; }
+    .piece-description { font-size: 13px; color: var(--gb-ink-2); margin: 4px 0 0; }
+    .piece-selector { max-width: 145px; min-height: 44px; font-size: 16px; padding: 6px; border: 1px solid var(--gb-line-strong); border-radius: 6px; background: #fff; }
+    .playback { padding: 14px 16px 16px; border-top: 1px solid var(--gb-line); }
+    .progress-line { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+    input[type=range] { display: block; width: 100%; height: 32px; margin: 0 0 8px; accent-color: var(--gb-ink); touch-action: pan-y; }
+    .play-buttons { display: flex; gap: 8px; }
+    .play-buttons button { min-height: 46px; flex: 1; font-size: 14px; padding: 9px 8px; }
+    .play-buttons .primary { flex: 1.4; }
+    .primary, .plain-button { min-height: 44px; padding: 10px 14px; border: 1px solid var(--gb-line-strong); border-radius: 6px; background: #fff; font-size: 15px; font-weight: 600; }
+    .primary { background: var(--gb-ink); color: #fff; border-color: var(--gb-ink); }
+    .primary:hover { background: var(--gb-ink-hover); }
+    .settings { padding: 0 18px; }
+    .settings-block { margin: 0; padding: 18px 0; border: 0; border-bottom: 1px solid var(--gb-line); min-width: 0; }
+    .settings-block:last-child { border-bottom: 0; }
+    .settings-block > legend { padding: 0; font-size: 15px; font-weight: 700; float: left; width: 100%; margin-bottom: 10px; }
+    .settings-block > legend + * { clear: both; }
+    .settings summary, .results summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none; font-weight: 700; font-size: 15px; }
+    summary::-webkit-details-marker { display: none; }
+    .chevron { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; flex: none; transition: transform .15s; }
+    details[open] > summary > .chevron { transform: rotate(180deg); }
+    .room-summary { font-weight: 500; color: var(--gb-ink-2); display: block; font-size: 14px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+    label.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 14px; color: var(--gb-ink-2); }
+    .field input, .field select { min-height: 46px; width: 100%; border: 1px solid var(--gb-line-strong); border-radius: 6px; padding: 9px; background: #fff; font-size: 18px; color: var(--gb-ink); font-variant-numeric: tabular-nums; }
+    .field select { font-size: 16px; }
+    .field input[aria-invalid=true] { border-color: var(--gb-danger); }
+    .form-error { font-size: 14px; color: var(--gb-danger); margin: 6px 0; }
+    .full-width { width: 100%; }
+    .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .choice { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1px solid var(--gb-line-strong); border-radius: 6px; background: #fff; font-size: 14px; padding: 9px 6px; }
+    .choice[aria-pressed=true] { border: 2px solid var(--gb-select); padding: 8px 5px; background: var(--gb-select-soft); color: #123797; font-weight: 700; }
+    .board-shape { display: block; width: 29px; height: 15px; border: 1.5px solid currentColor; border-radius: 1px; flex: none; }
+    .board-shape.vertical { width: 15px; height: 29px; margin: 0 7px; }
+    .corner-grid .choice { justify-content: flex-start; padding-left: 18px; }
+    .corner-grid .choice[aria-pressed=true] { padding-left: 17px; }
+    .corner-icon { width: 16px; height: 16px; position: relative; border: 1px solid var(--gb-line-strong); }
+    .corner-icon:after { content: ''; position: absolute; width: 6px; height: 6px; background: currentColor; border-radius: 50%; top: -3px; left: -3px; }
+    .corner-icon.tr:after { left: auto; right: -3px; }
+    .corner-icon.bl:after { top: auto; bottom: -3px; }
+    .corner-icon.br:after { top: auto; bottom: -3px; left: auto; right: -3px; }
+    #pick-origin { margin-top: 10px; }
+    #pick-origin[aria-pressed=true] { background: var(--gb-select-soft); border-color: var(--gb-select); color: #123797; }
+    .small-note { font-size: 13px; color: var(--gb-ink-3); margin: 10px 0 0; }
+    .origin-details { margin-top: 8px; }
+    .origin-details summary { font-size: 14px; font-weight: 500; color: var(--gb-ink-2); }
+    .status-note { font-size: 14px; background: var(--gb-select-soft); border-left: 3px solid var(--gb-select); padding: 10px 12px; margin: 12px 0; }
+    .results { margin-top: 16px; }
+    .summary-stats { display: grid; grid-template-columns: repeat(3,1fr); padding: 18px 8px; }
+    .summary-stats > div { padding: 0 12px; border-right: 1px solid var(--gb-line); }
+    .summary-stats > div:last-child { border-right: 0; }
+    .stat-label { color: var(--gb-ink-2); font-size: 13px; }
+    .stat-value { font-variant-numeric: tabular-nums; font-size: 28px; font-weight: 600; line-height: 1.4; }
+    .stat-value small { font-size: 14px; font-weight: 400; margin-left: 4px; }
+    .area-note { padding: 0 20px 16px; margin: 0; font-size: 14px; color: var(--gb-ink-2); }
+    .cut-details { border-top: 1px solid var(--gb-line); padding: 6px 20px 12px; }
+    .cut-details summary { padding: 5px 0; }
+    .cut-table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 14px; }
+    .cut-table th { text-align: left; color: var(--gb-ink-2); font-weight: 500; border-bottom: 2px solid var(--gb-ink); padding: 7px 4px; }
+    .cut-table td { border-bottom: 1px solid var(--gb-line); padding: 5px 4px; }
+    .cut-table th:last-child, .cut-table td:last-child { text-align: right; }
+    .cut-table button { min-height: 44px; font-size: 14px; color: var(--gb-select); background: transparent; border: 0; padding: 4px 8px; text-decoration: underline; }
+    .project-actions { display: flex; gap: 8px; margin: 12px 0; }
+    .project-actions button { flex: 1; font-size: 14px; padding: 8px; }
+    .help-list { padding-left: 20px; color: var(--gb-ink-2); font-size: 14px; }
+    .help-list li { margin: 8px 0; }
+    .release { padding: 8px 24px 24px; max-width: 1480px; margin: auto; font-size: 12px; color: var(--gb-ink-3); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    .mobile-settings-link { display: none; }
+    @media (max-width: 1079px) {
+      .header-inner { padding: 9px 14px; gap: 12px; min-height: 60px; }
+      h1 { font-size: 19px; }
+      .brand { font-size: 12px; }
+      .home-link { font-size: 13px; }
+      .save-state { display: none; }
+      .layout { display: flex; flex-direction: column; gap: 12px; padding: 12px; max-width: 760px; }
+      .layout > * { width: 100%; }
+      .setup { order: -1; padding: 0 12px; }
+      .setup #room-settings { padding: 4px 0; }
+      .setup #room-settings summary > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+      .quick-settings { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; }
+      .quick-settings .settings-block { padding: 8px 0 12px; border: 0; }
+      .quick-settings .settings-block > legend { font-size: 13px; margin-bottom: 6px; }
+      .quick-settings .choice-grid { gap: 4px; }
+      .quick-settings .choice { min-height: 44px; padding: 6px 3px; font-size: 13px; min-width: 44px; white-space: normal; }
+      .quick-settings .choice[aria-pressed=true] { padding: 5px 2px; }
+      .quick-settings .board-shape { display: none; }
+      .canvas-heading { padding: 12px 12px 4px; gap: 8px; }
+      .canvas-heading h2 { font-size: 16px; }
+      .canvas-heading p { font-size: 13px; }
+      .plan-wrap { height: clamp(260px, 35svh, 360px); }
+      .small-button { padding: 7px; }
+      .view-buttons { gap: 3px; }
+      .plan-hint { padding: 8px 12px; font-size: 13px; }
+      .piece-detail { padding: 8px 12px; min-height: 62px; }
+      .piece-size { font-size: 20px; }
+      .piece-selector { max-width: 120px; }
+      .playback { padding: 10px 12px 12px; }
+      .summary-stats { padding: 14px 4px; }
+      .summary-stats > div { padding: 0 10px; }
+      .stat-value { font-size: 25px; }
+      .results { margin-top: 12px; }
+      .settings { padding: 0 16px; }
+      .settings-block { padding: 14px 0; }
+      .release { padding: 4px 16px max(18px, env(safe-area-inset-bottom)); max-width: 760px; }
+      .mobile-settings-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 12px; text-decoration: none; color: var(--gb-ink); font-size: 14px; border: 1px solid var(--gb-line-strong); border-radius: 6px; }
+    }
+    @media (max-width: 380px) {
+      .header-inner { gap: 8px; }
+      .home-link span { display: none; }
+      .layout { padding: 8px; }
+      .canvas-heading { padding-left: 10px; padding-right: 10px; }
+      .canvas-heading p { font-size: 12px; }
+      .piece-selector { max-width: 105px; }
+      .play-buttons { gap: 5px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+    @media print { .settings, .playback, .view-buttons, .mobile-settings-link, .home-link, .save-state { display: none; } .layout { display: block; padding: 0; } .plan-wrap { height: 155mm; } .drawing-card, .results { break-inside: avoid; } }
+  </style>
+</head>
+<body class="gb">
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="home-link" href="/" aria-label="回工作工具首頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h18"/></svg><span>工作工具</span></a>
+      <div class="heading"><h1>天花板鋪板</h1><p class="brand">正經工班</p></div>
+      <span class="save-state" id="save-state" role="status">修改後自動保存在此裝置</span>
+      <a class="mobile-settings-link" href="#basic-settings">尺寸</a>
+    </div>
+    <p class="storage-warning" id="storage-warning" role="alert" hidden></p>
+  </header>
+  <main class="layout">
+    <section class="setup settings" id="basic-settings" aria-label="房間與板材設定">
+      <details class="settings-block" id="room-settings">
+        <summary><span>長方形房間 <span class="room-summary" id="room-summary"></span></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <form id="room-form" novalidate><div class="field-row"><label class="field">左右淨寬（mm）<input id="room-width" name="width" type="text" inputmode="decimal" autocomplete="off" value="4000" aria-describedby="room-error"></label><label class="field">上下淨深（mm）<input id="room-depth" name="depth" type="text" inputmode="decimal" autocomplete="off" value="3000" aria-describedby="room-error"></label></div><p class="form-error" id="room-error" role="alert" hidden></p><button type="submit" class="plain-button full-width">套用房間尺寸</button><p class="small-note">填牆內的完成面淨尺寸，100–30,000 mm。</p></form>
+      </details>
+      <div class="quick-settings"><fieldset class="settings-block"><legend>板材規格（mm）</legend><div class="choice-grid" id="spec-choices"><button type="button" class="choice" data-spec="915x1830" aria-pressed="true">915 × 1830</button><button type="button" class="choice" data-spec="910x1820" aria-pressed="false">910 × 1820</button></div></fieldset>
+      <fieldset class="settings-block"><legend>板材長邊</legend><div class="choice-grid" id="orientation-choices"><button type="button" class="choice" data-orientation="horizontal" aria-label="長邊橫放" aria-pressed="true"><i class="board-shape" aria-hidden="true"></i>橫放</button><button type="button" class="choice" data-orientation="vertical" aria-label="長邊直放" aria-pressed="false"><i class="board-shape vertical" aria-hidden="true"></i>直放</button></div></fieldset></div>
+    </section>
+    <section class="workspace" aria-label="天花板排版">
+      <div class="drawing-card">
+        <div class="canvas-heading">
+          <div><h2>房間平面圖</h2><p class="subtle" id="plan-caption">由上往下看 · 單位 mm</p></div>
+          <div class="view-buttons" aria-label="檢視平面圖">
+            <button type="button" class="small-button" id="zoom-out" aria-label="縮小平面圖"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <button type="button" class="small-button" id="zoom-in" aria-label="放大平面圖"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+            <button type="button" class="small-button" id="fit-view">看全部</button>
+          </div>
+        </div>
+        <div class="plan-wrap" id="plan-wrap"><svg id="plan" role="group" aria-label="房間平面圖，可點角點設定起點、點板片查看尺寸" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div class="piece-detail" aria-live="polite">
+          <div class="piece-detail-top"><div><div class="piece-title" id="piece-title">點板片查看尺寸</div><div class="piece-size" id="piece-size">整片、邊條都能查看</div></div><select class="piece-selector" id="piece-select" aria-label="選取板片"><option value="">選擇板片</option></select></div>
+          <p class="piece-description" id="piece-description">太窄的板片，也可以從右側選單選取。</p>
+        </div>
+        <div class="playback">
+          <div class="progress-line"><span id="progress-text">正在計算排版</span><span id="coverage-text"></span></div>
+          <input id="progress" type="range" min="0" max="1" value="1" step="1" aria-label="鋪板進度">
+          <div class="play-buttons"><button type="button" id="play" class="primary">從起點演示</button><button type="button" id="step" class="plain-button">下一片</button><button type="button" id="fill" class="plain-button">直接鋪滿</button></div>
+        </div>
+        <div class="plan-hint" id="plan-hint"><span id="hint-text">點四個角換起點；點板片看裁切尺寸。</span><button class="small-button" type="button" id="cancel-pick" hidden>取消</button></div>
+        <div class="legend" aria-label="圖例"><span><i class="swatch" aria-hidden="true"></i>完整板</span><span><i class="swatch cut" aria-hidden="true"></i>裁切板</span><span><i class="swatch start" aria-hidden="true"></i>起鋪點</span><span id="board-summary"></span></div>
+
+
+      </div>
+      <div class="results" aria-label="完整排版統計">
+        <div class="summary-stats"><div><div class="stat-label">鋪設總片數</div><div class="stat-value"><span id="total-count">—</span><small>片</small></div></div><div><div class="stat-label">完整板片</div><div class="stat-value"><span id="full-count">—</span><small>片</small></div></div><div><div class="stat-label">裁切板片</div><div class="stat-value"><span id="cut-count">—</span><small>片</small></div></div></div>
+        <p class="area-note" id="area-note"></p>
+        <details class="cut-details" id="cut-details"><summary><span>查看裁切尺寸 <span id="cut-group-count" class="subtle"></span></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div id="cut-list"></div><p class="small-note">以上是鋪設片數。裁切片可能共用一張原板，尚未計算餘料再利用與採購張數。</p></details>
+      </div>
+    </section>
+    <aside class="settings" id="settings" aria-label="起點與專案設定">
+      <fieldset class="settings-block"><legend>從哪裡開始鋪？</legend><div class="choice-grid corner-grid" id="corner-choices"><button type="button" class="choice" data-corner="tl" aria-pressed="true"><i class="corner-icon" aria-hidden="true"></i>左上角</button><button type="button" class="choice" data-corner="tr" aria-pressed="false"><i class="corner-icon tr" aria-hidden="true"></i>右上角</button><button type="button" class="choice" data-corner="bl" aria-pressed="false"><i class="corner-icon bl" aria-hidden="true"></i>左下角</button><button type="button" class="choice" data-corner="br" aria-pressed="false"><i class="corner-icon br" aria-hidden="true"></i>右下角</button></div><button type="button" id="pick-origin" class="plain-button full-width" aria-pressed="false">在圖上指定起點</button><p class="small-note" id="origin-description">從左上角朝房間內鋪設。</p><details class="origin-details" id="origin-details"><summary><span>輸入起點位置</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><form id="origin-form" novalidate><div class="field-row"><label class="field">距左牆（mm）<input id="origin-x" type="text" inputmode="decimal" autocomplete="off" value="0" aria-describedby="origin-error"></label><label class="field">距上牆（mm）<input id="origin-y" type="text" inputmode="decimal" autocomplete="off" value="0" aria-describedby="origin-error"></label></div><label class="field">第一片先往<select id="origin-direction"><option value="1,1">右下方</option><option value="-1,1">左下方</option><option value="1,-1">右上方</option><option value="-1,-1">左上方</option></select></label><p class="form-error" id="origin-error" role="alert" hidden></p><button type="submit" class="plain-button full-width" style="margin-top:12px">套用起點</button><p class="small-note">指定點對齊板角；會向四周補齊整個房間。</p></form></details></fieldset>
+      <div id="notice" class="status-note" role="status" hidden></div>
+      <details class="settings-block" id="project-settings"><summary><span>保存與使用說明</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="project-actions"><button type="button" class="plain-button" id="export-project">匯出專案</button><button type="button" class="plain-button" id="import-project">匯入專案</button><input type="file" id="import-file" accept=".json,application/json" hidden></div><p class="small-note" id="storage-note">修改會自動保存在此裝置。換手機前請先匯出專案。</p><ol class="help-list"><li>設定房間淨寬、淨深，以及整間共用的板材規格。</li><li>選房間的任一角，或在圖上指定第一片的板角位置。</li><li>切換長邊方向，立即比較邊緣的裁切結果。</li><li>點板片讀尺寸；拖曳或雙指縮放查看細部。「看全部」回到整間房。</li><li>按「從起點演示」看鋪板順序，也可拖動進度或逐片前進。</li></ol><p class="small-note">本版為長方形房間的面材排版，板縫以零間距排列；尚未納入柱、開孔、錯縫與骨架配置。</p></details>
+    </aside>
+  </main>
+  <footer class="release"><span>天花板鋪板 v1.0.0</span><span id="release-time">更新 2026-12-07 08:31:46（台灣時間）</span><span>所有尺寸均為 mm</span></footer>
+  <noscript><p style="padding:24px">請啟用 JavaScript 以計算及顯示天花板排版。</p></noscript>
+  <script id="ceiling-core">
+    (function (root) {
+  'use strict';
+
+  const APP_ID = 'ceiling-layout';
+  const SCHEMA_VERSION = 1;
+  const SPECS = Object.freeze({
+    '915x1830': Object.freeze({ short: 915, long: 1830 }),
+    '910x1820': Object.freeze({ short: 910, long: 1820 })
+  });
+  const CORNERS = Object.freeze({ tl: [0, 0], tr: [1, 0], bl: [0, 1], br: [1, 1] });
+
+  function object(value, label) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(label + '格式不正確。');
+    }
+    return value;
+  }
+
+  // Work in tenths of a millimetre throughout the geometry. This keeps exact
+  // divisions and narrow boundary strips independent of binary float rounding.
+  function units(value, label, min, max) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new Error(label + '必須是有效數字。');
+    }
+    if (value < min || value > max) {
+      throw new Error(label + '必須介於 ' + min + ' 與 ' + max + ' mm。');
+    }
+    const scaled = Math.round(value * 10);
+    if (Math.abs(value * 10 - scaled) > 0.0000001) {
+      throw new Error(label + '最多可輸入小數一位（0.1 mm）。');
+    }
+    return scaled;
+  }
+
+  function normalizeConfig(value) {
+    const input = object(value, '排板設定');
+    const room = object(input.room, '房間尺寸');
+    const width = units(room.width, '房間寬度', 100, 30000) / 10;
+    const depth = units(room.depth, '房間深度', 100, 30000) / 10;
+    if (typeof input.boardSpec !== 'string' || !Object.hasOwn(SPECS, input.boardSpec)) {
+      throw new Error('請選擇 915 × 1830 或 910 × 1820 mm 的板材規格。');
+    }
+    if (input.orientation !== 'horizontal' && input.orientation !== 'vertical') {
+      throw new Error('板材長邊方向必須是橫向或直向。');
+    }
+    const corner = input.corner === undefined ? null : input.corner;
+    if (corner !== null && (typeof corner !== 'string' || !Object.hasOwn(CORNERS, corner))) {
+      throw new Error('起鋪角點設定不正確。');
+    }
+
+    let origin;
+    let direction;
+    if (corner !== null) {
+      // A corner is a persistent relationship to the room, not a stale point.
+      // Resizing a room must move that origin along with the chosen corner.
+      const side = CORNERS[corner];
+      origin = { x: side[0] ? width : 0, y: side[1] ? depth : 0 };
+      direction = { x: side[0] ? -1 : 1, y: side[1] ? -1 : 1 };
+    } else {
+      const point = object(input.origin, '起鋪位置');
+      origin = {
+        x: units(point.x, '起鋪位置 X', 0, width) / 10,
+        y: units(point.y, '起鋪位置 Y', 0, depth) / 10
+      };
+      const axes = object(input.direction, '起鋪方向');
+      if ((axes.x !== 1 && axes.x !== -1) || (axes.y !== 1 && axes.y !== -1)) {
+        throw new Error('起鋪方向的 X、Y 必須為 1 或 -1。');
+      }
+      direction = { x: axes.x, y: axes.y };
+    }
+
+    return {
+      room: { width, depth },
+      boardSpec: input.boardSpec,
+      orientation: input.orientation,
+      origin,
+      direction,
+      corner
+    };
+  }
+
+  function axisSpans(length, origin, step, direction) {
+    const positive = [];
+    const negative = [];
+    function add(list, grid) {
+      const source = origin + grid * step;
+      const start = Math.max(0, source);
+      const end = Math.min(length, source + step);
+      if (end > start) list.push({ start, size: end - start, source });
+    }
+    for (let grid = 0; origin + grid * step < length; grid++) add(positive, grid);
+    for (let grid = -1; origin + (grid + 1) * step > 0; grid--) add(negative, grid);
+    return direction === 1 ? positive.concat(negative) : negative.concat(positive);
+  }
+
+  function buildLayout(value) {
+    const config = normalizeConfig(value);
+    const spec = SPECS[config.boardSpec];
+    const board = config.orientation === 'horizontal'
+      ? { width: spec.long, height: spec.short }
+      : { width: spec.short, height: spec.long };
+    const roomWidth = Math.round(config.room.width * 10);
+    const roomDepth = Math.round(config.room.depth * 10);
+    const boardWidth = board.width * 10;
+    const boardHeight = board.height * 10;
+    const xs = axisSpans(roomWidth, Math.round(config.origin.x * 10), boardWidth, config.direction.x);
+    const ys = axisSpans(roomDepth, Math.round(config.origin.y * 10), boardHeight, config.direction.y);
+    const pieces = [];
+    const groups = new Map();
+    let full = 0;
+    let coveredUnits = 0;
+
+    function addPiece(x, y) {
+      const index = pieces.length + 1;
+      const isFull = x.size === boardWidth && y.size === boardHeight;
+      const areaUnits = x.size * y.size;
+      const piece = {
+        id: 'p' + index,
+        index,
+        x: x.start / 10,
+        y: y.start / 10,
+        width: x.size / 10,
+        height: y.size / 10,
+        full: isFull,
+        area: areaUnits / 100,
+        sourceX: x.source / 10,
+        sourceY: y.source / 10
+      };
+      pieces.push(piece);
+      coveredUnits += areaUnits;
+      if (isFull) {
+        full++;
+      } else {
+        // Width/height retain their plan axes; globally rotated layouts must
+        // not silently merge differently oriented cut pieces.
+        const key = x.size + ':' + y.size;
+        if (!groups.has(key)) {
+          groups.set(key, { width: piece.width, height: piece.height, count: 0, pieceIds: [] });
+        }
+        const group = groups.get(key);
+        group.count++;
+        group.pieceIds.push(piece.id);
+      }
+    }
+
+    if (config.orientation === 'horizontal') {
+      for (const y of ys) for (const x of xs) addPiece(x, y);
+    } else {
+      for (const x of xs) for (const y of ys) addPiece(x, y);
+    }
+
+    return {
+      config,
+      board,
+      pieces,
+      stats: {
+        total: pieces.length,
+        full,
+        cut: pieces.length - full,
+        area: roomWidth * roomDepth / 100,
+        coveredArea: coveredUnits / 100,
+        cutGroups: Array.from(groups.values())
+      }
+    };
+  }
+
+  function parseProject(text) {
+    if (typeof text !== 'string') throw new Error('專案內容必須是 JSON 文字。');
+    if (text.length > 100000) throw new Error('專案檔案過大，請選擇天花板鋪板匯出的專案。');
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error('無法讀取 JSON，請選擇完整的天花板鋪板專案。');
+    }
+    object(data, '專案');
+    if (data.app !== APP_ID) throw new Error('這不是天花板鋪板的專案檔案。');
+    if (data.schemaVersion !== SCHEMA_VERSION) throw new Error('目前不支援這個天花板鋪板專案版本。');
+    return normalizeConfig(data.config);
+  }
+
+  function serializeProject(config) {
+    return JSON.stringify({
+      app: APP_ID,
+      schemaVersion: SCHEMA_VERSION,
+      config: normalizeConfig(config)
+    }, null, 2);
+  }
+
+  root.CeilingLayoutCore = Object.freeze({
+    APP_ID,
+    SCHEMA_VERSION,
+    SPECS,
+    normalizeConfig,
+    buildLayout,
+    parseProject,
+    serializeProject
+  });
+})(globalThis);
+
+  </script>
+  <script id="ceiling-app">
+  (() => {
+    'use strict';
+    const Core = window.CeilingLayoutCore;
+    const STORAGE_KEY = 'gongban.ceiling-layout.project.v1';
+    const $ = id => document.getElementById(id);
+    const fmt = value => new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 1 }).format(value);
+    const cornerNames = {tl:'左上角',tr:'右上角',bl:'左下角',br:'右下角'};
+    const defaultConfig = {room:{width:4000,depth:3000},boardSpec:'915x1830',orientation:'horizontal',origin:{x:0,y:0},direction:{x:1,y:1},corner:'tl'};
+    let config = Core.normalizeConfig(defaultConfig);
+    let storageMessage = '修改後自動保存在此裝置';
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) { config = Core.parseProject(stored); storageMessage = '已恢復上次的房間設定'; }
+    } catch { storageMessage = '未能讀取本機紀錄，目前顯示預設房間。可匯入已保存的專案。'; $('storage-warning').textContent=storageMessage; $('storage-warning').hidden=false; }
+    let layout = Core.buildLayout(config);
+    let shown = layout.pieces.length;
+    let selectedId = null;
+    let playing = false;
+    let playTimer = null;
+    let picking = false;
+    let camera = {zoom:1,x:0,y:0};
+    let frame = null;
+    let geometry = null;
+    const plan = $('plan');
+    const pointers = new Map();
+    let gesture = null;
+    let releaseClick = false;
+    let touchSequence = false;
+
+    function storageStatus(message) { $('save-state').textContent = message; $('storage-note').textContent = message + '。換裝置前請先匯出專案。'; }
+    function save() {
+      try { localStorage.setItem(STORAGE_KEY, Core.serializeProject(config)); storageStatus('已自動保存在此裝置'); $('storage-warning').hidden=true; }
+      catch { storageStatus('此瀏覽器無法自動保存，請使用「匯出專案」'); $('storage-warning').textContent='此瀏覽器無法自動保存。離開前，請在「保存與使用說明」匯出專案。'; $('storage-warning').hidden=false; }
+    }
+    function notice(message) { $('notice').textContent = message; $('notice').hidden = !message; }
+    function setFormError(id, message) { $(id).textContent = message; $(id).hidden = !message; }
+    function stopPlayback() { playing = false; clearTimeout(playTimer); playTimer = null; }
+    function applyConfig(next, message = '', sync = {}) {
+      const previous = config;
+      const normalized = Core.normalizeConfig(next);
+      const result = Core.buildLayout(normalized);
+      stopPlayback(); config = normalized; layout = result; shown = result.pieces.length; selectedId = null;
+      setPicking(false); camera = {zoom:1,x:0,y:0}; syncControls(sync.room ?? (config.room.width !== previous.room.width || config.room.depth !== previous.room.depth), sync.origin ?? (config.corner !== previous.corner || config.origin.x !== previous.origin.x || config.origin.y !== previous.origin.y)); renderAll(); save(); notice(message);
+    }
+    function setCorner(corner) { applyConfig({...config,corner}); }
+    function setPicking(value) {
+      picking = value;
+      $('pick-origin').setAttribute('aria-pressed', String(value));
+      $('pick-origin').textContent = value ? '取消指定起點' : '在圖上指定起點';
+      $('cancel-pick').hidden = !value;
+      $('plan-hint').classList.toggle('picking', value); plan.classList.toggle('picking', value);
+      $('hint-text').textContent = value ? '點房間內的位置，對齊第一片板角；也可直接點四角。' : config.corner ? `從${cornerNames[config.corner]}起鋪；點板片看尺寸。` : `起點距左牆 ${fmt(config.origin.x)}、距上牆 ${fmt(config.origin.y)} mm。`;
+    }
+    function syncControls(roomInputs = true, originInputs = true) {
+      if (roomInputs) { $('room-width').value = config.room.width; $('room-depth').value = config.room.depth; }
+      $('board-summary').textContent = `${config.boardSpec.replace('x',' × ')} mm · ${config.orientation === 'horizontal' ? '長邊橫放' : '長邊直放'}`;
+      $('room-summary').textContent = `${fmt(config.room.width)} × ${fmt(config.room.depth)} mm`;
+      if (originInputs) { $('origin-x').value = config.origin.x; $('origin-y').value = config.origin.y;
+      $('origin-direction').value = `${config.direction.x},${config.direction.y}`; }
+      for (const button of document.querySelectorAll('[data-spec]')) button.setAttribute('aria-pressed', String(button.dataset.spec === config.boardSpec));
+      for (const button of document.querySelectorAll('[data-orientation]')) button.setAttribute('aria-pressed', String(button.dataset.orientation === config.orientation));
+      for (const button of document.querySelectorAll('[data-corner]')) button.setAttribute('aria-pressed', String(button.dataset.corner === config.corner));
+      $('origin-description').textContent = config.corner ? `從${cornerNames[config.corner]}朝房間內鋪設。` : `起點距左牆 ${fmt(config.origin.x)}、距上牆 ${fmt(config.origin.y)} mm，向四周補滿。`;
+      $('plan-caption').textContent = `${fmt(config.room.width)} × ${fmt(config.room.depth)} mm · 由上往下看`;
+      $('piece-select').innerHTML = '<option value="">選擇板片</option>' + layout.pieces.map(p=>`<option value="${p.id}">第 ${p.index} 片 · ${p.full?'完整':'裁切'} · ${fmt(p.width)} × ${fmt(p.height)}</option>`).join('');
+      $('progress').max = layout.pieces.length;
+      if (roomInputs) { setFormError('room-error',''); $('room-width').removeAttribute('aria-invalid'); $('room-depth').removeAttribute('aria-invalid'); }
+      if (originInputs) setFormError('origin-error','');
+    }
+    function renderAll() { renderStats(); renderProgress(); renderSelection(); scheduleRender(); }
+    function renderStats() {
+      $('total-count').textContent = layout.stats.total; $('full-count').textContent = layout.stats.full; $('cut-count').textContent = layout.stats.cut;
+      $('area-note').textContent = `房間面積 ${(layout.stats.area/1e6).toLocaleString('zh-TW',{maximumFractionDigits:3})} m² · 以上為鋪滿整間的板片數。`;
+      $('cut-group-count').textContent = `（${layout.stats.cutGroups.length} 種）`;
+      $('cut-list').innerHTML = layout.stats.cutGroups.length ? '<table class="cut-table"><thead><tr><th scope="col">左右 × 上下（mm）</th><th scope="col">片數</th><th scope="col">位置</th></tr></thead><tbody>' + layout.stats.cutGroups.map(g=>`<tr><td>${fmt(g.width)} × ${fmt(g.height)}</td><td>${g.count}</td><td><button type="button" data-cut-piece="${g.pieceIds[0]}">查看板片</button></td></tr>`).join('') + '</tbody></table>' : '<p class="subtle">這個排版全為完整板，不需要裁切。</p>';
+    }
+    function renderProgress() {
+      const area = layout.pieces.slice(0,shown).reduce((sum,p)=>sum+p.area,0);
+      $('progress').value = shown;
+      $('progress').setAttribute('aria-valuetext', `已鋪 ${shown} 片，共 ${layout.pieces.length} 片`);
+      $('progress-text').textContent = `已鋪 ${shown} / ${layout.pieces.length} 片`;
+      $('coverage-text').textContent = shown === layout.pieces.length ? '已鋪滿整間' : `覆蓋 ${Math.floor(area/layout.stats.area*100)}%`;
+      $('play').textContent = playing ? '暫停演示' : shown === layout.pieces.length || shown === 0 ? '從起點演示' : '繼續演示';
+      $('step').disabled = shown >= layout.pieces.length; $('fill').disabled = shown >= layout.pieces.length;
+    }
+    function renderSelection() {
+      const piece = layout.pieces.find(p=>p.id===selectedId);
+      $('piece-select').value = piece ? piece.id : '';
+      $('piece-size').hidden = !piece; $('piece-description').hidden = !piece;
+      if (!piece) {
+        $('piece-title').textContent = '點板片查看尺寸'; $('piece-size').textContent = '整片、邊條都能查看';
+        $('piece-description').textContent = '太窄的板片，也可以從右側選單選取。'; return;
+      }
+      $('piece-title').textContent = `第 ${piece.index} 片 · ${piece.full?'完整板':'裁切板'}${piece.index>shown?' · 尚未鋪設':''}`;
+      $('piece-size').textContent = `${fmt(piece.width)} × ${fmt(piece.height)} mm`;
+      const cuts = [ ['左',piece.x-piece.sourceX],['右',piece.sourceX+layout.board.width-piece.x-piece.width],['上',piece.y-piece.sourceY],['下',piece.sourceY+layout.board.height-piece.y-piece.height] ].filter(([,n])=>n>0.05).map(([side,n])=>`${side}裁 ${fmt(n)} mm`);
+      $('piece-description').textContent = `左右 × 上下；${cuts.length?cuts.join('，'):'使用整片原板，無需裁切'}。`;
+    }
+    function selectPiece(id, scroll = false, reveal = false) {
+      const piece = layout.pieces.find(p=>p.id===id); selectedId = piece ? piece.id : null;
+      if (reveal && piece && geometry) {
+        const {scale,ox,oy,width,height} = geometry;
+        const left=ox+piece.x*scale, top=oy+piece.y*scale;
+        if(left<12 || top<12 || left+piece.width*scale>width-12 || top+piece.height*scale>height-12) {
+          camera.x=(config.room.width/2-piece.x-piece.width/2)*scale-8; camera.y=(config.room.depth/2-piece.y-piece.height/2)*scale;
+        }
+      }
+      renderSelection(); scheduleRender();
+      if (scroll) $('plan-wrap').scrollIntoView({block:'center',behavior:'auto'});
+    }
+    function scheduleRender() { if (frame === null) frame = requestAnimationFrame(()=>{frame=null;renderPlan();}); }
+    function renderPlan() {
+      const bounds = plan.getBoundingClientRect();
+      const width = Math.max(280,bounds.width), height = Math.max(230,bounds.height);
+      const rw = config.room.width, rh = config.room.depth;
+      const scale = Math.min((width-88)/rw,(height-100)/rh)*camera.zoom;
+      const ox = (width-rw*scale)/2+8+camera.x, oy = (height-rh*scale)/2+camera.y;
+      geometry={width,height,scale,ox,oy};
+      plan.setAttribute('viewBox',`0 0 ${width} ${height}`);
+      const px=x=>ox+x*scale, py=y=>oy+y*scale;
+      const output=[`<defs><pattern id="cut-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="9" height="9" fill="#f8efdf"/><line x1="0" y1="0" x2="0" y2="9" stroke="#cfb98d" stroke-width=".8"/></pattern><pattern id="plan-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#dce2d9"/></pattern><clipPath id="plan-clip"><rect x="0" y="0" width="${width}" height="${height}"/></clipPath></defs><rect width="${width}" height="${height}" fill="url(#plan-dots)"/><g clip-path="url(#plan-clip)"><rect x="${ox-5}" y="${oy-5}" width="${rw*scale+10}" height="${rh*scale+10}" fill="#d5d9d2" stroke="#69766c" stroke-width="1"/><rect x="${ox}" y="${oy}" width="${rw*scale}" height="${rh*scale}" fill="#fff"/>`];
+      const addPiece = (p, selected = false) => {
+        const x=px(p.x), y=py(p.y), w=p.width*scale, h=p.height*scale;
+        if(x+w<0 || y+h<0 || x>width || y>height) return;
+        const installed=p.index<=shown;
+        const fill = !installed ? '#fff' : selected ? '#dfe8ff' : p.full ? '#edeee7' : 'url(#cut-hatch)';
+        const stroke = selected ? '#1b4fd8' : installed ? p.full ? '#69766c' : '#8f4d00' : '#ccd4ca';
+        output.push(`<g class="board" data-piece="${p.id}" role="button" tabindex="0" aria-label="第 ${p.index} 片，${p.full?'完整板':'裁切板'}，${fmt(p.width)} 乘 ${fmt(p.height)} 毫米${installed?'':'，尚未鋪設'}" aria-pressed="${selected}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="${selected?3:1}"${installed?'':' stroke-dasharray="4 4"'}/>`);
+        if(w>=32 && h>=28) {
+          const cx=x+w/2,cy=y+h/2;
+          output.push(`<text x="${cx}" y="${cy+(w>108&&h>58?-5:5)}" text-anchor="middle" fill="${installed?'#10271f':'#5f6d65'}" font-size="${w>65?15:13}" font-weight="${p.index===1?700:500}">${p.index===1&&w>65?'1 · 起鋪':p.index}</text>`);
+          if(w>108&&h>58) output.push(`<text x="${cx}" y="${cy+16}" text-anchor="middle" font-size="12" fill="#3f5047">${fmt(p.width)} × ${fmt(p.height)}</text>`);
+        }
+        output.push('</g>');
+      };
+      for(const p of layout.pieces) if(p.id!==selectedId) addPiece(p);
+      const selected=layout.pieces.find(p=>p.id===selectedId); if(selected) addPiece(selected,true);
+      output.push(`<rect x="${ox}" y="${oy}" width="${rw*scale}" height="${rh*scale}" fill="none" stroke="#3f5047" stroke-width="2" pointer-events="none"/>`);
+      if(camera.zoom<1.4) {
+        const dx=ox+rw*scale/2, dy=oy-32;
+        output.push(`<line x1="${ox}" y1="${dy}" x2="${ox+rw*scale}" y2="${dy}" stroke="#5f6d65"/><line x1="${ox}" y1="${dy-5}" x2="${ox}" y2="${dy+5}" stroke="#5f6d65"/><line x1="${ox+rw*scale}" y1="${dy-5}" x2="${ox+rw*scale}" y2="${dy+5}" stroke="#5f6d65"/><rect x="${dx-39}" y="${dy-13}" width="78" height="26" rx="3" fill="#ffd53d"/><text x="${dx}" y="${dy+5}" fill="#10271f" text-anchor="middle" font-size="14" font-weight="600">${fmt(rw)}</text>`);
+        const lx=ox-32,ly=oy+rh*scale/2;
+        output.push(`<line x1="${lx}" y1="${oy}" x2="${lx}" y2="${oy+rh*scale}" stroke="#5f6d65"/><g transform="translate(${lx},${ly}) rotate(-90)"><rect x="-39" y="-13" width="78" height="26" rx="3" fill="#ffd53d"/><text x="0" y="5" fill="#10271f" text-anchor="middle" font-size="14" font-weight="600">${fmt(rh)}</text></g>`);
+      }
+      const corners={tl:[0,0],tr:[rw,0],bl:[0,rh],br:[rw,rh]};
+      for(const [key,[x,y]] of Object.entries(corners)) {
+        const cx=px(x),cy=py(y),active=config.corner===key;
+        output.push(`<g data-plan-corner="${key}" role="button" tabindex="0" aria-label="從${cornerNames[key]}起鋪" aria-pressed="${active}" style="cursor:pointer"><rect x="${cx-22}" y="${cy-22}" width="44" height="44" fill="transparent"/><circle cx="${cx}" cy="${cy}" r="10" fill="${active?'#1b4fd8':'#fff'}" stroke="${active?'#1b4fd8':'#3f5047'}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="3" fill="${active?'#fff':'#3f5047'}"/></g>`);
+      }
+      const ax=px(config.origin.x),ay=py(config.origin.y);
+      if(!config.corner) output.push(`<circle cx="${ax}" cy="${ay}" r="11" fill="#1b4fd8" stroke="#fff" stroke-width="2" pointer-events="none"/><circle cx="${ax}" cy="${ay}" r="3" fill="#fff" pointer-events="none"/>`);
+      const labelX=Math.max(6,Math.min(width-64,ax+(config.direction.x>0?16:-76)));
+      const labelY=ay+(config.direction.y>0?-29:7);
+      output.push(`<g pointer-events="none"><rect x="${labelX}" y="${labelY}" width="60" height="24" rx="4" fill="#1b4fd8"/><text x="${labelX+30}" y="${labelY+16}" font-size="13" font-weight="600" text-anchor="middle" fill="#fff">起鋪點</text></g></g>`);
+      plan.innerHTML=output.join('');
+    }
+    function tick() {
+      if(!playing) return;
+      shown=Math.min(layout.pieces.length,shown+1); renderProgress(); renderSelection(); scheduleRender();
+      if(shown>=layout.pieces.length){stopPlayback();renderProgress();return;}
+      playTimer=setTimeout(tick,Math.max(90,Math.min(440,12000/layout.pieces.length)));
+    }
+    $('play').addEventListener('click',()=>{
+      if(playing){stopPlayback();renderProgress();return;}
+      if(shown>=layout.pieces.length) shown=0;
+      playing=true; tick();
+    });
+    $('step').addEventListener('click',()=>{stopPlayback();shown=Math.min(shown+1,layout.pieces.length);renderProgress();renderSelection();scheduleRender();});
+    $('fill').addEventListener('click',()=>{stopPlayback();shown=layout.pieces.length;renderProgress();renderSelection();scheduleRender();});
+    $('progress').addEventListener('input',event=>{stopPlayback();shown=Number(event.target.value);renderProgress();renderSelection();scheduleRender();});
+    $('piece-select').addEventListener('change',event=>selectPiece(event.target.value,false,true));
+    $('cut-list').addEventListener('click',event=>{const button=event.target.closest('[data-cut-piece]');if(button)selectPiece(button.dataset.cutPiece,true,true);});
+    $('spec-choices').addEventListener('click',event=>{const button=event.target.closest('[data-spec]');if(button)applyConfig({...config,boardSpec:button.dataset.spec});});
+    $('orientation-choices').addEventListener('click',event=>{const button=event.target.closest('[data-orientation]');if(button)applyConfig({...config,orientation:button.dataset.orientation});});
+    $('corner-choices').addEventListener('click',event=>{const button=event.target.closest('[data-corner]');if(button){setCorner(button.dataset.corner);$('plan-wrap').scrollIntoView({block:'center',behavior:'auto'});}});
+    $('room-form').addEventListener('submit',event=>{
+      event.preventDefault();
+      const width=readNumber($('room-width').value),depth=readNumber($('room-depth').value);
+      let next={...config,room:{width,depth}},message='';
+      if(!config.corner && (config.origin.x>width||config.origin.y>depth)) {
+        next.origin={x:Math.min(config.origin.x,width),y:Math.min(config.origin.y,depth)};
+        message='房間縮小後，原起點超出範圍，已移到最近牆邊。';
+      }
+      try { applyConfig(next,message,{room:true}); $('room-settings').open=false; }
+      catch(error){setFormError('room-error',error.message);$('room-width').setAttribute('aria-invalid',String(!Number.isFinite(width)||width<100||width>30000));$('room-depth').setAttribute('aria-invalid',String(!Number.isFinite(depth)||depth<100||depth>30000));}
+    });
+    function readNumber(value) { const text=value.trim(); return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)?Number(text):NaN; }
+    $('origin-form').addEventListener('submit',event=>{
+      event.preventDefault();
+      const [xDirection,yDirection]=$('origin-direction').value.split(',').map(Number);
+      try {applyConfig({...config,corner:null,origin:{x:readNumber($('origin-x').value),y:readNumber($('origin-y').value)},direction:{x:xDirection,y:yDirection}},'',{origin:true});$('origin-details').open=false;$('plan-wrap').scrollIntoView({block:'center',behavior:'auto'});}
+      catch(error){setFormError('origin-error',error.message);}
+    });
+    $('pick-origin').addEventListener('click',()=>{setPicking(!picking);if(picking){stopPlayback();renderProgress();$('plan-wrap').scrollIntoView({block:'center',behavior:'auto'});}});
+    $('cancel-pick').addEventListener('click',()=>setPicking(false));
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')setPicking(false);});
+    function pointFromEvent(event) {const box=plan.getBoundingClientRect();return{x:event.clientX-box.left,y:event.clientY-box.top};}
+    function actOnPlan(event,point) {
+      const corner=event.target.closest('[data-plan-corner]'); if(corner){setCorner(corner.dataset.planCorner);return;}
+      if(picking&&geometry){
+        const {scale,ox,oy}=geometry;
+        let x=(point.x-ox)/scale,y=(point.y-oy)/scale;
+        if(x<0||y<0||x>config.room.width||y>config.room.depth)return;
+        x=Math.round(x*10)/10;y=Math.round(y*10)/10;
+        const matching=Object.entries({tl:[0,0],tr:[config.room.width,0],bl:[0,config.room.depth],br:[config.room.width,config.room.depth]}).find(([,p])=>p[0]===x&&p[1]===y);
+        applyConfig({...config,corner:matching?.[0]??null,origin:{x,y},direction:{x:x===config.room.width?-1:1,y:y===config.room.depth?-1:1}});
+        return;
+      }
+      const board=event.target.closest('[data-piece]');if(board)selectPiece(board.dataset.piece);
+    }
+    plan.addEventListener('click',event=>{if(releaseClick){releaseClick=false;return;}actOnPlan(event,pointFromEvent(event));});
+    plan.addEventListener('keydown',event=>{
+      if(event.key!=='Enter'&&event.key!==' ')return;
+      event.preventDefault(); const piece=event.target.closest('[data-piece]'),corner=event.target.closest('[data-plan-corner]');
+      if(corner)setCorner(corner.dataset.planCorner);else if(piece){selectPiece(piece.dataset.piece);requestAnimationFrame(()=>plan.querySelector(`[data-piece="${selectedId}"]`)?.focus({preventScroll:true}));}
+    });
+    function zoomAt(factor,x=geometry?.width/2,y=geometry?.height/2) {
+      if(!geometry)return;const old=camera.zoom,next=Math.max(1,Math.min(12,old*factor)),ratio=next/old;
+      camera.x=x-(geometry.width/2+8)-(x-(geometry.width/2+8)-camera.x)*ratio;
+      camera.y=y-geometry.height/2-(y-geometry.height/2-camera.y)*ratio;
+      camera.zoom=next;if(next===1)camera.x=camera.y=0;scheduleRender();
+    }
+    $('zoom-in').addEventListener('click',()=>zoomAt(1.5));
+    $('zoom-out').addEventListener('click',()=>zoomAt(1/1.5));
+    $('fit-view').addEventListener('click',()=>{camera={zoom:1,x:0,y:0};scheduleRender();});
+    plan.addEventListener('wheel',event=>{event.preventDefault();const p=pointFromEvent(event);zoomAt(Math.exp(-event.deltaY*.0015),p.x,p.y);},{passive:false});
+    plan.addEventListener('pointerdown',event=>{
+      if(event.button!==0&&event.pointerType==='mouse')return;
+      const point=pointFromEvent(event);pointers.set(event.pointerId,point);releaseClick=false;
+      if(pointers.size===1){gesture={start:point,last:point,moved:false};touchSequence=false;}
+      if(pointers.size>=2){touchSequence=true;gesture.moved=true;const [a,b]=[...pointers.values()];gesture.distance=Math.hypot(a.x-b.x,a.y-b.y);gesture.mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};}
+      plan.setPointerCapture(event.pointerId);
+    });
+    plan.addEventListener('pointermove',event=>{
+      if(!pointers.has(event.pointerId)||!gesture)return;
+      const point=pointFromEvent(event);pointers.set(event.pointerId,point);
+      if(pointers.size>=2){
+        const [a,b]=[...pointers.values()],distance=Math.hypot(a.x-b.x,a.y-b.y),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+        if(gesture.distance>0)zoomAt(distance/gesture.distance,gesture.mid.x,gesture.mid.y);
+        camera.x+=mid.x-gesture.mid.x;camera.y+=mid.y-gesture.mid.y;
+        gesture.distance=distance;gesture.mid=mid;gesture.moved=true;scheduleRender();return;
+      }
+      if(touchSequence){gesture.last=point;return;}
+      if(Math.hypot(point.x-gesture.start.x,point.y-gesture.start.y)>5)gesture.moved=true;
+      if(gesture.moved){camera.x+=point.x-gesture.last.x;camera.y+=point.y-gesture.last.y;plan.classList.add('dragging');scheduleRender();}
+      gesture.last=point;
+    });
+    function endPointer(event,cancelled=false) {
+      if(!pointers.has(event.pointerId))return;
+      const point=pointFromEvent(event),wasTap=!!gesture&&!cancelled&&!touchSequence&&!gesture.moved;
+      pointers.delete(event.pointerId);
+      if(plan.hasPointerCapture(event.pointerId))plan.releasePointerCapture(event.pointerId);
+      // Pointer capture retargets clicks to the SVG: resolve a tap against the visible shape.
+      if(wasTap){const hit=document.elementFromPoint(event.clientX,event.clientY);if(hit&&plan.contains(hit))actOnPlan({target:hit},point);}
+      releaseClick=true;
+      if(!pointers.size){gesture=null;touchSequence=false;plan.classList.remove('dragging');}
+      else {const remaining=[...pointers.values()][0];gesture.last=remaining;gesture.moved=true;}
+    }
+    plan.addEventListener('pointerup',event=>endPointer(event));
+    function cancelGesture() {
+      const captured = [...pointers.keys()]; pointers.clear(); releaseClick=true; gesture=null; touchSequence=false; plan.classList.remove('dragging');
+      for (const id of captured) if (plan.hasPointerCapture(id)) plan.releasePointerCapture(id);
+    }
+    plan.addEventListener('pointercancel',cancelGesture);
+    plan.addEventListener('lostpointercapture',event=>{if(pointers.has(event.pointerId))cancelGesture();});
+    $('export-project').addEventListener('click',()=>{
+      const blob=new Blob([Core.serializeProject(config)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download=`ceiling-layout-${config.room.width}x${config.room.depth}.json`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('已匯出目前的房間與鋪板設定。');
+    });
+    $('import-project').addEventListener('click',()=>$('import-file').click());
+    $('import-file').addEventListener('change',async event=>{
+      const input=event.target,file=input.files[0];if(!file)return;
+      try {if(file.size>100000)throw new Error('專案檔過大，請選擇由天花板鋪板匯出的 JSON。');const next=Core.parseProject(await file.text());applyConfig(next,'已匯入專案，並重新計算完整排版。',{room:true,origin:true});}
+      catch(error){notice(`無法匯入：${error.message}。目前房間保持原狀。`);}
+      finally {input.value='';}
+    });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPlayback();renderProgress();}});
+    window.addEventListener('pagehide',stopPlayback);
+    new ResizeObserver(scheduleRender).observe($('plan-wrap'));
+    storageStatus(storageMessage);syncControls();setPicking(false);renderAll();
+  })();
+  </script>
+</body>
+</html>
