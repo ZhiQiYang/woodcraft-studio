@@ -20,6 +20,7 @@ function fixture({ failSave = false, stored = null, fixedNow = null } = {}) {
   const frames = new Map();
   const timers = new Map();
   const writes = [];
+  const downloads = [];
   const nodes = new Map();
   const dataNodes = [];
   class Element {
@@ -119,7 +120,7 @@ function fixture({ failSave = false, stored = null, fixedNow = null } = {}) {
     clearTimeout(id) { timers.delete(id); },
     ResizeObserver: class { observe() {} },
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
-    URL: { createObjectURL: () => 'blob:ceiling-test', revokeObjectURL() {} }
+    URL: { createObjectURL(blob) { downloads.push(blob); return 'blob:ceiling-test'; }, revokeObjectURL() {} }
   };
   if (fixedNow !== null) context.Date = class extends Date { static now() { return fixedNow; } };
   context.window = context;
@@ -135,7 +136,7 @@ function fixture({ failSave = false, stored = null, fixedNow = null } = {}) {
   flush();
   const plan = nodes.get('plan');
   return {
-    nodes, writes, timers, plan, flush, document,
+    nodes, writes, timers, plan, flush, document, downloads,
     core: context.CeilingLayoutCore, ui: context.CeilingUI, editor: context.CeilingRoomEditor,
     config: () => stored ? JSON.parse(stored).config : null,
     input(id, value, event = 'input') { const node = nodes.get(id); node.value = value; node.emit(event); flush(); },
@@ -796,4 +797,329 @@ test('空畫布不能跳過建房選起點或播放，切換板材與方向也�
   assert.equal(f.ui.getLayout().stats.total, 0);
   assert.equal(f.nodes.get('empty-canvas').hidden, false);
   assert.equal(f.timers.size, 0);
+});
+
+test('匯出遇到未套用輪廓先詢問，套用後下載的是畫面上的新房間', async () => {
+  const f = fixture();
+  f.choice('preset-choices', 'roomShape', 'l'); f.input('shape-width', '4800');
+  f.click('export-project');
+  assert.equal(f.downloads.length, 0, 'choosing export must not silently save the old room');
+  assert.equal(f.nodes.get('draft-actions').hidden, false);
+  f.click('draft-apply-next');
+  assert.equal(f.downloads.length, 1);
+  const exported = f.core.parseProject(await f.downloads[0].text());
+  assert.equal(exported.room.width, 4800);
+  assert.equal(exported.room.preset.type, 'l');
+  assert.equal(f.editor.getRenderState().dirty, false);
+  assert.equal(f.nodes.get('draft-actions').hidden, true);
+});
+
+test('匯出時明確捨棄草稿才下載原有房間，並清除待執行動作', async () => {
+  const f = fixture();
+  const original = f.core.serializeProject(f.ui.getConfig());
+  f.choice('preset-choices', 'roomShape', 'l'); f.input('shape-width', '4800');
+  f.click('export-project'); f.click('draft-discard');
+  assert.equal(f.downloads.length, 1);
+  assert.equal(await f.downloads[0].text(), original);
+  assert.equal(f.editor.getRenderState().dirty, false);
+  f.input('shape-width', '4600'); f.click('editor-apply');
+  assert.equal(f.downloads.length, 1, 'a later edit must not repeat the previous export');
+});
+
+test('匯出時選擇繼續編輯保留草稿，之後套用不會偷偷開始下載', () => {
+  const f = fixture();
+  f.choice('preset-choices', 'roomShape', 'l'); f.input('shape-width', '4800');
+  f.click('export-project'); f.click('draft-continue');
+  assert.equal(f.downloads.length, 0);
+  assert.equal(f.editor.getRenderState().dirty, true);
+  assert.equal(f.nodes.get('shape-width').value, '4800');
+  f.click('editor-apply');
+  assert.equal(f.downloads.length, 0);
+  assert.equal(f.ui.getConfig().room.width, 4800);
+});
+
+test('無效或未閉合輪廓不能匯出成舊房間並宣告成功', () => {
+  for (const unfinishedDrawing of [false, true]) {
+    const f = fixture();
+    if (unfinishedDrawing) {
+      f.choice('preset-choices', 'roomShape', 'custom'); f.click('draw-add');
+    } else {
+      f.choice('preset-choices', 'roomShape', 'l'); f.input('shape-width', '');
+    }
+    f.click('export-project'); f.click('draft-apply-next');
+    assert.equal(f.downloads.length, 0);
+    assert.equal(f.nodes.get('editor-error').hidden, false);
+    assert.equal(f.editor.getRenderState().dirty, true);
+    assert.doesNotMatch(f.nodes.get('notice').textContent, /已匯出/);
+  }
+});
+
+test('草稿提示後用 Enter 套用等同按鈕，成功才繼續原操作並清除提示', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'edge');
+  f.input('edge-length', '');
+  f.choice('editor-kind-choices', 'editorKind', 'hole');
+  f.nodes.get('editor-form').emit('submit'); f.flush();
+  assert.equal(f.editor.getRenderState().kind, 'edge');
+  assert.equal(f.nodes.get('draft-actions').hidden, false);
+  assert.equal(f.nodes.get('edge-length').value, '');
+  assert.equal(f.writes.length, 0, 'invalid dimensions do not apply or consume the pending operation');
+  f.input('edge-length', '5000');
+  f.nodes.get('editor-form').emit('submit'); f.flush();
+  assert.equal(f.config().room.width, 5000);
+  assert.equal(f.editor.getRenderState().kind, 'hole', 'Enter completes the same requested switch as the apply button');
+  assert.equal(f.nodes.get('draft-actions').hidden, true);
+  f.click('mode-origin'); f.click('mode-room');
+  assert.equal(f.nodes.get('draft-actions').hidden, true, 'a stale prompt does not return');
+});
+
+test('草稿提示中改按輪廓完成會採用這個新意圖，不在之後執行過期切換', () => {
+  const f = fixture();
+  f.choice('editor-kind-choices', 'editorKind', 'vertex');
+  f.input('vertex-a', '600');
+  f.input('vertex-mode', 'chamfer', 'change');
+  assert.equal(f.nodes.get('draft-actions').hidden, false);
+  f.click('room-next');
+  assert.equal(f.ui.getMode(), 'origin');
+  assert.equal(f.config().room.points.length, 6, 'the current cut draft was applied');
+  assert.equal(f.nodes.get('draft-actions').hidden, true);
+  f.click('mode-room'); f.click('editor-apply');
+  assert.equal(f.nodes.get('vertex-mode').value, 'cut', 'the cancelled request to switch to chamfer cannot run later');
+  assert.equal(f.nodes.get('draft-actions').hidden, true);
+});
+
+test('切角增加轉角後，套用後繼續仍選到使用者原本指定的轉角', () => {
+  for (const route of ['select', 'tap', 'next', 'previous']) {
+    const f = fixture();
+    f.choice('editor-kind-choices', 'editorKind', 'vertex');
+    const before = f.core.roomPoints(f.ui.getConfig().room);
+    const target = before[route === 'next' ? 1 : route === 'previous' ? 3 : 2];
+    f.input('vertex-a', '600');
+    if (route === 'select') f.input('vertex-select', '2', 'change');
+    else if (route === 'tap') { f.editor.onPlanTap({ target: f.hit({ planVertex: target.id }) }, { x: 0, y: 0 }, {}); f.flush(); }
+    else f.click(route === 'next' ? 'vertex-next' : 'vertex-prev');
+    assert.equal(f.nodes.get('draft-actions').hidden, false, route);
+    f.click('draft-apply-next');
+    const ps = f.core.roomPoints(f.ui.getConfig().room);
+    assert.equal(ps.length, 6);
+    assert.equal(ps[f.editor.getRenderState().vertexIndex].id, target.id, `${route}: selection follows the same physical corner after indices move`);
+    assert.equal(f.nodes.get('vertex-select').value, String(ps.findIndex(p => p.id === target.id)));
+  }
+});
+
+test('牆面加凹凸後，選單、圖面、尺寸與上一下一邊都保留原先待選牆面', () => {
+  for (const route of ['select', 'tap', 'dimension', 'next', 'previous']) {
+    const f = fixture();
+    f.choice('editor-kind-choices', 'editorKind', 'edge');
+    f.choice('edge-modes', 'edgeMode', 'offset');
+    const before = f.core.roomPoints(f.ui.getConfig().room), index = route === 'next' ? 1 : route === 'previous' ? 3 : 2;
+    const target = [before[index].id, before[(index + 1) % before.length].id];
+    f.input('edge-start', '500');
+    if (route === 'select') f.input('edge-select', String(index), 'change');
+    else if (route === 'tap') { f.editor.onPlanTap({ target: f.hit({ planEdge: String(index) }) }, { x: 0, y: 0 }, {}); f.flush(); }
+    else if (route === 'dimension') { f.editor.onDimension(String(index)); f.flush(); }
+    else f.click(route === 'next' ? 'edge-next' : 'edge-prev');
+    f.click('draft-apply-next');
+    const ps = f.core.roomPoints(f.ui.getConfig().room), selected = f.editor.getRenderState().edgeIndex;
+    assert.equal(ps.length, 8);
+    assert.deepEqual([ps[selected].id, ps[(selected + 1) % ps.length].id], target, route);
+    if (route === 'dimension') {
+      assert.equal(f.editor.getRenderState().edgeMode, 'length');
+      assert.equal(f.document.activeElement, f.nodes.get('edge-length'));
+    }
+  }
+});
+
+test('切換房型重用轉角 id 時不把舊的待選牆面誤認為新牆面', () => {
+  const f = fixture();
+  f.choice('preset-choices', 'roomShape', 'l'); f.click('editor-apply');
+  f.choice('preset-choices', 'roomShape', 'u');
+  f.editor.onDimension('2'); f.flush();
+  f.click('draft-apply-next');
+  assert.equal(f.config().room.preset.type, 'u', 'the valid requested outline is still applied');
+  assert.equal(f.editor.getRenderState().kind, 'preset', 'no unrelated new wall is selected');
+  assert.match(f.nodes.get('notice').textContent, /原先選取的牆面.*重新選取/);
+  assert.equal(f.nodes.get('draft-actions').hidden, true);
+});
+
+test('清空與復原保留側欄未套用尺寸、起點、驗證提示和展開狀態', () => {
+  for (const width of ['4800.5', '']) {
+    const f = fixture();
+    const original = f.core.serializeProject(f.ui.getConfig());
+    f.input('room-width', width); f.input('room-depth', '3250.3');
+    if (!width) { f.nodes.get('room-form').emit('submit'); f.flush(); }
+    f.input('origin-x', '5000'); f.input('origin-y', '600.5'); f.input('origin-direction', '-1,-1', 'change');
+    f.nodes.get('origin-form').emit('submit'); f.flush();
+    const errors = ['room-error', 'origin-error'].map(id => ({id,text:f.nodes.get(id).textContent,hidden:f.nodes.get(id).hidden}));
+    const invalid = f.nodes.get('room-width').getAttribute('aria-invalid');
+    for (const id of ['room-settings', 'origin-details', 'project-settings']) f.nodes.get(id).open = true;
+    f.click('clear-canvas'); f.click('undo-edit');
+    for (const [id, value] of [['room-width',width],['room-depth','3250.3'],['origin-x','5000'],['origin-y','600.5'],['origin-direction','-1,-1']]) assert.equal(f.nodes.get(id).value,value,id+' keeps its unsubmitted value');
+    assert.equal(f.nodes.get('room-width').getAttribute('aria-invalid'),invalid);
+    for (const e of errors) { assert.equal(f.nodes.get(e.id).textContent,e.text); assert.equal(f.nodes.get(e.id).hidden,e.hidden); }
+    for (const id of ['room-settings', 'origin-details', 'project-settings']) assert.equal(f.nodes.get(id).open,true);
+    assert.equal(f.core.serializeProject(f.ui.getConfig()),original,'restoring form drafts must not apply them to geometry');
+    f.click('redo-edit'); f.click('undo-edit');
+    assert.equal(f.nodes.get('room-width').value,width);
+    assert.equal(f.nodes.get('origin-x').value,'5000');
+  }
+});
+
+test('兩次匯入讀取順序顛倒時，只保留使用者最後選的專案', async () => {
+  const f = fixture(), input = f.nodes.get('import-file');
+  const text = width => f.core.serializeProject({...f.ui.getConfig(), room:{width,depth:3000}});
+  let finishFirst, finishSecond;
+  input.files = [{size:500,text:()=>new Promise(resolve=>finishFirst=resolve)}];
+  const first = Promise.all(input.emit('change'));
+  input.files = [{size:500,text:()=>new Promise(resolve=>finishSecond=resolve)}];
+  const second = Promise.all(input.emit('change'));
+  finishSecond(text(6000)); await second; f.flush();
+  assert.equal(f.ui.getConfig().room.width,6000);
+  const writes = f.writes.length;
+  finishFirst(text(5000)); await first; f.flush();
+  assert.equal(f.ui.getConfig().room.width,6000);
+  assert.equal(f.writes.length,writes,'the stale file read must not overwrite or save again');
+});
+
+test('清空包含原本已空的畫布，都取消尚未讀完的匯入', async () => {
+  for (const alreadyEmpty of [false,true]) {
+    const f = fixture(), input = f.nodes.get('import-file');
+    const text = f.core.serializeProject({...f.ui.getConfig(),room:{width:6000,depth:4000}});
+    if (alreadyEmpty) f.click('clear-canvas');
+    let finish;
+    input.files = [{size:500,text:()=>new Promise(resolve=>finish=resolve)}];
+    const loading = Promise.all(input.emit('change'));
+    f.click('clear-canvas');
+    const writes = f.writes.length, message = f.nodes.get('notice').textContent;
+    finish(text); await loading; f.flush();
+    assert.equal(f.ui.getConfig().room,null,'a delayed file cannot resurrect the cleared room');
+    assert.equal(f.writes.length,writes);
+    assert.equal(f.nodes.get('notice').textContent,message);
+  }
+});
+
+test('匯入讀取期間的明確修改優先，過期讀取錯誤也不覆蓋最新提示', async () => {
+  const f = fixture(), input = f.nodes.get('import-file');
+  const text = f.core.serializeProject({...f.ui.getConfig(),room:{width:6000,depth:4000}});
+  let finish;
+  input.files = [{size:500,text:()=>new Promise(resolve=>finish=resolve)}];
+  const loading = Promise.all(input.emit('change'));
+  f.choice('spec-choices','spec','910x1820');
+  finish(text); await loading; f.flush();
+  assert.equal(f.ui.getConfig().room.width,4000);
+  assert.equal(f.ui.getConfig().boardSpec,'910x1820');
+  let reject;
+  input.files = [{size:500,text:()=>new Promise((resolve,rejectRead)=>reject=rejectRead)}];
+  const failing = Promise.all(input.emit('change'));
+  f.click('clear-canvas'); const message = f.nodes.get('notice').textContent;
+  reject(new Error('file read failed')); await failing; f.flush();
+  assert.equal(f.nodes.get('notice').textContent,message);
+  assert.equal(f.ui.getConfig().room,null);
+});
+
+test('手機保存與載入入口可從空畫布開啟，來回不套用或丟棄輪廓草稿', () => {
+  const f = fixture(); f.click('clear-canvas');
+  f.click('mobile-project-link');
+  assert.equal(f.nodes.get('project-settings').open,true);
+  assert.equal(f.ui.getConfig().room,null);
+  assert.equal(f.ui.getMode(),'room');
+  f.click('return-to-plan');
+  f.choice('preset-choices','roomShape','l'); f.input('shape-width','4800');
+  const draft = JSON.stringify(f.editor.getSnapshot()), writes = f.writes.length;
+  f.click('mobile-project-link'); f.click('return-to-plan');
+  assert.equal(JSON.stringify(f.editor.getSnapshot()),draft);
+  assert.equal(f.ui.getMode(),'room');
+  assert.equal(f.writes.length,writes);
+  assert.equal(f.nodes.get('draft-actions').hidden,true);
+});
+
+test('自己畫尚未閉合的長段與負座標輪廓，都能看全部並繼續點圖輸入', () => {
+  function markers(f) {
+    return [...f.plan.innerHTML.matchAll(/data-draw-point="(\d+)"[^]*?<circle cx="([^"]+)" cy="([^"]+)"/g)].map(m=>({index:Number(m[1]),x:Number(m[2]),y:Number(m[3])}));
+  }
+  function visible(points) {
+    assert.ok(points.length>=2);
+    for(const p of points) assert.ok(p.x>=22&&p.x<=390-22&&p.y>=22&&p.y<=360-22,`draft corner ${p.index+1} remains visible: ${p.x},${p.y}`);
+  }
+  const wide=fixture();wide.click('clear-canvas');wide.click('empty-draw');wide.click('draw-add');
+  wide.input('draw-direction','right','change');wide.input('draw-length','10000');wide.click('draw-add');
+  assert.ok(markers(wide)[1].x>390,'the new long segment starts beyond the original view');
+  wide.click('fit-view');visible(markers(wide));
+  wide.click('zoom-in');wide.click('fit-view');visible(markers(wide));
+  assert.equal(wide.editor.getRenderState().closedDraft,null);
+  const negative=fixture();negative.click('clear-canvas');negative.click('empty-draw');negative.click('draw-add');
+  negative.input('draw-direction','left','change');negative.input('draw-length','10000');negative.click('draw-add');
+  negative.input('draw-direction','up','change');negative.input('draw-length','6000');negative.click('draw-add');
+  negative.click('fit-view');const points=markers(negative);visible(points);
+  const x=points[1].x+(points[0].x-points[1].x)*.4,y=points[2].y;
+  negative.hit({});negative.pointer('pointerdown',1,x,y);negative.pointer('pointerup',1,x,y);negative.flush();
+  const last=negative.editor.getRenderState().draftPoints.at(-1);
+  assert.equal(last.x,-6000,'after fitting negative coordinates, tapping uses the actual room coordinate system');
+  assert.equal(last.y,-6000);
+});
+
+test('自己畫從非原點或負座標閉合時，預覽與草稿對齊，改路徑和退一步不漂移', () => {
+  function renderedCorners(f) {
+    return [...f.plan.innerHTML.matchAll(/data-draw-point="(\d+)"[^]*?<circle cx="([^"]+)" cy="([^"]+)"/g)].map(m=>({x:Number(m[2]),y:Number(m[3])}));
+  }
+  function aligned(f) {
+    const d = /<path d="([^"]+)" fill="#dfe8ff" fill-opacity="\.5"/.exec(f.plan.innerHTML)?.[1];
+    assert.ok(d, 'a closed preview is actually rendered');
+    const outline = [...d.matchAll(/[ML]([-\d.e+]+),([-\d.e+]+)/g)].map(m=>({x:Number(m[1]),y:Number(m[2])}));
+    for (const p of renderedCorners(f)) assert.ok(outline.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<1e-7), `draft point ${p.x},${p.y} is on the preview, not on a displaced copy`);
+  }
+  for (const negative of [false,true]) {
+    const f = fixture(); f.click('clear-canvas'); f.click('empty-draw');
+    const start = negative ? {x:0,y:0} : {x:1000,y:500};
+    f.editor.onPlanTap({target:f.hit({})},start,{ox:0,oy:0,scale:1}); f.flush();
+    f.input('draw-direction',negative?'left':'right','change'); f.input('draw-length','4000'); f.click('draw-add');
+    f.input('draw-direction',negative?'up':'down','change'); f.input('draw-length','3000'); f.click('draw-add');
+    const draft = JSON.stringify(f.editor.getRenderState().draftPoints);
+    f.click('draw-close'); f.click('fit-view');
+    const offset=f.editor.getRenderState().previewOffset;
+    assert.deepEqual([offset.x,offset.y],negative?[-4000,-3000]:[1000,500]);
+    aligned(f);
+    f.input('draw-close-route','vertical','change');
+    assert.equal(f.editor.getRenderState().preview,null,'an overlapping closure is rejected');
+    assert.equal(f.editor.getRenderState().previewOffset,null);
+    assert.doesNotMatch(f.nodes.get('draw-count').textContent,/已閉合/,'an invalid route also clears the visible closed status');
+    assert.equal(JSON.stringify(f.editor.getRenderState().draftPoints),draft,'an invalid closure never moves the draft');
+    f.input('draw-close-route','horizontal','change');
+    assert.equal(f.nodes.get('editor-error').hidden,true,'switching back previews the valid route immediately');
+    aligned(f);
+    f.click('draw-back');
+    assert.equal(f.editor.getRenderState().previewOffset,null);
+    assert.equal(f.editor.getRenderState().draftPoints.length,2);
+    f.click('draw-add'); f.click('draw-close'); aligned(f);
+    f.click('clear-canvas'); f.click('undo-edit'); aligned(f);
+    f.click('editor-apply');
+    assert.equal(f.editor.getRenderState().previewOffset,null);
+    const ps=f.config().room.points;
+    assert.equal(Math.min(...ps.map(p=>p.x)),0,'saved coordinates keep the existing normalized contract');
+    assert.equal(Math.min(...ps.map(p=>p.y)),0);
+    assert.equal(f.ui.getLayout().stats.area,12000000);
+  }
+});
+
+test('非原點自畫閉合的孔洞預覽留在原位置，套用後才轉成房間相對座標', () => {
+  const f=fixture();
+  f.choice('editor-kind-choices','editorKind','hole'); f.click('editor-apply');
+  const original=f.config().room.holes[0];
+  f.choice('preset-choices','roomShape','custom');
+  f.editor.onPlanTap({target:f.hit({})},{x:400,y:300},{ox:0,oy:0,scale:1}); f.flush();
+  f.input('draw-direction','right','change'); f.input('draw-length','3000'); f.click('draw-add');
+  f.input('draw-direction','down','change'); f.input('draw-length','2000'); f.click('draw-add');
+  f.click('draw-close'); f.click('fit-view');
+  const markers=[...f.plan.innerHTML.matchAll(/data-draw-point="(\d+)"[^]*?<circle cx="([^"]+)" cy="([^"]+)"/g)].map(m=>({x:Number(m[2]),y:Number(m[3])}));
+  const rect=new RegExp('data-plan-hole="'+original.id+'"[^]*?<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"').exec(f.plan.innerHTML);
+  assert.ok(rect,'the existing excluded region is shown in the closed preview');
+  const scale=(markers[1].x-markers[0].x)/3000;
+  assert.ok(Math.abs(Number(rect[1])-(markers[0].x+(original.x-400)*scale))<1e-7);
+  assert.ok(Math.abs(Number(rect[2])-(markers[0].y+(original.y-300)*scale))<1e-7);
+  assert.ok(Math.abs(Number(rect[3])-original.width*scale)<1e-7);
+  assert.ok(Math.abs(Number(rect[4])-original.depth*scale)<1e-7);
+  f.click('editor-apply');
+  const saved=f.config().room.holes[0];
+  assert.deepEqual([saved.x,saved.y,saved.width,saved.depth],[1000,750,400,400]);
+  assert.equal(f.ui.getLayout().stats.area,5840000);
 });
