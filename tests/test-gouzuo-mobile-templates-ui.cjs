@@ -103,7 +103,8 @@ function fixture(storage = new Map()) {
   const declarations = ['esc', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext',
     'mtCanSave', 'mtSourceEntry', 'mtCapture', 'mtAdapt', 'mtApply', 'mtThumb', 'mtNameDialog', 'mtSaved', 'mtSaveDialog', 'mtUpdateCurrent',
     'mtOpenEntry', 'mtRenameDialog', 'mtDeleteEntry', 'stud', 'TPLS', 'thumb', 'openTemplates', 'openSheet', 'closeSheet', 'openMenu', 'openGlobalTools',
-    'toast', 'toastOff', 'toastAside'];
+    'toast', 'toastOff', 'toastAside',
+    'mtTemplateCards', 'mtApplyBuiltin'];
   const toastClick = script.split('\n').find(line => line.startsWith("toastEl.addEventListener('click'"));
   assert(toastClick, 'production toast click delegate');
   vm.runInContext(`

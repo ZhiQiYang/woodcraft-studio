@@ -166,7 +166,8 @@ function fixture(selected, landscape = false, planSelection) {
   const functions = ['openMenu', 'openGlobalTools', 'autoMenu', 'showPanel', 'menuMore', 'menuFocus', 'closeMenu',
     'openSheet', 'closeSheet', 'syncBall', 'syncInert', 'openRoom', 'openTemplates', 'openMaterials', 'startLine', 'lineBar', 'showBar', 'hideBar', 'cancelMode', 'secClear', 'clearCanvas',
     'syncMenuClear', 'withMenuClear', 'menuScroll', 'layoutMenuColumns', 'dismissMenu', 'toggleMenu', 'openPlanMenu',
-    'slLinked', 'scGet', 'scSelected', 'scName', 'scEligible', 'pMeasurePending', 'mtCanSave', 'mtSourceEntry', 'mtSaveDialog', 'mtUpdateCurrent'];
+    'slLinked', 'scGet', 'scSelected', 'scName', 'scEligible', 'pMeasurePending', 'mtCanSave', 'mtSourceEntry', 'mtSaveDialog', 'mtUpdateCurrent',
+    'mtTemplateCards', 'mtApplyBuiltin', 'pMenuContent'];
   const declarations = ['isBoard', 'boardLen', 'specOf', 'edgeOf', 'SPECS', 'matOf', 'label', 'menuOpen', 'boardMat', 'panelThumb', 'snapshot', 'pushUndo', 'setBall', 'PAGE_ITEM'];
   const api = vm.runInContext(declarations.map(sourceLine).join('\n') + '\n' + functions.map(shippedFunction).join('\n') + `
     function syncViews() { syncMenuClear(); }
