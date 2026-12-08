@@ -214,13 +214,15 @@ test('unlinked section toolbox switches page and starts the same flow without to
   for (const key of ['items', 'lines', 'env', 'H', 'nextId', 'undoStack', 'redoStack']) assert.deepEqual(f.state()[key], before[key], key);
 });
 
-test('section bridge is limited to manual tools for an unlinked drawing with usable rooms', () => {
+test('section bridge works from either toolbox opening when an unlinked drawing has usable rooms', () => {
   const cases = [{ rooms: [], active: null }, { rooms: [incomplete()], active: null },
-    { rooms: [room()], active: 8 }, { rooms: [room()], active: null, auto: true }];
+    { rooms: [room()], active: 8 }, { rooms: [room()], active: null, auto: true }, { rooms: [room()], active: null, auto: false }];
   for (const c of cases) {
     const f = fixture(c.rooms); f.context.slActiveId = c.active;
-    f.run(`page="sec";openMenu(${!!c.auto})`);
-    assert(!f.buttons().some(b => b.text === '從平面圖切剖面'), JSON.stringify(c));
+    f.run(`page="sec";openMenu(${!!c.auto})`); const before = f.state(), available = c.auto !== undefined;
+    assert.equal(f.buttons().some(b => b.text === '從平面圖切剖面'), available, JSON.stringify(c));
+    if (available) { f.click('從平面圖切剖面'); assert.equal(f.run('page'), 'plan');
+      assert.equal(f.bar.text, '點房間裡要切的位置'); assert.deepEqual(f.state(), before); }
   }
 });
 

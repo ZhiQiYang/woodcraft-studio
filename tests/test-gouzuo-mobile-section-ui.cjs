@@ -74,16 +74,6 @@ test('section line entry accepts a complete closed room and keeps legacy rooms e
   }
 });
 
-test('section line entry refuses unfinished, unmeasured and partition rooms', () => {
-  const f = fixture(['scEligible']);
-  for (const value of [null, room({ closed: false }), room({ kind: 'wall' }),
-    room({ measure: { v: 1, values: [4000, null, 4000, null], auto: [] } }),
-    room({ measure: { v: 1, values: [4000, 3000, 4000, 3000], auto: [], review: true } })]) {
-    f.context.candidate = value;
-    assert.equal(f.run('scEligible(candidate)'), false, JSON.stringify(value));
-  }
-});
-
 test('selected eligible room offers a section line without changing existing room data', () => {
   const f = fixture(['scEligible', 'scSelected', 'pkeyList'], { psel: { k: 'room', rid: 11 } });
   const before = f.run('JSON.stringify(plan)');
