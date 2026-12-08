@@ -75,7 +75,7 @@ function fixture() {
   const functions = [
     'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision',
     'sdStoredSetting', 'scheck', 'sapply', 'sdContext', 'scOverflow',
-    'ppush', 'prestore', 'pUndo', 'pRedo',
+    'pMeasurePending', 'scEligible', 'scSyncPlan', 'ppush', 'prestore', 'pUndo', 'pRedo',
     'mtCanSave', 'mtCapture', 'mtAdapt', 'mtApply', 'mtThumb', 'thumb', 'stud', 'TPLS',
     'mtSourceEntry', 'openTemplates', 'mtOpenEntry',
     'mtTemplateCards', 'mtApplyBuiltin',
@@ -88,6 +88,7 @@ function fixture() {
     const proom=id=>plan.rooms.find(r=>r.id===id);
     const render=()=>slCommit(),prender=()=>{},psave=()=>slCommit();
     const fitItems=(...args)=>{fits.push(args);render();},fitAll=fitItems,fitHome=fitItems;
+    ${block('/* ---------- 剖面線幾何 ---------- */', '/* ---------- 剖面線幾何結束 ---------- */')}
     ${block('/* ---------- 我的範本資料 ---------- */', '/* ---------- 我的範本資料結束 ---------- */')}
     ${block('/* ---------- 剖面連動存檔 ---------- */', '/* ---------- 剖面連動存檔結束 ---------- */')}
     ${functions.map(shipped).join('\n')}

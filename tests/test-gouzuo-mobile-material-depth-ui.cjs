@@ -66,7 +66,7 @@ function fixture(options = {}) {
   vm.runInContext(`
     let items=seed.items,lines=[],nextId=20,sel=items[0]?.id??null,selL=null,mode=null;
     let H=seed.H,env={room:true,RW:seed.RW},sdDepth=seed.depth,undoStack=[],redoStack=[];
-    let slActiveId=seed.cut ? seed.cut.id : null;
+    let slActiveId=seed.cut ? seed.cut.id : null,mtSourceId=null,mtRoomBounds=false;
     let plan={rooms:seed.room?[seed.room]:[],sections:seed.cut?[seed.cut]:[]};
     let view={s:.25,ox:30,oy:620},pview={s:.1,ox:20,oy:30},kpKey=null,anim=0;
     const lsOn=seed.landscape,app={clientWidth:seed.width,clientHeight:seed.height};
@@ -93,7 +93,7 @@ function fixture(options = {}) {
     ${block('/* ---------- 材料深度存檔 ---------- */', '/* ---------- 材料深度存檔結束 ---------- */')}
     ${block('/* ---------- 材料深度操作 ---------- */', '/* ---------- 材料深度操作結束 ---------- */')}
     ${declarations.map(n => shipped(n, 'const')).join('\n')}
-    ${['keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(n => shipped(n)).join('\n')}
+    ${['slState','keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(n => shipped(n)).join('\n')}
   `, ctx);
   const run = source => vm.runInContext(source, ctx);
   const get = source => plain(run(source));

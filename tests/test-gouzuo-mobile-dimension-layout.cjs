@@ -107,7 +107,7 @@ function makeOverlay(width, events) {
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
-const functions = ['secLabelLayout', 'secPlaceLabels', 'fit', 'clampView', 'tidy', 'fitAll', 'zoomTo', 'render', 'lenHandles', 'editField', 'rotate', 'sdMarker']
+const functions = ['slState', 'secLabelLayout', 'secPlaceLabels', 'fit', 'clampView', 'tidy', 'fitAll', 'zoomTo', 'render', 'lenHandles', 'editField', 'rotate', 'sdMarker']
   .map(name => shippedFunction(name, name.startsWith('sec'))).join('\n');
 const click = section("ov.addEventListener('click', e => {", 'function snapPos');
 const stud = (id, x, y, w = 27, h = 33) => ({ id, k:'studV', stud:true, x, y, w, h, fixed:false });
@@ -122,7 +122,7 @@ function fixture(initial = {}) {
   run(c, `
     const env={room:true,RW:input.RW},plan={rooms:[]}; let H=input.H,items=input.items,lines=[],nextId=20;
     let sel=items[0]?.id??null,selL=null,mode=null,undoStack=[],redoStack=[],slActiveId=null;
-    let view={s:.1,ox:28,oy:500},srq=0,sN=0,g=null,lastUp=0; const page='sec';
+    let view={s:.1,ox:28,oy:500},srq=0,sN=0,g=null,lastUp=0,sdDepth=null,mtSourceId=null,mtRoomBounds=false; const page='sec';
     const W=()=>input.width,VH=()=>input.height,LS=()=>input.landscape,gutL=()=>0,gutR=()=>0;
     const sx=x=>view.ox+x*view.s,sy=y=>view.oy-y*view.s;
     const EDGE=28,FLOOR=22,OUT_X=64,OUT_T=140,OUT_B=180,CUT='#333',LC='#609';

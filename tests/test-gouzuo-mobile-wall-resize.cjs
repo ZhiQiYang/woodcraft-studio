@@ -46,7 +46,7 @@ const candidateScript = new vm.Script([
   sourceLine('NF'), sourceLine('clampN'), sourceLine('PLIM'), sourceLine('pnum'), sourceLine('pcopy'),
   geometry,
   shippedFunction('pcross'),
-  shippedFunction('proomOK'), shippedFunction('pnotesOK'), shippedFunction('pcheck'),
+  shippedFunction('proomOK'), shippedFunction('pnotesOK'), shippedFunction('slPlanOK'), shippedFunction('pcheck'),
   '({ resize: plenTry, readPlan: pcheck });'
 ].join('\n'), { filename: 'gouzuo-mobile-wall-resize.js' });
 

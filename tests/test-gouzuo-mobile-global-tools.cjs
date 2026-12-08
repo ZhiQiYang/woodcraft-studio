@@ -135,7 +135,7 @@ function fixture(selected, landscape = false, planSelection) {
     env: { room: true, RW: 3600 }, H: 2800, undoStack: ['before'], redoStack: ['redo-before'],
     page: planSelection === undefined ? 'sec' : 'plan',
     plan: { v: 1, T: 120, rooms: [{ id: 11, name: '房間', closed: true, pts: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], ops: [{ id: 21, k: 'd', dt: '' }, { id: 22, k: 'w' }] }], notes: [{ id: 31, text: '只有備註也能清空' }] },
-    ptrace: null, psel: planSelection ?? null, pstart: null, pnotePick: false, slActiveId: null, mtSourceId: null,
+    ptrace: null, psel: planSelection ?? null, pstart: null, pnotePick: false, slActiveId: null, mtSourceId: null, sdDepth: null, mtRoomBounds: false,
     NOAUTO: false, amKey: null, amOff: null, pts: new Map(), ballPos: null,
     panelClose: null, sheetClose: null, sheetOpener: null, kpKey: null, orientTmp: null,
     boardDir: 'v', view: { s: 0.2, ox: 50, oy: 700 }, BW: 56, BH: 52,
@@ -163,7 +163,7 @@ function fixture(selected, landscape = false, planSelection) {
     pisW: room => room.k === 'wall', wGeo: () => ({ t: 120, L: 4000 }),
     Date, effects
   });
-  const functions = ['openMenu', 'openGlobalTools', 'autoMenu', 'showPanel', 'menuMore', 'menuFocus', 'closeMenu',
+  const functions = ['slState', 'openMenu', 'openGlobalTools', 'autoMenu', 'showPanel', 'menuMore', 'menuFocus', 'closeMenu',
     'openSheet', 'closeSheet', 'syncBall', 'syncInert', 'openRoom', 'openTemplates', 'openMaterials', 'startLine', 'lineBar', 'showBar', 'hideBar', 'cancelMode', 'secClear', 'clearCanvas',
     'syncMenuClear', 'withMenuClear', 'menuScroll', 'layoutMenuColumns', 'dismissMenu', 'toggleMenu', 'openPlanMenu',
     'slLinked', 'scGet', 'scSelected', 'scName', 'scEligible', 'pMeasurePending', 'mtCanSave', 'mtSourceEntry', 'mtSaveDialog', 'mtUpdateCurrent',

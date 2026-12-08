@@ -56,7 +56,7 @@ function fixture(page = 'sec') {
       { id: 3, k: 'rc', rc: true, w: 400, h: 500, x: 3200, y: 2300, fixed: false }
     ],
     lines: [{ id: 4, pts: [[50, 80], [900, 80], [900, 500]] }],
-    sel: 1, selL: 4, undoStack: [], redoStack: [],
+    sel: 1, selL: 4, undoStack: [], redoStack: [], slActiveId: null, sdDepth: null, mtSourceId: null, mtRoomBounds: false,
     plan: { v: 1, T: 120, rooms: [{ id: 1, name: '客廳', closed: true, pts: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]] }], notes: [{ text: '保留這份原圖' }] },
     ptrace: null, psel: { rid: 1 }, pdraw: null, ppad: null, pstart: null, pstartR: null, pnd: null, povSeen: null, scPlacing: null,
     pU: [], pR: [], pK: null, pksig: null, pdirty: false, psaveT: 0, pRO: false, pLastRaw: null, pRevN: 0,
@@ -65,7 +65,7 @@ function fixture(page = 'sec') {
     Date: class extends Date { static now() { return now; } },
     setTimeout: callback => { const id = ++timerId; timers.set(id, callback); return id; },
     clearTimeout: id => timers.delete(id),
-    lsGet: key => storage.get(key) ?? null,
+    localStorage: { getItem: key => storage.get(key) ?? null }, lsGet: key => storage.get(key) ?? null,
     stPut: (key, value) => {
       if (rejectBackup && key === 'gz-plan-prev') return false;
       storage.set(key, value); writes.push({ key, value }); return true;
@@ -83,8 +83,8 @@ function fixture(page = 'sec') {
     pnoteRO: () => {}, note() {},
     $: selector => nodes[selector.slice(1)] || null
   });
-  const declarations = ['PKEY', 'PREV', 'SKEY', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'pkeepPrev'];
-  const functions = ['clearCanvas', 'secClear', 'showBar', 'hideBar', 'closeSheet', 'syncBall', 'syncViews', 'syncInert', 'psync', 'ssave', 'ssaveNow',
+  const declarations = ['MT_KEY', 'mtFail', 'PKEY', 'PREV', 'SKEY', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'pkeepPrev'];
+  const functions = ['slState', 'slLinked', 'slCommit', 'mtReadRaw', 'mtRead', 'mtIOCurrent', 'clearCanvas', 'secClear', 'showBar', 'hideBar', 'closeSheet', 'syncBall', 'syncViews', 'syncInert', 'psync', 'ssave', 'ssaveNow',
     'pClear', 'pkeepThen', 'pprev', 'ppush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow'];
   vm.runInContext(declarations.map(name => shipped(name, true)).join('\n') + '\n' + functions.map(name => shipped(name)).join('\n') + `
     function render() { ssave(); syncViews(); }

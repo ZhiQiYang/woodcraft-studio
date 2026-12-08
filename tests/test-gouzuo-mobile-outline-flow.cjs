@@ -101,7 +101,7 @@ function fixture(seed) {
   nodes.padEl.offsetWidth = 390; nodes.padEl.offsetHeight = 284;
   nodes.pcv.setPointerCapture = () => {};
   doc.body = new Element('body'); doc.activeElement = doc.body;
-  const context = vm.createContext({ ...nodes, document: doc,
+  const context = vm.createContext({ ...nodes, document: doc, slActiveId: null,
     // No section placement is active in these existing outline/measurement flows.
     scPlacing: null,
     plan: { v: 1, T: 120, nextId: 1, rooms: [] }, ppad: null, pdraw: null, psel: null, ptrace: null,
@@ -154,7 +154,7 @@ function fixture(seed) {
   assert(statsStart >= 0 && statsEnd > statsStart);
   const stats = html.slice(statsStart, statsEnd);
   const declarations = ['PKEY', 'proom', 'plive', 'clampN', 'pnew', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'PLIM', 'pnum', 'pbusy'];
-  const functions = ['scEligible', 'padRows', 'closePad', 'pPadDraw', 'padKey', 'shake', 'padDone', 'padBad', 'pfinish', 'pkeyList', 'psync', 'pKey',
+  const functions = ['slLinked', 'slCommit', 'slRefresh', 'slSelect', 'slPlanOK', 'scEligible', 'padRows', 'closePad', 'pPadDraw', 'padKey', 'shake', 'padDone', 'padBad', 'pfinish', 'pkeyList', 'psync', 'pKey',
     'pminW', 'pcross', 'pputR', 'ppush', 'punpush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone',
     'psave', 'psaveNow', 'pload', 'proomOK', 'pnotesOK', 'pcheck', 'pbox', 'pvis', 'pDimViewport', 'pinB', 'pclamp', 'pask', 'pflush',
     'pcvDown', 'pPinch', 'pHand', 'phit', 'pwallAt', 'pChip'];
