@@ -54,7 +54,7 @@ function fixture(storage = new Map()) {
     matOf: key => ['cal', 'studV', 'studH', 'ply'].includes(key) ? { key } : null,
     SPECS: { '48': { long: 2440, short: 1220 }, '36': { long: 1830, short: 915 } },
   });
-  vm.runInContext(`${shipped('sdStoredSetting')}\n${shipped('scheck')}\n${block}`, context);
+  vm.runInContext(['sdRangeError', 'sdRepeatError', 'sdStoredSetting', 'scheck'].map(shipped).join('\n') + '\n' + block, context);
   const call = (name, ...args) => {
     context.inputArgs = args;
     return plain(vm.runInContext(`${name}(...inputArgs)`, context));
