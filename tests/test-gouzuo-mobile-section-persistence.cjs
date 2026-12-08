@@ -76,7 +76,7 @@ function integrated() {
   const f = fixture();
   Object.assign(f.ctx, { scFit() {}, pask() {}, fmt: n => String(Math.round(n)) });
   f.run(`let scPlacing=null,scAxis='h',pview={s:1,ox:0,oy:0};
-    ${['scGet', 'scName', 'scPlace', 'scChange', 'scFlip', 'scRotate', 'scDelete', 'scOverflow', 'scDragBegin', 'scDrag'].map(n => shipped(n)).join('\n')}`);
+    ${['scGet', 'scName', 'scPlace', 'scChanged', 'scAssign', 'scChange', 'scFlip', 'scRotate', 'scDelete', 'scOverflow', 'scDragBegin', 'scDrag'].map(n => shipped(n)).join('\n')}`);
   return f;
 }
 
@@ -199,7 +199,7 @@ test('real create, move and depth commands each create one reversible transactio
   const f = integrated(); f.run('plan.sections=[];plan.nextSectionId=1;scPlacing=1;scPlace({x:2000,y:1200})');
   assert.equal(f.run('pU.length'), 1); assert.equal(f.run('plan.sections[0].label'), 'A'); assert.equal(f.run('plan.sections[0].section.RW'), 4000);
   assert.equal(f.run('plan.sections[0].resolvedDepth'), 1800);
-  f.run('scChange(1,c=>Object.assign(c,scMove(proom(c.rid),c,1500)),"move");scChange(1,c=>Object.assign(c,scDepth(proom(c.rid),c,800)),"depth")');
+  f.run('scChange(1,c=>scAssign(c,scMove(proom(c.rid),c,1500)),"move");scChange(1,c=>scAssign(c,scDepth(proom(c.rid),c,800)),"depth")');
   assert.equal(f.run('pU.length'), 3); assert.equal(f.run('plan.sections[0].at[1]'), 1500); assert.equal(f.run('plan.sections[0].depth'), 800);
   f.run('pUndo()'); assert.equal(f.run('plan.sections[0].depth'), undefined); assert.equal(f.run('plan.sections[0].resolvedDepth'), 1500);
   f.run('pUndo()'); assert.equal(f.run('plan.sections[0].at[1]'), 1200);
@@ -208,9 +208,9 @@ test('real create, move and depth commands each create one reversible transactio
 });
 
 test('setting the current section depth again keeps both history stacks and selection unchanged', () => {
-  const f = integrated(); f.run('slSelect(1);scChange(1,c=>Object.assign(c,scDepth(proom(c.rid),c,800)),"depth");pushUndo();items[0].x=888;render();doUndo();sel=11');
+  const f = integrated(); f.run('slSelect(1);scChange(1,c=>scAssign(c,scDepth(proom(c.rid),c,800)),"depth");pushUndo();items[0].x=888;render();doUndo();sel=11');
   const before = f.get('({plan,pU,pR,sel,slActiveId})');
-  assert.equal(f.run('scChange(1,c=>Object.assign(c,scDepth(proom(c.rid),c,800)),"depth")'), false);
+  assert.equal(f.run('scChange(1,c=>scAssign(c,scDepth(proom(c.rid),c,800)),"depth")'), false);
   assert.deepEqual(f.get('({plan,pU,pR,sel,slActiveId})'), before);
   f.run('doRedo()'); assert.equal(f.run('items[0].x'), 888);
 });
@@ -218,7 +218,7 @@ test('setting the current section depth again keeps both history stacks and sele
 test('resetting an already automatic depth is a no-op and preserves redo', () => {
   const f = integrated(); f.run('slSelect(1);pushUndo();items[0].x=777;render();doUndo()');
   assert.equal(f.run('plan.sections[0].depth'), undefined); const before = f.get('({plan,pU,pR,slActiveId})');
-  assert.equal(f.run('scChange(1,c=>{delete c.depth;},"reset")'), false);
+  assert.equal(f.run('scChange(1,c=>c.depth != null && delete c.depth,"reset")'), false);
   assert.deepEqual(f.get('({plan,pU,pR,slActiveId})'), before);
   f.run('doRedo()'); assert.equal(f.run('items[0].x'), 777);
 });
