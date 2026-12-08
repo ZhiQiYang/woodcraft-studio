@@ -763,15 +763,13 @@ test('ordinary edits cannot silently clear review even when every previous measu
   assert.equal(f.stats().n, 0);
 });
 
-test('an unfinished measurement becomes pending review after a normal nonorthogonal edit', () => {
-  const f = fixture(); outline(f); f.apply(3000); f.key('done');
-  assert.equal(f.state().plan.rooms[0].measure.review, undefined);
+test('editing a partially measured outline preserves its original proportions in the saved room', () => {
+  const f = fixture(); outline(f); f.apply(6000); f.key('done');
   f.run('plan.rooms[0].pts[2][0]+=200;pdone()');
-  assert.deepEqual(f.state().plan.rooms[0].measure, { v: 1, values: [3000, null, null, null], auto: [], review: true });
-  assert.equal(f.stats().n, 0);
-  f.run('pMeasureOpen(plan.rooms[0])');
-  assert.equal(f.state().ppad, null);
-  assert.match(f.sheet.textContent, /核對房間尺寸/);
+  f.flush(); const loaded = fixture(JSON.parse(f.storage.get('gz-plan'))).snapshot().rooms[0];
+  assert.deepEqual(loaded.pts, [[0, 0], [6000, 0], [6200, 2400], [0, 2400]]);
+  assert.deepEqual(loaded.measure.values, [6000, null, null, null]);
+  assert.deepEqual(loaded.measure.sketch, [3000, 2400, 3000, 2400]);
 });
 
 test('a triangular unfinished old plan remains reviewable and does not contribute area', () => {

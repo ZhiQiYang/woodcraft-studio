@@ -131,6 +131,7 @@ test('undo restores the calculated marker when confirming an automatic dimension
   const confirmed = f.snapshot();
   assert.deepEqual(confirmed.rooms[0].pts, calculated.rooms[0].pts);
   assert.deepEqual(confirmed.rooms[0].measure.values, calculated.rooms[0].measure.values);
+  assert.deepEqual(confirmed.rooms[0].measure.sketch, calculated.rooms[0].measure.sketch);
   assert.deepEqual(confirmed.rooms[0].measure.auto, [3]);
   assert.equal(f.state().pU.length, 4);
   f.run('pMeasureOpen(plan.rooms[0],3)');
@@ -279,14 +280,15 @@ for (const value of [201, 4999]) test(`a ${value} mm dimension inside the ratio 
   assert.notEqual(f.bar.style.display, 'flex');
 });
 
-for (const value of [400, 10000]) test(`scaled sketch comparison uses measured reference lengths for ${value} mm`, () => {
-  const f = makeL(); f.apply(6000);
-  // The solver only resized the horizontal axis. The original vertical sketch
-  // is 1000, but the 3000 -> 6000 reference makes its expected length 2000.
-  assert.equal(lengths(f.snapshot().rooms[0])[1], 1000);
-  const before = f.snapshot(), history = f.state().pU.length;
-  f.type(value); f.key('next');
-  assertWarning(f, value, before, history, 1);
+test('suspicious dimensions still ask after saving and reopening the measured room', () => {
+  for (const reload of [false, true]) for (const value of [400, 10000]) {
+    let f = makeL(); f.apply(6000); f.key('done'); f.flush();
+    if (reload) f = fixture(JSON.parse(f.storage.get('gz-plan')));
+    f.run('pMeasureOpen(plan.rooms[0])');
+    assert.equal(lengths(f.snapshot().rooms[0])[1], 1000);
+    const before = f.snapshot(), history = f.state().pU.length;
+    f.type(value); f.key('next'); assertWarning(f, value, before, history, 1);
+  }
 });
 
 test('sketch scaling and measurement undo stay with the selected room despite matching edge directions elsewhere', () => {

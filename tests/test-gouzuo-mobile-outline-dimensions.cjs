@@ -170,7 +170,8 @@ test('metadata sanitation rejects malformed values and invalid calculated-edge i
   const before = plain(r); freeze(r);
   assert.deepEqual(plain(api.pMeasureNormalize(r)), { v: 1, values: [300, null, 300, 400], auto: [2, 3] });
   assert.deepEqual(r, before);
-  for (const bad of [{}, { v: 9, values: [300, 400, 300, 400] }, { v: 1, values: [300] }, true]) {
+  for (const bad of [{}, { v: 9, values: [300, 400, 300, 400] }, { v: 1, values: [300] }, true,
+    { v: 1, sketch: [300] }, { v: 1, sketch: [300, 0, 300, 400] }, { v: 1, sketch: [300, Infinity, 300, 400] }]) {
     const c = rectangle(); c.measure = bad;
     assert.deepEqual(plain(api.pMeasureNormalize(c)), { v: 1, values: [null, null, null, null], auto: [] });
   }
