@@ -74,7 +74,7 @@ function fixture() {
   });
   const functions = [
     'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision',
-    'sdStoredSetting', 'scheck', 'sapply', 'sdContext', 'scOverflow',
+    'sdRangeError', 'sdRepeatError', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext', 'scOverflow',
     'pMeasurePending', 'scEligible', 'scSyncPlan', 'ppush', 'prestore', 'pUndo', 'pRedo',
     'mtCanSave', 'mtCapture', 'mtAdapt', 'mtApply', 'mtThumb', 'thumb', 'stud', 'TPLS',
     'mtSourceEntry', 'openTemplates', 'mtOpenEntry',

@@ -24,7 +24,7 @@ const block = script.slice(begin, end);
 const depthBegin = script.indexOf('/* ---------- 材料深度存檔 ---------- */');
 const depthEnd = script.indexOf('/* ---------- 材料深度存檔結束 ---------- */', depthBegin);
 assert(depthBegin > 0 && depthEnd > depthBegin);
-const depthBlock = script.slice(depthBegin, depthEnd);
+const depthBlock = ['sdRangeError', 'sdRepeatError'].map(n => shipped(n)).join('\n') + '\n' + script.slice(depthBegin, depthEnd);
 const geometry = script.slice(script.indexOf('/* ---------- 剖面線幾何 ---------- */'),
   script.indexOf('/* ---------- 剖面線幾何結束 ---------- */'));
 const plain = o => JSON.parse(JSON.stringify(o));

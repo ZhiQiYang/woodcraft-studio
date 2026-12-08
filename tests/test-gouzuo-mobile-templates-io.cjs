@@ -65,7 +65,8 @@ function fixture() {
     pnRooms: p => p.rooms.length + ' 間', pping: () => '3.63', pbaks: () => [], ic: () => '', esc: value => String(value),
   });
   const declarations = ['sCore', 'snapshot', 'pushUndo', 'sEmpty', 'pkeepPrev', 'two', 'pfname', 'pdate', 'inApp', 'isLine', 'LINE_TXT', 'PFILE_MAX'];
-  const functions = ['scheck', 'sapply', 'ppush', 'pkeepThen', 'pprev', 'prestoreCopy', 'pexport', 'pimport', 'papply', 'openSaveSheet'];
+  const functions = ['sdRangeError', 'sdRepeatError', 'scheck', 'sapply', 'ppush', 'pkeepThen', 'pprev', 'prestoreCopy',
+    'pexport', 'pimport', 'papply', 'openSaveSheet'];
   vm.runInContext(`
     const PREV='gz-plan-prev';
     let plan=seed.plan,H=seed.sec.H,env={RW:seed.sec.RW,room:false},items=seed.sec.items,lines=seed.sec.lines,nextId=seed.sec.nextId,sdDepth=seed.sec.depth;
