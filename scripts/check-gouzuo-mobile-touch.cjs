@@ -1,0 +1,509 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * 構作手機版：從手指操作到結果的瀏覽器檢查。
+ *
+ * node scripts/check-gouzuo-mobile-touch.cjs --browser /path/to/chromium
+ *   [--url https://…/apps/gouzuo/mobile/]   省略時由本機提供 public/ 的現行檔案
+ *   [--only cut-line,templates]              只跑指定情境
+ *   [--screenshots /tmp/gouzuo-touch]        每個情境結束時存一張圖
+ *
+ * 只用 Node 內建模組。每個動作都是瀏覽器送出的觸控／滾輪／按鍵事件，
+ * 落在實際畫出來的控制項上；讀取狀態用 App 既有的 __gz、__gzPlan 除錯介面與
+ * DOM，不改 App 原始碼。每個情境開始前清空 localStorage 再放入自己的起始資料。
+ * 這是模擬手機的 Chromium，不能取代實體 iPhone 驗收。
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const http = require('node:http');
+const assert = require('node:assert/strict');
+const { PipeCDP, pause } = require('./lib/pipe-cdp.cjs');
+
+const ROOT = path.resolve(__dirname, '..');
+const APP_PATH = '/apps/gouzuo/mobile/';
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+function options(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i++) {
+    const key = argv[i].replace(/^--/, '');
+    assert(['browser', 'url', 'only', 'screenshots'].includes(key) && argv[i + 1], 'Unknown/incomplete option: ' + argv[i]);
+    args[key] = argv[++i];
+  }
+  assert(args.browser, 'Pass --browser /absolute/path/to/chromium');
+  args.browser = path.resolve(args.browser);
+  fs.accessSync(args.browser, fs.constants.X_OK);
+  // Windows 啟動瀏覽器須走 CLAUDE.md 的帳號保護流程，這支工具不在那裡啟動。
+  assert(process.platform !== 'win32', 'Use a Linux runner; Windows browser launches require the CLAUDE.md account guard.');
+  if (args.screenshots) { args.screenshots = path.resolve(args.screenshots); fs.mkdirSync(args.screenshots, { recursive: true }); }
+  return args;
+}
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript', '.css': 'text/css',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.md': 'text/markdown; charset=utf-8' };
+function serve() {
+  const root = path.join(ROOT, 'public');
+  const server = http.createServer((request, response) => {
+    let file = path.join(root, decodeURIComponent(request.url.split('?')[0]));
+    if (!file.startsWith(root)) { response.writeHead(403); response.end(); return; }
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    if (!fs.existsSync(file)) { response.writeHead(404); response.end(); return; }
+    response.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    response.end(fs.readFileSync(file));
+  });
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+/* 一支模擬手機：一個分頁、固定視窗大小、觸控輸入。 */
+class Phone {
+  constructor(browser, session, url, width, height) { Object.assign(this, { browser, session, url, width, height, errors: [] }); }
+  static async open(browser, url, width, height) {
+    const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
+    const phone = new Phone(browser, sessionId, url, width, height); phone.targetId = targetId;
+    browser.on('Runtime.exceptionThrown', message => { if (message.sessionId === sessionId) phone.errors.push(
+      message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text); });
+    for (const domain of ['Page', 'Runtime']) await phone.send(domain + '.enable');
+    await phone.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true, screenWidth: width, screenHeight: height,
+      screenOrientation: { type: width > height ? 'landscapePrimary' : 'portraitPrimary', angle: width > height ? 90 : 0 } });
+    await phone.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    await phone.send('Emulation.setUserAgentOverride', { userAgent: IPHONE_UA });
+    return phone;
+  }
+  send(method, params = {}) { return this.browser.send(method, params, this.session); }
+  close() { return this.browser.send('Target.closeTarget', { targetId: this.targetId }); }
+  /* fn 在頁面裡執行；arg 必須能轉成 JSON。 */
+  eval(fn, arg) { return this.browser.evaluate(typeof fn === 'function' ? `(${fn})(${JSON.stringify(arg)})` : fn, this.session); }
+  async loaded() {
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+      try { if (await this.eval('document.readyState === "complete" && typeof __gz === "object"')) return pause(500); }
+      catch (error) { if (!/context|navigat|Cannot find/i.test(error.message)) throw error; }
+      await pause(40);
+    }
+    throw Error('The app did not finish loading: ' + this.url);
+  }
+  async reload() { await pause(400); await this.send('Page.reload'); await pause(150); await this.loaded(); }
+  /* 清空儲存、放入起始資料（值為物件時轉 JSON），再重新載入。 */
+  async fresh(storage = {}) {
+    await this.send('Page.navigate', { url: this.url }); await pause(150); await this.loaded();
+    await this.eval(data => { localStorage.clear(); for (const key in data) localStorage.setItem(key,
+      typeof data[key] === 'string' ? data[key] : JSON.stringify(data[key])); }, storage);
+    await this.reload();
+  }
+  touch(type, x, y) { return this.send('Input.dispatchTouchEvent', { type,
+    touchPoints: type === 'touchEnd' ? [] : [{ x, y, radiusX: 1, radiusY: 1, force: 1, id: 1 }] }); }
+  async tapAt(x, y, wait = 600) { await this.touch('touchStart', x, y); await pause(30); await this.touch('touchEnd'); await pause(wait); }
+  /* 沿著折線拖曳；each 在每個取樣後呼叫（拖曳途中檢查用）。 */
+  async drag(points, { steps = 12, gap = 14, wait = 450, each } = {}) {
+    await this.touch('touchStart', points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) for (let k = 1; k <= steps; k++) {
+      const [x0, y0] = points[i - 1], [x1, y1] = points[i];
+      await this.touch('touchMove', x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps); await pause(gap);
+      if (each) await each();
+    }
+    await this.touch('touchEnd'); await pause(wait);
+  }
+  /* 符合條件、有顯示的第一個元素的中心（先捲進可見範圍）；text 為子字串或 RegExp。 */
+  center(selector, text) {
+    return this.eval(({ selector, source, flags, exact }) => {
+      const match = source == null ? () => true : flags == null ? value => exact ? value === source : value.includes(source)
+        : value => new RegExp(source, flags).test(value);
+      const node = [...document.querySelectorAll(selector)].find(e => e.offsetParent && match((e.innerText || e.textContent || '').trim()));
+      if (!node) return null; node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      const r = node.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];
+    }, { selector, source: text instanceof RegExp ? text.source : text, flags: text instanceof RegExp ? text.flags : undefined });
+  }
+  async has(selector, text) { return !!(await this.center(selector, text)); }
+  async tap(selector, text, wait = 600) {
+    const point = await this.center(selector, text);
+    assert(point, 'Nothing visible to tap: ' + selector + (text == null ? '' : ' with ' + text));
+    await pause(120); await this.tapAt(point[0], point[1], wait);
+  }
+  async wheel(x, y, deltaY) { await this.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY }); await pause(60); }
+  async escape() {
+    for (const type of ['keyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await pause(500);
+  }
+  async typeInto(selector, value) {
+    await this.eval(selector => { const input = [...document.querySelectorAll(selector)].find(e => e.offsetParent); input.focus(); input.select(); }, selector);
+    await this.send('Input.insertText', { text: value }); await pause(200);
+  }
+  async screenshot(file) {
+    const shot = await this.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
+  }
+  /* 平面頁的尺寸鍵盤 */
+  key(q) { return this.tap(`#app [data-qk="${q}"]`, undefined, 380); }
+  async type(value) { for (const digit of String(value)) await this.key(digit); }
+}
+
+/* ---------- 起始資料 ---------- */
+const stud = (id, x, y) => ({ id, k: 'studV', stud: true, w: 27, h: 33, x, y, fixed: false });
+const board = (id, x, y, w) => ({ id, k: 'core', stud: false, w, h: 17, x, y, fixed: false });
+const section = (items, nextId = 50) => ({ v: 1, rev: 2, savedAt: Date.now(), H: 2800, RW: 3600, items, lines: [], nextId });
+/* 填好尺寸的 L 形房間（3600 × 3500，缺右下角）；withCut 時帶一條橫切的 A–A′，裡面有一支角材。 */
+function lRoomPlan(withCut) {
+  const x0 = 964.9, y0 = -704.7, pts = [[0, 0], [3600, 0], [3600, 2300], [2100, 2300], [2100, 3500], [0, 3500]].map(([x, y]) => [x0 + x, y0 + y]);
+  const plan = { v: 1, T: 120, nextId: 2, rooms: [{ id: 1, name: '', closed: true, pts, t: pts.map(() => 120), ops: [],
+    measure: { v: 1, values: [3600, 2300, 1500, 1200, 2100, 3500], auto: [4, 5] } }], sections: [], nextSectionId: 1, rev: 7, savedAt: Date.now() };
+  if (withCut) { plan.nextSectionId = 2; plan.sections = [{ id: 1, label: 'A', rid: 1, roomName: '房間', axis: 'h', at: [x0 + 1800, y0 + 1150], side: 1,
+    roomBox: [x0, y0, x0 + 3600, y0 + 3500], section: { H: 2800, RW: 3600, items: [{ ...stud(1, 0, 0) }], lines: [], nextId: 2 },
+    resolvedDepth: 2350, maxDepth: 2350 }]; }
+  return plan;
+}
+/* 手指畫的 L 形輪廓（畫面座標），最後回到起點附近自動圍起來。 */
+const L_STROKE = [[90, 150], [290, 150], [290, 250], [190, 250], [190, 330], [90, 330], [92, 158]];
+
+/* ---------- 頁面內的讀取函式（會被序列化送進頁面執行） ---------- */
+const read = {
+  section: () => {
+    const v = __gz.view, menu = document.getElementById('menu'), dock = document.getElementById('dock'), toast = document.getElementById('toast');
+    const shown = e => !!e && !!e.offsetParent, materials = __gz.items, overlaps = [];
+    for (let i = 0; i < materials.length; i++) for (let j = i + 1; j < materials.length; j++) { const a = materials[i], b = materials[j];
+      if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) overlaps.push([a.id, b.id]); }
+    const handle = document.querySelector('#cv circle[r="15"]'), hb = handle && handle.getBoundingClientRect();
+    return {
+      view: [+v.s.toFixed(3), Math.round(v.ox), Math.round(v.oy)], wallX: Math.round(v.ox), width: innerWidth,
+      items: materials.map(i => ({ id: i.id, k: i.k, x: i.x, y: i.y, w: i.w, h: i.h, rc: !!i.rc,
+        cx: Math.round(v.ox + (i.x + i.w / 2) * v.s), cy: Math.round(v.oy - (i.y + i.h / 2) * v.s),
+        left: Math.round(v.ox + i.x * v.s), right: Math.round(v.ox + (i.x + i.w) * v.s), top: Math.round(v.oy - (i.y + i.h) * v.s) })),
+      overlaps, selected: __gz.sel || null, page: __gz.page, roomWidth: Math.round(__gz.env.RW),
+      menuOpen: dock.classList.contains('mopen') || menu.classList.contains('col'), menuAuto: menu.dataset.auto || null,
+      menu: [...menu.querySelectorAll('button')].filter(shown).map(e => e.innerText.trim().split('\n')[0]),
+      scrim: getComputedStyle(document.getElementById('scrim')).display, sheet: getComputedStyle(document.getElementById('sheet')).display,
+      undoShown: shown(document.getElementById('vUndo')), undoSteps: __gz.stk[0].length,
+      toast: shown(toast) ? toast.innerText.replace(/\n/g, ' / ') : '',
+      handle: hb ? [Math.round(hb.left + hb.width / 2), Math.round(hb.top + hb.height / 2)] : null,
+      pins: __gz.mode && __gz.mode.cands ? __gz.mode.cands.map(c => ({ label: c.label, x: c.x, y: c.y,
+        sx: Math.round(v.ox + c.x * v.s), sy: Math.round(v.oy - c.y * v.s) })) : null,
+      header: (h => h && h.offsetParent ? h.innerText.replace(/\n/g, ' / ') : null)(document.querySelector('#app [data-sc-switch]'))
+    };
+  },
+  plan: () => {
+    const plan = __gzPlan.plan, room = plan.rooms[0], readout = document.querySelector('.pl-ro'), bar = document.getElementById('bar'),
+      toast = document.getElementById('toast'), cut = (plan.sections || [])[0];
+    return {
+      page: __gz.page, rooms: plan.rooms.length, values: room && room.measure ? room.measure.values : null,
+      keypad: readout && readout.offsetParent ? readout.innerText.replace(/\n/g, ' / ') : null,
+      bar: getComputedStyle(bar).display === 'flex' ? bar.innerText.replace(/\n/g, ' / ') : '',
+      toast: toast && toast.offsetParent ? toast.innerText.replace(/\n/g, ' / ') : '',
+      cuts: (plan.sections || []).length,
+      /* 畫面座標：房間上半部裡的一點、剖面線的定位點 */
+      inside: room ? [0, 1].map(k => __gzPlan.view[k ? 'oy' : 'ox'] + (room.pts[0][k] + room.pts[2][k]) / 2 * __gzPlan.view.s) : null,
+      cutAt: cut ? [0, 1].map(k => __gzPlan.view[k ? 'oy' : 'ox'] + cut.at[k] * __gzPlan.view.s) : null,
+      cut: cut ? { axis: cut.axis, side: cut.side, width: Math.round(cut.section.RW), depth: Math.round(cut.resolvedDepth),
+        maxDepth: Math.round(cut.maxDepth), items: cut.section.items.map(i => Math.round(i.x)) } : null
+    };
+  },
+  /* 連續兩次取樣之間有沒有材料重疊（拖曳途中用） */
+  overlap: () => { const m = __gz.items; for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) { const a = m[i], b = m[j];
+    if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) return true; } return false; }
+};
+const item = (state, id) => state.items.find(i => i.id === id);
+const sameView = (a, b) => a[0] === b[0] && Math.abs(a[1] - b[1]) < 2 && Math.abs(a[2] - b[2]) < 2;
+
+/* ---------- 情境 ---------- */
+const scenarios = {
+  /* 選材料→工具箱自己打開→拖、復原、收起、在旁邊再放一支、刪除 */
+  async 'material-menu'(phone, ok) {
+    await phone.fresh({ 'gz-sec': section([stud(1, 0, 1670), { ...board(2, 0, 1653, 140) }], 3) });
+    const state = () => phone.eval(read.section), selectStud = async () => { const s = item(await state(), 1); await phone.tapAt(s.left + 6, s.top + 8, 800); };
+    await phone.tap('#vMat', undefined, 700);
+    let s = await state(); ok('沒選東西時工具箱是收起的', !s.menuOpen, s.menu);
+    await selectStud(); s = await state();
+    ok('點材料：工具箱自己打開，沒有遮罩', s.selected === 1 && s.menuOpen && s.menuAuto === '1' && s.scrim === 'none', [s.selected, s.menuOpen, s.scrim]);
+    ok('選單有 放材料、再放一支、轉向、刪除、鎖住不動', ['放材料', '再放一支', '轉向', '刪除', '鎖住不動'].every(x => s.menu.includes(x)), s.menu);
+    ok('復原鍵留在畫面上', s.undoShown);
+    await phone.tap('#ov .chip'); s = await state();
+    ok('點黃色數字一下就開鍵盤，選單讓開', s.sheet === 'flex' && !s.menuOpen, [s.sheet, s.menuOpen]);
+    await phone.escape(); s = await state();
+    ok('關掉鍵盤：還選著，選單回來', s.selected === 1 && s.menuOpen && s.sheet === 'none', [s.selected, s.menuOpen, s.sheet]);
+    const before = item(s, 1), x0 = before.left + 10, y0 = before.top + 12;
+    await phone.drag([[x0, y0], [x0 + 64, y0 - 96]], { steps: 8, gap: 25, wait: 600 }); s = await state();
+    ok('選單開著也能拖選到的材料', (item(s, 1).x !== before.x || item(s, 1).y !== before.y) && s.menuOpen && s.selected === 1, [before, item(s, 1)]);
+    await phone.tap('#vUndo'); s = await state();
+    ok('直接點復原：回到原位', item(s, 1).x === before.x && item(s, 1).y === before.y, item(s, 1));
+    if (s.selected !== 1) { await selectStud(); s = await state(); }
+    await phone.tap('#ball', undefined, 500); s = await state();
+    ok('點工具箱一下就收起，材料還選著', !s.menuOpen && s.selected === 1, [s.menuOpen, s.selected]);
+    await phone.tap('#ov .chip', undefined, 500); await phone.escape(); s = await state();
+    ok('收起之後不會因為同一支材料又自己彈開', !s.menuOpen && s.selected === 1, [s.menuOpen, s.selected]);
+    await phone.tap('#ball', undefined, 500); s = await state();
+    ok('再點工具箱可以打開', s.menuOpen && s.menu.includes('再放一支'), s.menu);
+    await phone.tap('#ball', undefined, 400);
+    await phone.tapAt(phone.width - 60, 200); s = await state();
+    ok('點空白：取消選取，選單收起', s.selected === null && !s.menuOpen, [s.selected, s.menuOpen]);
+    await selectStud(); s = await state();
+    ok('重新選：選單再打開', s.menuOpen && s.menuAuto === '1', [s.menuOpen, s.menuAuto]);
+    const view = s.view;
+    await phone.tap('#menu button', '放材料', 700); s = await state();
+    ok('放材料：出現材料列，視角沒動', s.menu.some(x => x.includes('角材立放')) && sameView(s.view, view), [s.view, view]);
+    await phone.tap('#menu button', '角材立放', 800); s = await state();
+    ok('第一個位置是「貼在選的那支右邊」而且在畫面內', s.pins && s.pins[0].label === '貼在選的那支右邊' && s.pins[0].x === 27 && s.pins[0].y === 1670 &&
+      s.pins[1].label === '放在選的那支上面' && s.pins[0].sx > 0 && s.pins[0].sx < phone.width && s.pins[0].sy > 40 && s.pins[0].sy < phone.height - 60, s.pins && s.pins.slice(0, 2));
+    await phone.tap('#ov .pin', undefined, 900); s = await state();
+    ok('放在旁邊：視角沒動，新的那支被選到、選單開著', !!item(s, 3) && item(s, 3).x === 27 && item(s, 3).y === 1670 && sameView(s.view, view) &&
+      s.selected === 3 && s.menuOpen, [item(s, 3), s.view, s.selected]);
+    await phone.tap('#menu button', '放材料'); await phone.tap('#menu button', '角材立放', 700); s = await state();
+    const origin = item(s, 1), spot = await phone.eval(([x, y]) => { for (let dx = 120; dx < 400; dx += 20) for (const dy of [-50, -30, -80, 20]) {
+      const e = document.elementFromPoint(x + dx, y + dy); if (e && !e.closest('.pin,#bar,#dock,#menu,#ball,#toast')) return [x + dx, y + dy]; } return null; }, [origin.left, origin.top]);
+    assert(spot, 'No free spot on the canvas to tap');
+    await phone.tapAt(spot[0], spot[1], 900); s = await state();
+    ok('放材料時點空白處也能放，視角沒動', s.items.length === 4 && sameView(s.view, view), [s.items.length, s.view]);
+    await phone.tap('#menu button', '刪除'); s = await state();
+    ok('刪除：少一支，選單收起', s.items.length === 3 && !s.menuOpen && s.selected === null, [s.items.length, s.menuOpen, s.selected]);
+  },
+
+  /* 拖、拉長、打尺寸、轉向、點放：材料之間永遠不重疊 */
+  async 'no-overlap'(phone, ok) {
+    const state = () => phone.eval(read.section);
+    const load = async items => { await phone.fresh({ 'gz-sec': section(items) }); await phone.tap('#vMat', undefined, 700); };
+    const select = async id => { const target = item(await state(), id); await phone.tapAt(target.cx, target.cy, 750); return state(); };
+    const menuTap = async text => { if (!(await phone.has('#menu button', text))) await phone.tap('#ball', undefined, 300); await phone.tap('#menu button', text); };
+
+    await load([board(1, 0, 1300, 400), stud(2, 200, 1500)]);
+    let s = await select(2), a = item(s, 2);
+    await phone.drag([[a.cx, a.cy], [a.cx, item(s, 1).cy + 2]], { steps: 14 }); s = await state();
+    ok('把角材往下拖到板上：停在板面上，不重疊', s.overlaps.length === 0 && item(s, 2).y === 1317, [item(s, 2), s.overlaps]);
+    a = item(s, 2); await phone.drag([[a.cx, a.cy], [a.cx, a.cy + 90]], { steps: 14 }); s = await state();
+    ok('繼續往下拖過板：跳到另一邊，仍不重疊', s.overlaps.length === 0 && (item(s, 2).y + 33 <= 1300 || item(s, 2).y >= 1317), [item(s, 2), s.overlaps]);
+
+    await load([board(1, 0, 1300, 300), stud(2, 500, 1290)]);
+    s = await select(1); if (!s.handle) s = await select(1);
+    await phone.drag([s.handle, [item(s, 2).cx + 60, s.handle[1]]], { steps: 20 }); s = await state();
+    ok('把板的一端拉過角材：停在角材面（500）', s.overlaps.length === 0 && item(s, 1).w === 500, [item(s, 1), s.toast]);
+    const steps = s.undoSteps;
+    await menuTap('裁長度'); for (const digit of '800') await phone.tap('#sheet button', new RegExp('^' + digit + '$'), 250);
+    await phone.tap('#sheet button', /^(確定|好)$/, 700); s = await state();
+    ok('打長度 800 會壓到角材：拒絕並說明，不留復原紀錄', item(s, 1).w === 500 && s.overlaps.length === 0 && /會壓到/.test(s.toast) && s.undoSteps === steps, [item(s, 1), s.toast]);
+
+    await load([board(1, 0, 1300, 400), stud(2, 100, 1317), stud(3, 127, 1317)]);
+    s = await select(2); const steps2 = s.undoSteps;
+    await menuTap('轉向'); s = await state();
+    ok('轉向會壓到隔壁：拒絕，尺寸不變，不留復原紀錄', item(s, 2).w === 27 && item(s, 2).h === 33 && s.overlaps.length === 0 && /會壓到/.test(s.toast) && s.undoSteps === steps2, [item(s, 2), s.toast]);
+
+    await load([board(1, 0, 1300, 400), stud(2, 0, 1317)]);
+    await phone.tap('#ball', undefined, 350); await phone.tap('#menu button', '放材料', 500); await phone.tap('#menu button', '角材立放', 700);
+    s = await state(); await phone.tapAt(item(s, 1).cx + 30, item(s, 1).cy, 800); s = await state();
+    ok('放角材時直接點在板上：落在旁邊，不會疊進去', s.items.length === 3 && s.overlaps.length === 0, [s.items.map(i => [i.id, i.x, i.y]), s.overlaps]);
+
+    await load([board(1, 0, 1300, 600), stud(2, 0, 1317), stud(3, 300, 1500), stud(4, 700, 1300), board(5, 800, 1500, 300),
+      { id: 6, k: 'ply', stud: false, w: 9, h: 500, x: 650, y: 1350, fixed: false }]);
+    let seed = 7, bad = 0, moved = 0; const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < 120; i++) {
+      s = await state(); const id = 2 + Math.floor(random() * 5); let target = item(s, id);
+      if (target.cx < 5 || target.cx > phone.width - 5 || target.cy < 60 || target.cy > phone.height - 70) continue;
+      if (s.selected !== id) { await phone.tapAt(target.cx, target.cy, 330); s = await state(); if (s.selected !== id) continue; target = item(s, id); }
+      const was = JSON.stringify([target.x, target.y, target.w, target.h]), to = [40 + random() * (phone.width - 80), 90 + random() * (phone.height - 200)];
+      await phone.drag([[target.cx, target.cy], to], { steps: 8, gap: 8, wait: 120, each: async () => { if (await phone.eval(read.overlap)) bad++; } });
+      s = await state(); target = item(s, id); if (JSON.stringify([target.x, target.y, target.w, target.h]) !== was) moved++; if (s.overlaps.length) bad++;
+    }
+    ok('隨機拖 120 次：材料有移動，途中和放手後都沒有重疊', bad === 0 && moved > 20 && s.overlaps.length === 0, { bad, moved, overlaps: s.overlaps });
+  },
+
+  /* 放大看板尾→把長板裁短→畫面自己重新取景，看得到整塊板和牆 */
+  async 'cut-reframe'(phone, ok) {
+    await phone.fresh({ 'gz-sec': section([stud(1, 0, 1270)], 2) });
+    const state = async () => { const s = await phone.eval(read.section); return { ...s, last: s.items[s.items.length - 1] }; };
+    await phone.tap('#ball', undefined, 350); await phone.tap('#menu button', '放材料', 500);
+    if ((await phone.eval(() => document.querySelector('#menu button.mdir').innerText)).includes('直的')) await phone.tap('#menu button.mdir', undefined, 300);
+    await phone.tap('#menu button', '木心板', 700); await phone.tap('#ov .pin', undefined, 900);
+    let s = await state();
+    ok('放一塊橫的長板：被選到，整塊在畫面內', s.last.w === 2440 && s.selected === s.last.id && s.last.left >= 0 && s.last.right <= s.width, [s.last.left, s.last.right]);
+    assert(s.handle, 'The length handle of the selected board is not visible');
+    for (let i = 0; i < 6; i++) await phone.wheel(s.handle[0], s.handle[1], -300);
+    await pause(600); s = await state();
+    ok('在板尾放大：牆已經在畫面外', s.wallX < 0 && !!s.handle, [s.wallX, s.handle]);
+    const [hx, hy] = s.handle;
+    await phone.drag([[hx, hy], [12, hy]], { steps: 30, gap: 16, wait: 900 }); s = await state();
+    ok('裁短之後：不用動視角就看得到整塊板和牆', s.last.w < 2440 && s.last.left >= 0 && s.last.right <= s.width - 4 && s.wallX >= 0 && s.last.top > 44, [s.last.w, s.last.left, s.last.right, s.wallX]);
+    ok('板在畫面上夠大可以操作', s.last.w * s.view[0] >= 34 || s.last.h * s.view[0] >= 8, s.last.w * s.view[0]);
+    const view = s.view, length = s.last.w;
+    await phone.drag([s.handle, [s.handle[0] - 40, s.handle[1]]], { steps: 8, gap: 16, wait: 700 }); s = await state();
+    ok('整塊都看得到時微調：長度有變，視角不動', s.last.w < length && s.view[0] === view[0] && s.view[1] === view[1], [view, s.view, length, s.last.w]);
+    await phone.tap('#vUndo', undefined, 500); await phone.tap('#vUndo'); s = await state();
+    ok('復原兩次：回到 2440', s.last.w === 2440, s.last.w);
+  },
+
+  /* 清空畫布要確認，而且可以復原、重做 */
+  async 'clear-canvas'(phone, ok) {
+    await phone.fresh({ 'gz-sec': section([stud(1, 0, 1270), board(2, 0, 1303, 400)], 3) });
+    const count = async () => (await phone.eval(read.section)).items.filter(i => !i.rc).length;
+    await phone.tap('#ball', undefined, 400); await phone.tap('#menu button', '清空畫布', 500);
+    ok('點清空畫布先問，不會直接清', await count() === 2);
+    await phone.tap('#bar button', '清空'); ok('確認後清空', await count() === 0);
+    await phone.tap('#vUndo', undefined, 500); ok('復原：兩支都回來', await count() === 2);
+    await phone.tap('#vRedo', undefined, 500); ok('重做：再清空', await count() === 0);
+  },
+
+  /* 手指畫輪廓→逐面填尺寸；差很多的尺寸要確認（重新整理後也要）；鍵盤復原 */
+  async 'outline-dimensions'(phone, ok) {
+    const state = () => phone.eval(read.plan);
+    const draw = async () => { await phone.fresh(); await phone.eval(() => __gz.switchPage('plan')); await pause(600);
+      await phone.tap('.pl-empty button', undefined, 500); await phone.drag([...L_STROKE], { gap: 12, wait: 800 }); };
+
+    await draw(); let s = await state();
+    ok('畫完自動圍起來，鍵盤停在第 1 面，尺寸都還沒填', s.rooms === 1 && /第 1 面／共 6 面/.test(s.keypad || '') && s.values.every(v => v == null), s);
+    await phone.type(3600); await phone.key('next'); s = await state();
+    ok('第 1 面填 3600，換到第 2 面', s.values[0] === 3600 && /第 2 面/.test(s.keypad || ''), s);
+    await phone.type(300); await phone.key('next'); s = await state();
+    ok('第 2 面畫的約 2300 卻填 300：先問，不直接套用', /和畫的形狀差很多.*確定嗎/.test(s.bar) && s.values[1] == null, s);
+    await phone.tap('#bar button', '重打'); s = await state();
+    ok('重打：沒有改到圖，還在第 2 面', s.bar === '' && s.values[1] == null && /第 2 面/.test(s.keypad || ''), s);
+    await phone.key('done'); await pause(500); await phone.reload();
+    s = await state(); await phone.tapAt(s.inside[0], s.inside[1], 800);
+    s = await state(); ok('重新整理後點房間：鍵盤回到還沒填的那一面', /第 2 面/.test(s.keypad || '') && s.values[0] === 3600, s);
+    await phone.type(300); await phone.key('next'); s = await state();
+    ok('重新整理後填 300：一樣會問', /和畫的形狀差很多.*確定嗎/.test(s.bar) && s.values[1] == null, s);
+
+    await draw(); await phone.type(3000); await phone.key('next');
+    await phone.key('undo'); s = await state();
+    ok('鍵盤復原：收回剛填的尺寸，輪廓還在，回到第 1 面', s.rooms === 1 && s.values.every(v => v == null) && /第 1 面/.test(s.keypad || '') && !/輪廓拿掉了/.test(s.toast), s);
+    await phone.key('undo'); s = await state();
+    ok('沒有尺寸可收回時再按：輪廓拿掉，並講明按重做可以拿回', s.rooms === 0 && s.keypad === null && /輪廓拿掉了.*重做/.test(s.toast), s);
+    await phone.tap('#vRedo', undefined, 500); s = await state(); ok('工具列重做：輪廓回來', s.rooms === 1 && s.values.every(v => v == null), s);
+    await phone.tap('#vRedo', undefined, 500); s = await state(); ok('再重做：3000 也回來', s.values && s.values[0] === 3000, s);
+  },
+
+  /* 畫房間→畫剖面線→看剖面→放材料→換邊、改切向、刪除、復原→重新整理後還在 */
+  async 'cut-line'(phone, ok) {
+    const plan = () => phone.eval(read.plan), sec = () => phone.eval(read.section);
+    await phone.fresh(); await phone.eval(() => __gz.switchPage('plan')); await pause(600);
+    await phone.tap('.pl-empty button', undefined, 500); await phone.drag([...L_STROKE], { gap: 12, wait: 800 });
+    for (const value of [3600, 2300, 1500, 1200]) { await phone.type(value); await phone.key('next'); }
+    await pause(900); let p = await plan();
+    ok('填四面，其餘兩面算出來：房間完成', p.rooms === 1 && JSON.stringify(p.values) === '[3600,2300,1500,1200,2100,3500]' || p.values === null, p.values);
+    await phone.tap('#app button', '剖面線'); p = await plan();
+    ok('點剖面線：提示點房間裡要切的位置', /點房間裡要切的位置/.test(p.bar), p.bar);
+    await phone.tapAt(p.inside[0], p.inside[1], 900); p = await plan();
+    ok('點房間上半部：畫出橫切的 A–A′，寬 3600，深度到最遠的牆 2350', p.cuts === 1 && p.cut.axis === 'h' && p.cut.width === 3600 && p.cut.depth === 2350 && p.cut.maxDepth === 2350, p.cut);
+    const first = p.cut;
+    await phone.tap('#app button', '看剖面', 1200); let s = await sec();
+    ok('看剖面：剖面頁的寬度來自平面', s.page === 'sec' && s.roomWidth === 3600 && /A–A/.test(s.header || ''), [s.page, s.roomWidth, s.header]);
+    await phone.tap('#ball', undefined, 400); await phone.tap('#menu button', '放材料'); await phone.tap('#menu button, #sheet button', '角材立放', 800);
+    await phone.tap('#ov .pin', undefined, 900); s = await sec(); p = await plan();
+    const placed = s.items.find(i => !i.rc), unlinked = JSON.parse(await phone.eval(() => localStorage.getItem('gz-sec') || '{"items":[]}'));
+    ok('材料存進這條剖面線，沒有動到未連平面的那張', p.cut.items.length === 1 && !unlinked.items.some(i => !i.rc), p.cut);
+    await phone.eval(() => document.activeElement && document.activeElement.blur());
+    await phone.tap('#app button', '回平面圖', 800); p = await plan(); ok('回平面圖', p.page === 'plan');
+    await phone.tap('#app button', '換邊看'); p = await plan();
+    ok('換邊看：方向反過來，材料左右對調，深度改成另一邊最遠的牆 1150', p.cut.side === -first.side && p.cut.items[0] === Math.round(3600 - placed.x - placed.w) && p.cut.depth === 1150, p.cut);
+    await phone.tap('#app button', '改直切'); p = await plan();
+    ok('改直切：寬度變成這個位置上下牆的距離 3500', p.cut.axis === 'v' && p.cut.width === 3500, p.cut);
+    await phone.tap('#app button', '改橫切'); await phone.tap('#app button', '換邊看'); p = await plan();
+    ok('改回橫切再換邊：回到原樣', p.cut.axis === 'h' && p.cut.width === 3600 && p.cut.depth === 2350 && p.cut.items[0] === Math.round(placed.x), p.cut);
+    await phone.tap('#app button', '刪除', 500); p = await plan();
+    if (p.bar && await phone.has('#bar button', '刪除')) await phone.tap('#bar button', '刪除');
+    p = await plan(); ok('刪除：平面上沒有剖面線了', p.cuts === 0, p.toast);
+    await phone.tap('#vUndo', undefined, 700); p = await plan();
+    ok('復原：剖面線和裡面的材料一起回來', p.cuts === 1 && p.cut.items.length === 1 && p.cut.width === 3600, p.cut);
+    await phone.reload(); p = await plan();
+    ok('重新整理後還在', p.cuts === 1 && p.cut.items.length === 1 && p.cut.depth === 2350, p.cut);
+  },
+
+  /* 剖面線的兩個入口：平面工具箱（不用先選房間）、剖面頁的選單 */
+  async 'cut-line-entries'(phone, ok) {
+    const tenWalls = lRoomPlan(false), room = tenWalls.rooms[0];
+    room.pts = [[0, 0], [1160, 0], [1160, 400], [1760, 400], [1760, 2400], [1160, 2400], [1160, 2800], [560, 2800], [560, 1800], [0, 1800]];
+    room.t = room.pts.map(() => 120); delete room.measure;
+    await phone.fresh({ 'gz-plan': tenWalls, 'gz-page': 'plan' });
+    let p = await phone.eval(read.plan); ok('十面牆的房間載入，還沒有剖面線', p.rooms === 1 && p.cuts === 0, p);
+    await phone.tap('#ball', undefined, 500);
+    ok('平面工具箱裡有剖面線', await phone.has('#menu button', '剖面線'));
+    await phone.tap('#menu button', '剖面線', 700); p = await phone.eval(read.plan);
+    ok('不用先選房間：直接提示點房間裡要切的位置', /點房間裡要切的位置/.test(p.bar), p.bar);
+    await phone.tapAt(p.inside[0], p.inside[1], 900); p = await phone.eval(read.plan);
+    ok('點房間裡：剖面線畫好', p.cuts === 1 && /畫好了/.test(p.toast), [p.cuts, p.toast]);
+
+    await phone.fresh({ 'gz-plan': lRoomPlan(false), 'gz-sec': section([stud(1, 0, 1270)], 2), 'gz-page': 'sec' });
+    await phone.tap('#vMat', undefined, 500);
+    const target = item(await phone.eval(read.section), 1); await phone.tapAt(target.left + 6, target.top + 8, 700);
+    const s = await phone.eval(read.section);
+    ok('剖面頁選著材料時，選單裡也有「從平面圖切剖面」', s.menu.some(x => x.includes('切剖面')), s.menu);
+    await phone.tap('#menu button', '切剖面', 800); p = await phone.eval(read.plan);
+    ok('點下去：跳到平面圖並提示點要切的位置', p.page === 'plan' && /點房間裡要切的位置/.test(p.bar), [p.page, p.bar]);
+  },
+
+  /* 重新整理後回到同一張剖面（連平面的、未連平面的都一樣） */
+  async 'reopen-section'(phone, ok) {
+    const loose = section([stud(1, 0, 1270), stud(2, 0, 300), { id: 3, k: 'core', stud: false, w: 17, h: 1220, x: 27, y: 200, fixed: false },
+      { id: 4, k: 'rc', rc: true, stud: false, w: 400, h: 500, x: 3200, y: 2300, fixed: false }, { id: 5, k: 'studH', stud: true, w: 33, h: 27, x: 1200, y: 2773, fixed: false }], 6);
+    await phone.fresh({ 'gz-plan': lRoomPlan(true), 'gz-sec': loose, 'gz-page': 'plan' });
+    const state = async () => { const s = await phone.eval(read.section); return { page: s.page, header: s.header, materials: s.items.filter(i => !i.rc).length }; };
+    const at = (await phone.eval(read.plan)).cutAt; await phone.tapAt(at[0], at[1], 700);
+    await phone.tap('#app button', '看剖面', 900); let s = await state();
+    ok('從平面打開連動的剖面 A–A′', s.page === 'sec' && /A–A/.test(s.header || ''), s);
+    await phone.reload(); s = await state();
+    ok('重新整理：還在 A–A′，裡面的材料也在', s.page === 'sec' && /A–A/.test(s.header || '') && s.materials === 1, s);
+    await phone.tap('#app [data-sc-switch]'); await phone.tap('#sheet button', '未連', 800); s = await state();
+    ok('切到未連平面的剖面', !/A–A/.test(s.header || '') && s.materials === 4, s);
+    await phone.reload(); s = await state();
+    ok('重新整理：留在未連平面的那張', s.page === 'sec' && !/A–A/.test(s.header || '') && s.materials === 4, s);
+  },
+
+  /* 我的範本：命名儲存→重新整理後有小圖→打開→改名→刪除→復原 */
+  async templates(phone, ok) {
+    const materials = [stud(1, 0, 1270), { id: 2, k: 'core', stud: false, w: 17, h: 1220, x: 27, y: 200, fixed: false }];
+    await phone.fresh({ 'gz-sec': section(materials, 3) });
+    const count = async () => (await phone.eval(read.section)).items.filter(i => !i.rc).length, store = () => phone.eval(() => localStorage.getItem('gz-tpls') || '');
+    const library = async () => { await phone.tap('#ball', undefined, 400); await phone.tap('#menu button', /^範本/, 700); };
+    await phone.tap('#ball', undefined, 400); await phone.tap('#menu button', '存成範本', 700);
+    await phone.typeInto('#sheet input', '我的牆面'); await phone.tap('#sheet button', '儲存', 800);
+    ok('命名儲存：範本存進這台手機', /我的牆面/.test(await store()));
+    await phone.tap('#ball', undefined, 400); if (!(await phone.has('#menu button', '清空畫布'))) await phone.tap('#ball', undefined, 400);
+    await phone.tap('#menu button', '清空畫布', 400); await phone.tap('#bar button', '清空', 700);
+    ok('清空畫布', await count() === 0);
+    await phone.reload(); await library();
+    ok('重新整理後範本庫看得到「我的牆面」，而且有小圖', await phone.has('#sheet button', '我的牆面') && await phone.eval(() => document.querySelectorAll('#sheet svg').length > 0));
+    await phone.tap('#sheet button', '我的牆面', 800); if (await phone.has('#sheet button', /^打開/)) await phone.tap('#sheet button', /^打開/, 800);
+    const opened = (await phone.eval(read.section)).items.filter(i => !i.rc).map(i => [i.k, i.w, i.h, i.x, i.y]);
+    ok('打開：兩支材料回到原來的位置', JSON.stringify(opened) === JSON.stringify(materials.map(i => [i.k, i.w, i.h, i.x, i.y])), opened);
+    await phone.tap('#vUndo', undefined, 500); ok('打開範本可以復原', await count() === 0);
+    await library(); await phone.tap('#sheet button', '改名');
+    await phone.typeInto('#sheet input', '客廳隔間'); await phone.tap('#sheet button', /^(儲存|確定|改名)$/, 700);
+    ok('改名', /客廳隔間/.test(await store()) && !/我的牆面/.test(await store()));
+    await phone.tap('#sheet button', '刪除', 700);
+    if (await phone.has('#bar button, #sheet button', /^刪除$/)) await phone.tap('#bar button, #sheet button', /^刪除$/);
+    ok('刪除', !/客廳隔間/.test(await store()));
+    await phone.tap('#toast button', '復原', 700); ok('從提示上的復原可以拿回來', /客廳隔間/.test(await store()));
+  }
+};
+
+/* 情境 × 視窗大小：直向手機全跑；窄螢幕（iPhone 放大顯示）與橫向跑隨機拖曳以外的全部。 */
+const RUNS = [[390, 700], [320, 568], [844, 390]].flatMap(([width, height]) => Object.keys(scenarios)
+  .filter(name => width === 390 || name !== 'no-overlap').map(name => [name, width, height]));
+
+async function main() {
+  const args = options(process.argv.slice(2)), only = args.only && args.only.split(',');
+  for (const name of only || []) assert(scenarios[name], 'Unknown scenario: ' + name + '. Available: ' + Object.keys(scenarios).join(', '));
+  const server = args.url ? null : await serve();
+  const url = args.url || 'http://127.0.0.1:' + server.address().port + APP_PATH;
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'gouzuo-touch-qa-'));
+  const results = []; let browser;
+  try {
+    browser = new PipeCDP(args.browser, profile, { network: !!args.url });
+    for (const [name, width, height] of RUNS.filter(run => !only || only.includes(run[0]))) {
+      const label = `${name} ${width}x${height}`, checks = [], phone = await Phone.open(browser, url, width, height);
+      process.stderr.write('\n' + label + '\n');
+      const ok = (text, pass, detail) => { checks.push({ text, pass: !!pass });
+        process.stderr.write((pass ? '  ok    ' : '  FAIL  ') + text + (pass || detail === undefined ? '' : '  ' + JSON.stringify(detail)) + '\n'); };
+      try { await scenarios[name](phone, ok); } catch (error) { ok('情境中斷：' + error.message.split('\n')[0], false); }
+      if (phone.errors.length) ok('頁面沒有丟出錯誤', false, phone.errors);
+      if (args.screenshots) await phone.screenshot(path.join(args.screenshots, label.replace(' ', '-') + '.png')).catch(() => {});
+      await phone.close().catch(() => {});
+      results.push({ label, checks, failed: checks.filter(check => !check.pass).length });
+    }
+  } finally {
+    if (browser) await browser.close();
+    if (server) await new Promise(resolve => server.close(resolve));
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+  const total = results.reduce((sum, run) => sum + run.checks.length, 0), failed = results.reduce((sum, run) => sum + run.failed, 0);
+  process.stderr.write(`\n${url}\n${results.length} runs, ${total} checks, ${failed} failed\n`);
+  for (const run of results.filter(run => run.failed)) process.stderr.write('  FAILED  ' + run.label + '\n');
+  if (failed || !results.length) process.exitCode = 1;
+}
+main().catch(error => { process.stderr.write(error.stack + '\n'); process.exitCode = 1; });

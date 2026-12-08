@@ -18,11 +18,9 @@ const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
-const { StringDecoder } = require('node:string_decoder');
+const { PipeCDP, pause } = require('./lib/pipe-cdp.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const VIEWPORTS = [[390, 700], [320, 700], [320, 568], [844, 390]];
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function options(argv) {
   const args = {};
@@ -87,54 +85,6 @@ function instrument() {
   assert(end > 0 && !source.slice(end + 5).trim(), 'Cannot locate app IIFE end');
   const preload = '<script>localStorage.clear();localStorage.setItem("gz-page","plan");localStorage.setItem("gz-orient","auto");localStorage.setItem("gz-hint-line","1");</script>';
   return html.replace(scripts[0][0], preload + '<script>' + source.slice(0, end) + HOOK + source.slice(end) + '</script>');
-}
-
-class PipeCDP {
-  constructor(executable, profile) {
-    this.id = 0; this.pending = new Map(); this.events = new Map(); this.buffer = ''; this.stderr = '';
-    const decoder = new StringDecoder('utf8');
-    this.child = spawn(executable, ['--headless=new', '--remote-debugging-pipe', '--no-sandbox',
-      '--disable-dev-shm-usage', '--disable-background-networking', '--disable-component-update',
-      '--disable-sync', '--disable-default-apps', '--disable-extensions', '--no-first-run',
-      '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-      '--user-data-dir=' + profile, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', 'about:blank'],
-    { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
-    this.child.stderr.on('data', b => { this.stderr = (this.stderr + b).slice(-6000); });
-    const fail = error => { for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(error); } this.pending.clear(); };
-    this.child.on('error', fail);
-    this.child.on('exit', (code, signal) => fail(Error('Browser exited: ' + code + '/' + signal + '\n' + this.stderr)));
-    this.child.stdio[4].on('data', b => {
-      this.buffer += decoder.write(b);
-      let end;
-      while ((end = this.buffer.indexOf('\0')) >= 0) {
-        const data = this.buffer.slice(0, end); this.buffer = this.buffer.slice(end + 1); if (!data) continue;
-        const message = JSON.parse(data), pending = this.pending.get(message.id);
-        if (pending) {
-          clearTimeout(pending.timer); this.pending.delete(message.id);
-          message.error ? pending.reject(Error(pending.method + ': ' + JSON.stringify(message.error))) : pending.resolve(message.result);
-        } else for (const callback of this.events.get(message.method) || []) callback(message);
-      }
-    });
-  }
-  on(event, callback) { if (!this.events.has(event)) this.events.set(event, []); this.events.get(event).push(callback); }
-  send(method, params = {}, sessionId) {
-    const id = ++this.id;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(Error('CDP timeout: ' + method)); }, 45000);
-      this.pending.set(id, { method, resolve, reject, timer });
-      this.child.stdio[3].write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0');
-    });
-  }
-  async evaluate(expression, session) {
-    const result = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, session);
-    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
-    return result.result.value;
-  }
-  async close() {
-    try { await this.send('Browser.close'); } catch (_) {}
-    if (this.child.exitCode === null && this.child.signalCode === null) await Promise.race([new Promise(resolve => this.child.once('exit', resolve)), pause(2000)]);
-    if (this.child.exitCode === null && this.child.signalCode === null) this.child.kill('SIGKILL');
-  }
 }
 
 const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.5 &&
@@ -227,7 +177,6 @@ async function main() {
         }
         await evaluate('window.__measureLayoutQA.start()');
         await capture(viewport, 'initial');
-        assert.equal(await evaluate('document.querySelector("#ppad [data-qk=undo]").disabled'), true);
         await type(3000); await key('next');
         assert.equal((await state()).values[0], 3000); assert.equal((await state()).keypad.index, 1);
         assert.equal(await evaluate('document.querySelector("#ppad [data-qk=undo]").disabled'), false);
@@ -249,7 +198,7 @@ async function main() {
         await key('undo'); assert.equal((await state()).keypad.index, 1); assert.equal((await state()).values[1], null);
         await capture(viewport, 'undo');
         await key('undo'); assert.equal((await state()).keypad.index, 0); assert.equal((await state()).undo, 1);
-        assert.equal((await state()).redo, 2); assert.equal(await evaluate('document.querySelector("#ppad [data-qk=undo]").disabled'), true);
+        assert.equal((await state()).redo, 2);
         await key('done'); assert.equal((await state()).keypad, null);
         assert.deepEqual(errors, [], 'Browser runtime errors');
       } catch (error) { report.failures.push({ viewport, error: error.stack }); }

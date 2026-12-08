@@ -44,6 +44,13 @@ node --test                                         # 合併前跑整庫
 git diff --check                                    # 空白與衝突標記檢查
 ```
 
+手機版另有兩支瀏覽器檢查，只用 Node 內建模組，需指定 Linux 上的 Chromium 執行檔（Windows 依下方瀏覽器規則，不在本機啟動）。改到手機版的操作或版面時，合併前跑一次；加 `--url <正式網址>` 可在部署後對正式站再跑一次。
+
+```bash
+node scripts/check-gouzuo-mobile-touch.cjs --browser /path/to/chrome     # 從手指操作到結果：放材料、不重疊、裁切取景、畫輪廓填尺寸、剖面線、範本；390／320／844 三種寬度
+node scripts/check-gouzuo-measure-layout.cjs --browser /path/to/chrome   # 填尺寸鍵盤在四種螢幕上的版面
+```
+
 `node --test` 使用 Node 內建測試器。`tests/test-gouzuo-dimension-output.cjs` 有一項尺寸文字點陣圖測試，乾淨環境缺少 `sharp` 會列為 skipped。用 Node 24 跑齊這項檢查的方法如下，套件裝在庫外。
 
 ```powershell
