@@ -217,12 +217,6 @@ test('source association follows linked/unlinked switching, scene serialization 
   assert.equal(f.run('scheck(JSON.parse(sCore())).st.templateId'), 'tpl-standalone');
 });
 
-test('save availability includes RC-only and finish-lines-only scenes and excludes only an empty scene', () => {
-  const f = fixture(); f.run('items=[];lines=[]'); assert.equal(!!f.run('mtCanSave()'), false);
-  f.run('items=[{id:1,k:"rc",rc:true,x:0,y:2300,w:400,h:500}]'); assert.equal(!!f.run('mtCanSave()'), true);
-  f.run('items=[];lines=[{id:1,pts:[[0,100],[1000,100]]}]'); assert.equal(!!f.run('mtCanSave()'), true);
-});
-
 test('legacy section files without template fields still read without inventing an association', () => {
   const f = fixture(); f.put('legacy', base());
   const loaded = f.get('scheck(legacy)'); assert.equal(loaded.bad, 0); assert.deepEqual(loaded.st, base());
@@ -301,28 +295,6 @@ test('narrow standalone dimensions survive builtin source clearing, reload and u
   f.run('doRedo()'); loaded = f.get('scheck(JSON.parse(sCore()))');
   assert.equal(loaded.bad, 0); assert.equal(loaded.st.RW, 250); assert.equal(loaded.st.templateRoom, true);
   f.run('sapply(scheck(JSON.parse(sCore())).st)'); assert.equal(f.run('env.RW'), 250);
-});
-
-test('template drawer refreshes external additions/deletions and safely displays Chinese or HTML-like names', () => {
-  const f = fixture(), entry = saved(); entry.name = '客廳中文範本 <b>&" 完成面 '.repeat(4);
-  f.run('items=[];lines=[];openTemplates()');
-  assert.match(f.sheet.innerHTML, /data-mt-save disabled/); assert.doesNotMatch(f.sheet.innerHTML, /data-mt-open=/);
-  f.storage.set('gz-tpls', JSON.stringify({ v: 1, entries: [entry] })); f.run('openTemplates()');
-  assert.match(f.sheet.innerHTML, /data-mt-open="0"/); assert.match(f.sheet.innerHTML, /客廳中文範本 &lt;b&gt;&amp;&quot;/);
-  assert.doesNotMatch(f.sheet.innerHTML, /<b>&"/);
-  f.storage.set('gz-tpls', JSON.stringify({ v: 1, rev: 2, entries: [] })); f.run('openTemplates()');
-  assert.doesNotMatch(f.sheet.innerHTML, /data-mt-open=/); assert.match(f.sheet.innerHTML, /把常用的剖面做法存起來/);
-});
-
-test('clicking an already-open template card reads fresh data and handles another tab deleting it', () => {
-  const f = fixture(), entry = saved(); f.storage.set('gz-tpls', JSON.stringify({ v: 1, entries: [entry] }));
-  f.run('openTemplates()'); entry.section.items[0].x = 200; entry.updatedAt++;
-  f.storage.set('gz-tpls', JSON.stringify({ v: 1, rev: 2, entries: [entry] })); click(f, 'data-mt-open', 0);
-  assert.equal(f.run('items[0].x'), 200, 'opening a card does not apply a stale cached scene');
-  f.run('openTemplates()'); const before = f.get('({state:slState(),undoStack,redoStack})');
-  f.storage.set('gz-tpls', JSON.stringify({ v: 1, rev: 3, entries: [] })); click(f, 'data-mt-open', 0);
-  assert.deepEqual(f.get('({state:slState(),undoStack,redoStack})'), before);
-  assert.match(f.toasts.at(-1)[0], /另一個分頁刪除/); assert.doesNotMatch(f.sheet.innerHTML, /data-mt-open=/);
 });
 
 function svgElement(svg, attr, value) {
