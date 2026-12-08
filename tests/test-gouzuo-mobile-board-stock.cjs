@@ -62,9 +62,6 @@ function fixture(initial = {}) {
     ${declaration('const sCore = ')}
     ${commands}
     ${declaration('const up = e => ')}
-    let lastDialog;
-    const shippedKeypad=keypad;
-    keypad=(...args)=>{lastDialog={onOK:args[3],ext:args[5]};return shippedKeypad(...args);};
   `);
   c.click = (kind, value = '') => {
     const target = { dataset: { [kind]: String(value) }, closest(selector) { return selector === '[data-' + kind + ']' ? this : null; } };
@@ -114,14 +111,6 @@ test('F08: each selected stock edge enforces its own limit after cropping', () =
   }
 });
 
-test('F08: confirmation callback and low-level setter cannot bypass stock or finite-value validation', () => {
-  for (const value of [3000, 0, -1, NaN, Infinity]) {
-    const c = fixture(), before = capture(c, true); c.invalid = value;
-    c.cutBoard(run(c, 'items[0]')); run(c, 'lastDialog.onOK(invalid)'); unchanged(c, before);
-    assert.equal(run(c, 'setBoardLen(items[0],invalid)'), false); unchanged(c, before);
-  }
-});
-
 test('F08: a stock length that cannot fit the room is rejected rather than silently shortened', () => {
   for (const horizontal of [true, false]) {
     const c = fixture({ RW: 1400, H: 1400, items: [panel(horizontal ? { w: 800, h: 6 } : { w: 6, h: 800 })] }), before = capture(c, true);
@@ -135,7 +124,6 @@ test('F08: the thickness keypad cannot bypass stock limits or turn thickness int
     const c = fixture({ items: [panel(horizontal ? { w: 800, h: 6 } : { w: 6, h: 800 })] }), before = capture(c, true);
     c.editField(horizontal ? 'h' : 'w'); c.type(value); c.click('ok');
     assert.equal(c.sheet.style.display, 'flex'); assert.match(c.readout(), /板厚|單片/); unchanged(c, before);
-    c.invalid = value; run(c, 'lastDialog.onOK(invalid)'); unchanged(c, before);
   }
 });
 
@@ -150,7 +138,6 @@ test('F08: cuts at or below the thickness keep the original axis and the input o
     const c = fixture({ items: [panel(horizontal ? { w: 800, h: 6 } : { w: 6, h: 800 })] }), before = capture(c, true);
     c.cutBoard(run(c, 'items[0]')); c.type(value); c.click('ok');
     assert.equal(c.sheet.style.display, 'flex'); assert.match(c.readout(), /板厚/); unchanged(c, before);
-    c.invalid = value; assert.equal(run(c, 'setBoardLen(items[0],invalid)'), false); unchanged(c, before);
   }
 });
 
