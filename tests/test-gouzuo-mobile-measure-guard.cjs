@@ -49,17 +49,6 @@ const assertWarning = (f, length, before, history, index) => {
   assert.equal(f.state().ppad.index, index, 'the pending entry must keep its original wall');
 };
 
-test('measurement undo is disabled before an entered dimension and cannot remove the outline', () => {
-  const f = makeL(), before = f.snapshot();
-  assert.equal(f.state().pU.length, 1, 'the outline itself already has one normal undo step');
-  assert.equal(undoButton(f).disabled, true);
-  f.key('undo');
-  assert.deepEqual(f.snapshot(), before);
-  assert.equal(f.state().pU.length, 1);
-  assert.equal(f.state().pR.length, 0);
-  assert.equal(f.state().ppad.index, 0);
-});
-
 test('measurement undo reuses consecutive history steps, selects each reverted wall and refits it', () => {
   const f = makeL(), snapshots = [f.snapshot()];
   for (const value of [3000, 1000, 2000]) { f.apply(value); snapshots.push(f.snapshot()); }
@@ -79,11 +68,12 @@ test('measurement undo reuses consecutive history steps, selects each reverted w
     assert(f.views.length > fits, 'undo must fit the restored room above the keypad');
     assert.deepEqual(f.views.at(-1)[0], f.snapshot().rooms[0], 'fit must use the restored geometry');
   }
-  assert.equal(undoButton(f).disabled, true);
+  assert.equal(undoButton(f).disabled, false);
   f.key('undo');
-  assert.deepEqual(f.snapshot(), snapshots[0]);
-  assert.equal(f.state().pU.length, 1);
-  assert.equal(f.state().pR.length, 3);
+  assert.deepEqual(f.snapshot().rooms, []);
+  assert.equal(f.state().ppad, null);
+  assert.equal(f.state().pU.length, 0);
+  assert.equal(f.state().pR.length, 4);
 });
 
 test('keypad undo and the existing redo share exactly the same history', () => {
@@ -158,15 +148,17 @@ test('loading measured dimensions does not manufacture undo history', () => {
   assert.equal(loaded.state().pR.length, 0);
 });
 
-test('measurement undo does not skip or remove an unrelated top history step', () => {
-  const f = makeL(); f.apply(3000);
-  f.run("ppush(); plan.rooms[0].name = '客廳'; psave(); pMeasureDraw()");
-  const before = f.snapshot();
-  assert.equal(undoButton(f).disabled, true);
-  f.key('undo');
-  assert.deepEqual(f.snapshot(), before);
-  assert.equal(f.state().pU.length, 3);
-  assert.equal(f.state().pR.length, 0);
+test('keypad and toolbar undo both restore the latest ordinary edit', () => {
+  for (const keypad of [true, false]) {
+    const f = makeL(); f.apply(3000); const before = f.snapshot();
+    f.run("ppush(); plan.rooms[0].name = '客廳'; psave(); pMeasureDraw()");
+    assert.equal(undoButton(f).disabled, false);
+    if (keypad) f.key('undo'); else f.run('pUndo()');
+    assert.deepEqual(f.snapshot(), before);
+    assert.equal(f.state().ppad, null);
+    assert.equal(f.state().pU.length, 2);
+    assert.equal(f.state().pR.length, 1);
+  }
 });
 
 test('measurement undo restores a linked section after its width and anchor followed the room', () => {
@@ -190,32 +182,10 @@ test('measurement undo restores a linked section after its width and anchor foll
   assert.deepEqual(f.snapshot(), changed, 'normal redo must restore the linked width with the measurement');
 });
 
-test('section material, height or axis changes cannot be undone as only a wall measurement', () => {
-  for (const change of [
-    'plan.sections[0].section.items[0].x = 200',
-    'plan.sections[0].section.H = 3000',
-    "plan.sections[0].axis = 'v'"
-  ]) {
-    const f = linkedRoom(); f.apply(3600);
-    // Keep the same top snapshot: a dimension difference is not sufficient if
-    // this transaction also changed something outside scSyncPlan's derivation.
-    f.run(change + '; scSyncPlan(); pMeasureOpen(plan.rooms[0],0)');
-    const before = f.snapshot(), history = f.state().pU.length;
-    assert.equal(undoButton(f).disabled, true, change);
-    f.key('undo');
-    assert.deepEqual(f.snapshot(), before, change);
-    assert.equal(f.state().pU.length, history, change);
-    assert.equal(f.state().pR.length, 0, change);
-  }
-});
-
-test('door offsets following a measured wall are reversible but door identity and width changes are not', () => {
-  const setup = () => {
-    const f = makeL();
-    f.run("plan.rooms[0].ops = [{ id:1, k:'door', e:0, at:1800, w:900, ref:1, hand:0, side:1 }]");
-    return f;
-  };
-  const f = setup(), before = f.snapshot(), history = f.state().pU.length;
+test('undoing a measured wall restores the door position with it', () => {
+  const f = makeL();
+  f.run("plan.rooms[0].ops = [{ id:1, k:'door', e:0, at:1800, w:900, ref:1, hand:0, side:1 }]");
+  const before = f.snapshot(), history = f.state().pU.length;
   f.apply(3600);
   assert.equal(f.snapshot().rooms[0].ops[0].at, 2400, 'the door stays 300 mm from the measured end corner');
   assert.equal(undoButton(f).disabled, false);
@@ -224,15 +194,6 @@ test('door offsets following a measured wall are reversible but door identity an
   assert.equal(f.state().ppad.index, 0);
   assert.equal(f.state().pU.length, history);
   assert.equal(f.state().pR.length, 1);
-  for (const change of ['plan.rooms[0].ops[0].id = 2', 'plan.rooms[0].ops[0].w = 1000']) {
-    const altered = setup(); altered.apply(3600); altered.run(change + '; pMeasureDraw()');
-    const snapshot = altered.snapshot(), steps = altered.state().pU.length;
-    assert.equal(undoButton(altered).disabled, true, change);
-    altered.key('undo');
-    assert.deepEqual(altered.snapshot(), snapshot, change);
-    assert.equal(altered.state().pU.length, steps, change);
-    assert.equal(altered.state().pR.length, 0, change);
-  }
 });
 
 test('a first dimension under 100 mm waits for confirmation and retype changes nothing', () => {
