@@ -69,9 +69,11 @@ test('measurement undo reuses consecutive history steps, selects each reverted w
     assert.deepEqual(f.views.at(-1)[0], f.snapshot().rooms[0], 'fit must use the restored geometry');
   }
   assert.equal(undoButton(f).disabled, false);
+  assert.doesNotMatch(f.messages.at(-1), /輪廓拿掉了/, 'undoing a dimension is not announced as removing the outline');
   f.key('undo');
   assert.deepEqual(f.snapshot().rooms, []);
   assert.equal(f.state().ppad, null);
+  assert.match(f.messages.at(-1), /輪廓拿掉了.*重做/, 'removing the outline from the keypad says so and names the way back');
   assert.equal(f.state().pU.length, 0);
   assert.equal(f.state().pR.length, 4);
 });
