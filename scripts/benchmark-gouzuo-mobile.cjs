@@ -10,11 +10,13 @@
  * This starts its own browser/profile and serves instrumented copies in memory.
  * It does not change the app, use an existing browser, add npm dependencies, or
  * write fixtures to the checkout. Only the explicitly requested JSON is saved.
- * Each sample is a fresh document, with five warmed redraws before one measured
- * redraw. A separate script immediately before/after the app measures parsing,
+ * Each sample is a fresh document, with five warmed redraws before a measured
+ * batch (section: 5 redraws; plan: 25). A separate script around the app measures parsing,
  * compilation and synchronous startup, excluding network and font loading.
  * Redraw includes app rendering and forced style/layout; painting is separately
- * checked with screenshots. CPU throttling is fixed at 4x for both versions.
+ * checked with screenshots after the DOM settles. CPU throttling is fixed at 4x.
+ * A same-source control is interleaved with both versions on every run. Each
+ * metric allows its measured control noise plus five percentage points.
  */
 
 const fs = require('node:fs');
@@ -31,9 +33,23 @@ const CPU_RATE = 4;
 const WARM_REDRAWS = 5;
 const WARM_LOADS = 5;
 const VIEWPORTS = [[390, 700], [320, 700], [844, 390]];
-const LIMIT = 1.05;
+const BASE_LIMIT_PERCENT = 5;
+const REDRAW_ITERATIONS = { sec: 5, plan: 25 };
+const LABELS = ['before', 'after', 'control'];
 const sha256 = data => crypto.createHash('sha256').update(data).digest('hex');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function sampleCount(value) {
+  if (!Number.isInteger(value) || value < 20 || value % 2) throw Error('Sample count must be an even integer of at least 20');
+  return value;
+}
+
+// Every block is symmetric in time; rotate the outer/middle/inner positions.
+function sampleOrder(block) {
+  if (!Number.isInteger(block) || block < 0) throw Error('Invalid sample block');
+  const first = LABELS.map((_, i) => LABELS[(i + block) % LABELS.length]);
+  return first.concat([...first].reverse());
+}
 
 function options(argv) {
   const args = { samples: 20 };
@@ -48,8 +64,7 @@ function options(argv) {
     args[key] = argv[++i];
   }
   for (const key of ['before', 'after', 'browser']) if (!args[key]) throw Error('Missing --' + key);
-  args.samples = Number(args.samples);
-  if (!Number.isInteger(args.samples) || args.samples < 20 || args.samples % 2) throw Error('--samples must be an even integer of at least 20');
+  args.samples = sampleCount(Number(args.samples));
   args.browser = path.resolve(args.browser);
   fs.accessSync(args.browser, fs.constants.X_OK);
   if (args.output) args.output = path.resolve(args.output);
@@ -134,30 +149,97 @@ function fixtures() {
   return { section, plan: { v: 1, rev: 1, savedAt: 1700000000000, T: 120, nextId: 11, rooms } };
 }
 
+// These helpers also run in the instrumented browser page. Keep them independent
+// of Node and app internals so their observable behavior can be tested directly.
+function measureRedrawBatch(redraw, iterations, now = () => performance.now()) {
+  if (!Number.isInteger(iterations) || iterations < 2) throw Error('A redraw batch needs at least two iterations');
+  const start = now();
+  let layout;
+  for (let i = 0; i < iterations; i++) layout = redraw();
+  const totalMs = now() - start;
+  if (!Number.isFinite(totalMs) || totalMs <= 0) throw Error('Invalid redraw batch timing');
+  return { totalMs, iterations, averageMs: totalMs / iterations, layout };
+}
+
+function readSettledDOM(root, mode) {
+  let ready = true, reason = 'DOM keeps changing';
+  if (mode === 'plan') {
+    const scale = root.querySelector('.pl-scale'), sum = root.querySelector('.pl-sum');
+    if (!scale || !sum) { ready = false; reason = 'Plan fixture is missing .pl-scale or .pl-sum'; }
+    else {
+      const expected = (sum.offsetHeight + 6) + 'px', actual = scale.style.getPropertyValue('--sb').trim();
+      ready = actual === expected;
+      if (!ready) reason = 'Plan scale --sb has not settled: ' + actual + ', expected ' + expected;
+    }
+  }
+  return { dom: root.outerHTML, ready, reason };
+}
+
+function waitForStableDOM(read, {
+  timeoutMs = 5000, requestFrame = requestAnimationFrame, cancelFrame = cancelAnimationFrame,
+  setTimer = setTimeout, clearTimer = clearTimeout,
+} = {}) {
+  return new Promise((resolve, reject) => {
+    let frame = null, timer = null, finished = false, previous, stable = 0, frames = 0;
+    let reason = 'No animation frame received';
+    const finish = error => {
+      if (finished) return;
+      finished = true;
+      if (frame !== null) cancelFrame(frame);
+      if (timer !== null) clearTimer(timer);
+      error ? reject(error) : resolve({ frames, stableFrames: stable });
+    };
+    const tick = () => {
+      frame = null;
+      if (finished) return;
+      try {
+        const current = read();
+        if (!current || typeof current.dom !== 'string') throw Error('Invalid DOM snapshot');
+        frames++;
+        stable = current.ready && current.dom === previous ? stable + 1 : 0;
+        previous = current.dom;
+        reason = current.ready ? 'DOM keeps changing' : current.reason;
+        if (stable >= 2) return finish();
+        frame = requestFrame(tick);
+      } catch (error) { finish(error); }
+    };
+    // One real timer covers the whole wait, including a suspended rAF stream.
+    timer = setTimer(() => finish(Error('DOM did not settle within ' + timeoutMs + ' ms: ' + reason)), timeoutMs);
+    frame = requestFrame(tick);
+  });
+}
+
 // This string is injected INSIDE the app IIFE, only in the HTTP response. It
 // neither changes window.__gz / window.__gzPlan nor modifies the saved sources.
 const HOOK = `
+const __gzMeasureRedrawBatch = ${measureRedrawBatch.toString()};
+const __gzReadSettledDOM = ${readSettledDOM.toString()};
+const __gzWaitForStableDOM = ${waitForStableDOM.toString()};
 window.__gzBenchmark = {
-  async ready() {
-    await document.fonts.ready;
-    while (typeof pBoot !== 'undefined' && pBoot) await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-  },
   async prepare() {
-    await this.ready();
+    await this.settle();
     if (page === 'plan') pfitAll(false); else fitAll(false);
-    await this.ready();
+    await this.settle();
     for (let i = 0; i < ${WARM_REDRAWS}; i++) this.redraw();
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
+    await this.settle();
   },
   redraw() {
-    const start = performance.now();
     if (page === 'plan') prender(); else render();
     const rect = (page === 'plan' ? pov : ov).getBoundingClientRect();
     const height = document.body.offsetHeight;
-    return { ms: performance.now() - start, layout: [rect.width, rect.height, height] };
+    return [rect.width, rect.height, height];
+  },
+  redrawBatch() {
+    return __gzMeasureRedrawBatch(() => this.redraw(), page === 'plan' ? ${REDRAW_ITERATIONS.plan} : ${REDRAW_ITERATIONS.sec});
+  },
+  settle() {
+    return __gzWaitForStableDOM(() => {
+      const snapshot = __gzReadSettledDOM(app, page);
+      if (document.fonts.status !== 'loaded' || typeof pBoot !== 'undefined' && pBoot) {
+        snapshot.ready = false; snapshot.reason = 'App boot or fonts have not finished';
+      }
+      return snapshot;
+    });
   },
   signature(visual) {
     const api = object => Object.keys(object).sort().map(key => {
@@ -292,33 +374,65 @@ function median(values) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function timing(before, after, field) {
-  const a = before.map(row => row[field]), b = after.map(row => row[field]);
-  const ma = median(a), mb = median(b);
-  return { beforeMedianMs: ma, afterMedianMs: mb, ratio: mb / ma,
-    changePercent: (mb / ma - 1) * 100, limitRatio: LIMIT, pass: ma > 0 && mb / ma <= LIMIT };
+function timing(before, after, control, field, expectedSamples = before.length) {
+  sampleCount(expectedSamples);
+  const groups = { before, after, control };
+  const medians = {};
+  for (const [label, rows] of Object.entries(groups)) {
+    if (!Array.isArray(rows) || rows.length !== expectedSamples) throw Error(label + ' has incomplete ' + field + ' samples');
+    const values = rows.map(row => row && row[field]);
+    if (values.some(value => !Number.isFinite(value) || value <= 0)) throw Error(label + ' has invalid ' + field + ' timing');
+    medians[label] = median(values);
+  }
+  const ma = medians.before, mb = medians.after, mc = medians.control;
+  const ratio = mb / ma, controlRatio = mc / ma;
+  if (!Number.isFinite(ratio) || !Number.isFinite(controlRatio)) throw Error('Invalid timing ratio for ' + field);
+  const controlChangePercent = (controlRatio - 1) * 100, noisePercent = Math.abs(controlChangePercent);
+  const limitPercent = noisePercent + BASE_LIMIT_PERCENT, limitRatio = 1 + limitPercent / 100;
+  return { beforeMedianMs: ma, afterMedianMs: mb, controlMedianMs: mc,
+    samplesPerLabel: expectedSamples, ratio, changePercent: (ratio - 1) * 100,
+    controlRatio, controlChangePercent, noisePercent, baseLimitPercent: BASE_LIMIT_PERCENT,
+    limitPercent, limitRatio, pass: ratio <= limitRatio };
+}
+
+function signatureDifferences(before, after) {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+}
+
+function differenceExcerpt(before, after) {
+  if (typeof before !== 'string' || typeof after !== 'string') return null;
+  let offset = 0;
+  while (offset < Math.min(before.length, after.length) && before[offset] === after[offset]) offset++;
+  return { offset, beforeLength: before.length, afterLength: after.length,
+    before: before.slice(Math.max(0, offset - 60), offset + 180),
+    after: after.slice(Math.max(0, offset - 60), offset + 180) };
 }
 
 async function main() {
   const args = options(process.argv.slice(2));
   const versions = { before: source(args.before), after: source(args.after) };
+  versions.control = versions.before; // The control is the exact same source, not another ref lookup.
   const fixture = fixtures();
   const responses = new Map();
   for (const [label, src] of Object.entries(versions)) for (const mode of ['sec', 'plan']) {
     responses.set('/' + label + '/' + mode + '/index.html', instrument(src, fixture, mode));
   }
   const report = {
-    schema: 1, createdAt: new Date().toISOString(),
+    schema: 2, createdAt: new Date().toISOString(),
     methodology: {
       samplesPerPageAndVersion: args.samples, viewport: VIEWPORTS[0], validationViewports: VIEWPORTS,
       cpuThrottlingRate: CPU_RATE, warmupLoadsPerPageAndVersion: WARM_LOADS,
-      warmupRedrawsPerLoad: WARM_REDRAWS, order: 'ABBA (before, after, after, before)',
+      warmupRedrawsPerLoad: WARM_REDRAWS, redrawIterationsPerSample: REDRAW_ITERATIONS,
+      order: 'B A C C A B; A C B B C A; C B A A B C (B=before, A=after, C=control); repeat',
+      control: 'The before source object is reused exactly. Every block interleaves all three labels.',
       load: 'Separate scripts bracket parse/compile/synchronous app initialization; network and fonts excluded. Fresh document, warm browser process.',
-      redraw: 'One render()/prender() plus forced style/layout after five warmup redraws. Painting checked separately by PNG hashes.',
-      fonts: 'Await document.fonts.ready, completed plan boot, and two animation frames before fitting and before measurement.',
-      signatures: 'Loaded data, serialized app DOM/SVG and public debug descriptors on every sample; computed styles/geometry and screenshots at all three viewports. Only APP_VERSION text normalized.',
+      redraw: 'Time the whole fixed batch, forcing style/layout after every render()/prender(), then divide by iterations. DOM settling and painting checks are outside the timed batch.',
+      fonts: 'Wait for loaded fonts, completed plan boot and stable DOM before fitting and measurement.',
+      signatures: 'Complete app.outerHTML must stay unchanged across two consecutive frame intervals. Plan scale --sb must equal .pl-sum height + 6. One 5-second timer bounds each wait, even without animation frames. No nodes are excluded. Data/DOM/SVG/debug checked on every sample; geometry/screenshots checked at all three viewports. Only APP_VERSION text normalized.',
       lineCounting: 'Unicode code points per line; terminal empty line excluded.',
-      performanceLimitRatio: LIMIT,
+      baseLimitPercent: BASE_LIMIT_PERCENT,
+      performanceRule: 'Candidate percent change <= abs(controlMedian / beforeMedian - 1) * 100 + 5 percentage points, independently per page/metric. Signature failures are unconditional.',
     },
     environment: { node: process.version, platform: process.platform, arch: process.arch,
       os: os.type() + ' ' + os.release(), cpuModel: os.cpus()[0]?.model, logicalCpus: os.cpus().length,
@@ -326,8 +440,8 @@ async function main() {
     fixtures: { sha256: sha256(JSON.stringify(fixture)), sectionMaterials: 200, sectionLines: 2,
       planRooms: 10, roomShapes: { rectangle: 5, L: 5 }, data: fixture },
     sources: Object.fromEntries(Object.entries(versions).map(([key, src]) => [key, src.metadata])),
-    samples: { sec: { before: [], after: [] }, plan: { before: [], after: [] } },
-    validations: [], failures: [],
+    samples: { sec: { before: [], after: [], control: [] }, plan: { before: [], after: [], control: [] } },
+    validations: [], signatureMismatches: [], failures: [],
   };
   const server = http.createServer((request, response) => {
     const html = responses.get(new URL(request.url, 'http://127.0.0.1').pathname);
@@ -392,13 +506,17 @@ async function main() {
       }
       if (!ready) throw Error('App did not finish booting: ' + errors.join('\n'));
       await browser.evaluate('window.__gzBenchmark.prepare()', session);
-      const measured = await browser.evaluate(`(() => {
-        const draw = window.__gzBenchmark.redraw();
-        return { loadMs: window.__gzBenchmarkLoadMs, redrawMs: draw.ms, layout: draw.layout,
+      const measured = await browser.evaluate(`(async () => {
+        const draw = window.__gzBenchmark.redrawBatch();
+        await window.__gzBenchmark.settle();
+        return { loadMs: window.__gzBenchmarkLoadMs, redrawMs: draw.averageMs,
+          redrawTotalMs: draw.totalMs, redrawIterations: draw.iterations, layout: draw.layout,
           signature: window.__gzBenchmark.signature(${visual}) };
       })()`, session);
       if (errors.length) throw Error('Browser error: ' + errors.join('\n'));
-      if (!(measured.loadMs > 0) || !(measured.redrawMs > 0)) throw Error('Invalid measured timing');
+      if (![measured.loadMs, measured.redrawMs, measured.redrawTotalMs].every(value => Number.isFinite(value) && value > 0)) {
+        throw Error('Invalid measured timing');
+      }
       const fingerprint = signature(measured.signature);
       if (fingerprint.page !== mode) throw Error('Wrong page loaded: ' + fingerprint.page);
       if (visual) {
@@ -406,26 +524,33 @@ async function main() {
         fingerprint.screenshot = sha256(Buffer.from(shot.data, 'base64'));
       }
       return { sample: run, loadMs: measured.loadMs, redrawMs: measured.redrawMs,
-        layout: measured.layout, signature: fingerprint };
+        redrawTotalMs: measured.redrawTotalMs, redrawIterations: measured.redrawIterations,
+        layout: measured.layout, signature: fingerprint, rawSignature: measured.signature };
     }
 
     for (const mode of ['sec', 'plan']) {
-      process.stderr.write('Warming ' + mode + ': ' + WARM_LOADS + ' loads per version\n');
+      process.stderr.write('Warming ' + mode + ': ' + WARM_LOADS + ' loads per label (including same-source control)\n');
       for (let i = 0; i < WARM_LOADS; i++) {
-        const order = i % 2 ? ['after', 'before'] : ['before', 'after'];
+        const order = sampleOrder(i).slice(0, LABELS.length);
         for (const label of order) await load(label, mode, VIEWPORTS[0]);
       }
+      let reference;
       for (let block = 0; block < args.samples / 2; block++) {
-        for (const label of ['before', 'after', 'after', 'before']) {
-          const row = await load(label, mode, VIEWPORTS[0]);
+        for (const label of sampleOrder(block)) {
+          const { rawSignature, ...row } = await load(label, mode, VIEWPORTS[0]);
+          if (!reference) reference = { row, rawSignature };
+          const changes = signatureDifferences(reference.row.signature, row.signature);
+          if (changes.length) {
+            report.failures.push(mode + ': ' + label + ' sample ' + row.sample + ' ' + changes.join('/') + ' signature differs');
+            // A short first-difference excerpt identifies timing-dependent nodes
+            // without storing the complete DOM for every sample in the report.
+            report.signatureMismatches.push({ page: mode, label, sample: row.sample,
+              referenceSample: reference.row.sample, differences: changes,
+              excerpts: Object.fromEntries(changes.map(key => [key, differenceExcerpt(reference.rawSignature[key], rawSignature[key])])) });
+          }
           report.samples[mode][label].push(row);
         }
-        process.stderr.write('Measured ' + mode + ': ' + (block + 1) * 2 + '/' + args.samples + ' per version\n');
-      }
-      const all = [...report.samples[mode].before, ...report.samples[mode].after];
-      const first = JSON.stringify(all[0].signature);
-      for (const row of all) if (JSON.stringify(row.signature) !== first) {
-        report.failures.push(mode + ': sample ' + row.sample + ' data/DOM/SVG/debug signature differs');
+        process.stderr.write('Measured ' + mode + ': ' + (block + 1) * 2 + '/' + args.samples + ' per label\n');
       }
     }
 
@@ -433,7 +558,7 @@ async function main() {
       process.stderr.write('Validating ' + mode + ' ' + viewport.join('x') + '\n');
       const before = await load('before', mode, viewport, true);
       const after = await load('after', mode, viewport, true);
-      const changes = Object.keys(before.signature).filter(key => JSON.stringify(before.signature[key]) !== JSON.stringify(after.signature[key]));
+      const changes = signatureDifferences(before.signature, after.signature);
       report.validations.push({ viewport, page: mode, before: before.signature, after: after.signature,
         differences: changes, pass: changes.length === 0 });
       if (changes.length) report.failures.push(mode + ' ' + viewport.join('x') + ': ' + changes.join(', ') + ' differs');
@@ -442,9 +567,10 @@ async function main() {
     for (const mode of ['sec', 'plan']) {
       report.performance[mode] = {};
       for (const field of ['loadMs', 'redrawMs']) {
-        const result = timing(report.samples[mode].before, report.samples[mode].after, field);
+        const result = timing(report.samples[mode].before, report.samples[mode].after, report.samples[mode].control, field, args.samples);
         report.performance[mode][field] = result;
-        if (!result.pass) report.failures.push(mode + ' ' + field + ': ' + result.changePercent.toFixed(2) + '% exceeds 5%');
+        if (!result.pass) report.failures.push(mode + ' ' + field + ': ' + result.changePercent.toFixed(2)
+          + '% exceeds control noise ' + result.noisePercent.toFixed(2) + '% + 5 percentage points (' + result.limitPercent.toFixed(2) + '%)');
       }
     }
   } catch (error) {
@@ -465,4 +591,6 @@ async function main() {
   if (!report.pass) process.exitCode = 1;
 }
 
-main().catch(error => { process.stderr.write(error.stack + '\n'); process.exitCode = 1; });
+module.exports = { options, sampleCount, sampleOrder, timing, measureRedrawBatch, readSettledDOM,
+  waitForStableDOM, signature, signatureDifferences, differenceExcerpt, HOOK, instrument, source, fixtures, PipeCDP };
+if (require.main === module) main().catch(error => { process.stderr.write(error.stack + '\n'); process.exitCode = 1; });
