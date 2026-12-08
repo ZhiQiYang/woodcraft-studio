@@ -26,7 +26,7 @@ function declaration(prefix) {
 }
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const history = section('const snapshot = ', '/* ---------- 畫面');
-const commands = ['keypad', 'cutBoard', 'cutNote', 'editField', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
+const commands = ['slState', 'keypad', 'cutBoard', 'cutNote', 'editField', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
   .map(name => declaration('function ' + name + '(')).join('\n');
 const run = (c, code) => vm.runInContext(code, c);
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -47,7 +47,7 @@ function fixture(initial = {}) {
   };
   c.closeSheet = quiet => { sheet.style.display = 'none'; if (!quiet) c.dialog.onCancel?.(); };
   run(c, `
-    const env={room:input.room,RW:input.RW}; let H=input.H;
+    const env={room:input.room,RW:input.RW}; let H=input.H,slActiveId=null,sdDepth=null,mtSourceId=null,mtRoomBounds=false;
     let items=input.items,lines=input.lines,nextId=20,sel=items[0]?.id ?? null,selL=null,mode=null;
     let undoStack=[],redoStack=[],view={s:1,ox:0,oy:6000},kpKey=null,g=null,lastUp=0;
     const pts=new Map(),NF=new Intl.NumberFormat('en-US'),fmt=n=>NF.format(Math.round(n));

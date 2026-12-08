@@ -100,7 +100,7 @@ function fixture(storage = new Map()) {
     openMaterials() {}, startLine() {}, openRoom() {}, sdOpenBill() {}, openOrient() {}, secClear() {}, switchPage() {},
     slLinked: () => null, scOverflow: () => false, pUndo() { effects.push('planUndo'); },
   });
-  const declarations = ['esc', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext',
+  const declarations = ['slState', 'esc', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext',
     'mtCanSave', 'mtSourceEntry', 'mtCapture', 'mtAdapt', 'mtApply', 'mtThumb', 'mtNameDialog', 'mtSaved', 'mtSaveDialog', 'mtUpdateCurrent',
     'mtOpenEntry', 'mtRenameDialog', 'mtDeleteEntry', 'stud', 'TPLS', 'thumb', 'openTemplates', 'openSheet', 'closeSheet', 'openMenu', 'openGlobalTools',
     'toast', 'toastOff', 'toastAside', 'scEligible', 'pMeasurePending',

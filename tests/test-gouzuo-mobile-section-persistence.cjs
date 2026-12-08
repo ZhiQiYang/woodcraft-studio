@@ -21,17 +21,20 @@ const begin = script.indexOf('/* ---------- 剖面連動存檔 ---------- */');
 const end = script.indexOf('/* ---------- 剖面連動存檔結束 ---------- */', begin);
 assert(begin > 0 && end > begin);
 const block = script.slice(begin, end);
+const geometry = script.slice(script.indexOf('/* ---------- 剖面線幾何 ---------- */'),
+  script.indexOf('/* ---------- 剖面線幾何結束 ---------- */'));
 const plain = o => JSON.parse(JSON.stringify(o));
 const scene = (id = 1, RW = 4000) => ({ H: 2800, RW, nextId: id + 1, items: [{ id, k: 'cal', x: 100, y: 100, w: 600, h: 9, fixed: false, stud: false }], lines: [] });
 const cut = (id = 1, extra = {}) => ({ id, label: String.fromCharCode(64 + id), rid: 1, axis: 'h', side: 1, at: [2000, 1200], section: scene(10 + id), ...extra });
 const room = () => ({ id: 1, name: '客廳', closed: true, pts: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], t: [120, 120, 120, 120], ops: [] });
 
-function fixture() {
-  const storage = new Map(), writes = [], timers = new Map(), notes = new Map(), toasts = []; let tid = 0;
+function fixture(storage = new Map()) {
+  const writes = [], timers = new Map(), notes = new Map(), toasts = []; let tid = 0;
   const ctx = vm.createContext({
     console, storage, writes, notes, toasts, seed: { legacy: scene(1, 3600), plan: { v: 1, T: 120, nextId: 2, nextSectionId: 3, rooms: [room()], sections: [cut(), cut(2, { axis: 'v' })] } },
     setTimeout(fn) { const id = ++tid; timers.set(id, fn); return id; }, clearTimeout(id) { timers.delete(id); },
     lsGet: key => storage.get(key) ?? null, stPut(key, value) { storage.set(key, value); writes.push({ key, value }); return true; },
+    localStorage: { getItem: key => storage.get(key) ?? null },
     pjson: value => { try { return JSON.parse(value); } catch (_) { return null; } },
     pnum: value => typeof value === 'number' && Number.isFinite(value), pinR: (value, cap) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= cap,
     matOf: k => k === 'cal' || k === 'studH' ? { name: k } : null, SPECS: {},
@@ -45,22 +48,23 @@ function fixture() {
     pcheck: o => ({ plan: o, bad: 0 }),
     showBar(text, actions) { ctx.confirmation = { text, actions }; ctx.bar.style.display = 'flex'; },
   });
-  const declarations = ['sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'sclean', 'pclean', 'sEmpty', 'pkeepPrev'];
-  const functions = ['scheck', 'sapply', 'sload', 'ssave', 'ssaveNow', 'sput', 'sext', 'stheirs', 'sforce', 'ppush', 'punpush', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pput', 'pextSaved', 'pkeepThen', 'pClear', 'papply', 'gPush', 'gBack', 'flushAll'];
+  const declarations = ['proom', 'MT_KEY', 'mtFail', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'sclean', 'pclean', 'sEmpty', 'pkeepPrev'];
+  const functions = ['pMeasurePending', 'scEligible', 'scSyncPlan', 'mtReadRaw', 'mtRead', 'mtIOCurrent', 'pload', 'pbakMigrate', 'scheck', 'sapply', 'sload', 'ssave', 'ssaveNow', 'sput', 'sext', 'stheirs', 'sforce', 'ppush', 'punpush', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pput', 'pextSaved', 'pkeepThen', 'pClear', 'papply', 'gPush', 'gBack', 'flushAll'];
   vm.runInContext(`
-    const SKEY='gz-sec',PKEY='gz-plan',PREV='gz-plan-prev';
+    const SKEY='gz-sec',PKEY='gz-plan',PREV='gz-plan-prev',BAKS='gz-plan-baks';
     let H=seed.legacy.H,items=seed.legacy.items,lines=seed.legacy.lines,nextId=seed.legacy.nextId,env={RW:seed.legacy.RW,room:false};
-    let sel=null,selL=null,mode=null,g=null,undoStack=[],redoStack=[];
+    let sel=null,selL=null,mode=null,g=null,undoStack=[],redoStack=[],sdDepth=null,mtSourceId=null,mtRoomBounds=false;
     const pts=new Map();let page='sec';
     let plan=seed.plan,pU=[],pR=[],pK=null,psel=null,pdraw=null,ppad=null,pstart=null,PG=null,ptrace=null,povSeen=null;
     let pdirty=false,psaveT=0,pRO=false,pLastRaw=null,pRevN=0,sRO=false,sLast=null,sRaw=null,sRev=0,sT=0;
     const svFail={s:'',p:''};
     const render=()=>ssave(),fitHome=()=>render(),fitAll=()=>render();
     const switchPage=to=>{page=to;};
+    ${geometry}
     ${block}
     ${declarations.map(n => shipped(n, 'const')).join('\n')}
     ${functions.map(n => shipped(n)).join('\n')}
-    sLast=sCore();
+    scSyncPlan();sLast=sCore();
   `, ctx);
   const run = s => vm.runInContext(s, ctx);
   const get = s => plain(run(s));
@@ -69,12 +73,10 @@ function fixture() {
 }
 
 function integrated() {
-  const f = fixture(), a = script.indexOf('/* ---------- 剖面線幾何 ---------- */'), b = script.indexOf('/* ---------- 剖面線幾何結束 ---------- */', a);
-  assert(a >= 0 && b > a);
-  Object.assign(f.ctx, { pMeasurePending: () => false, scFit() {}, pask() {}, fmt: n => String(Math.round(n)) });
-  f.run(`let scPlacing=null,scAxis='h',pview={s:1,ox:0,oy:0};const proom=id=>plan.rooms.find(r=>r.id===id);${script.slice(a, b)}
-    ${['scEligible', 'scGet', 'scName', 'scSyncPlan', 'scPlace', 'scLetter', 'scChange', 'scFlip', 'scRotate', 'scDelete', 'scOverflow', 'scDragBegin', 'scDrag'].map(n => shipped(n)).join('\n')}
-    scSyncPlan();`);
+  const f = fixture();
+  Object.assign(f.ctx, { scFit() {}, pask() {}, fmt: n => String(Math.round(n)) });
+  f.run(`let scPlacing=null,scAxis='h',pview={s:1,ox:0,oy:0};
+    ${['scGet', 'scName', 'scPlace', 'scLetter', 'scChange', 'scFlip', 'scRotate', 'scDelete', 'scOverflow', 'scDragBegin', 'scDrag'].map(n => shipped(n)).join('\n')}`);
   return f;
 }
 
@@ -92,6 +94,8 @@ test('linked edits save to plan while gz-sec and exported legacy remain unchange
   assert.equal(JSON.parse(f.storage.get('gz-plan')).sections[0].section.items[0].x, 900);
   assert.equal(f.storage.has('gz-sec'), false); assert.deepEqual(JSON.parse(f.run('sCore()')), legacy);
   f.run('slSelect(2)'); assert.equal(f.run('items[0].id'), 12); assert.equal(f.run('plan.sections[0].section.items[0].x'), 900);
+  const reloaded = fixture(f.storage); reloaded.run('sload();pload()');
+  assert.deepEqual(reloaded.get('slState()'), f.get('slState()'));
   f.run('slSelect(null)'); assert.deepEqual(f.get('slState()'), legacy); assert.equal(f.run('env.room'), false);
 });
 
@@ -142,7 +146,8 @@ test('plan sync treats active linked edits, gestures and drawers as conflicts', 
 });
 
 test('loading a remote plan refreshes the active drawing without committing stale runtime back', () => {
-  const f = fixture(); f.run('slSelect(1)'); f.ctx.remote = f.get('plan'); f.ctx.remote.sections[0].section.RW = 2400; f.ctx.remote.sections[0].section.items[0].x = 2100;
+  const f = fixture(); f.run('slSelect(1)'); f.ctx.remote = f.get('plan');
+  f.ctx.remote.rooms[0].pts[1][0] = f.ctx.remote.rooms[0].pts[2][0] = 2400; f.ctx.remote.sections[0].section.items[0].x = 2100;
   f.run('pput(remote,JSON.stringify(remote),true)'); assert.equal(f.run('env.RW'), 2400); assert.equal(f.run('items[0].x'), 2100);
   assert.equal(f.run('plan.sections[0].section.items[0].x'), 2100); assert.equal(f.run('slPending()'), false);
   f.run('doUndo()'); assert.equal(f.run('env.RW'), 4000); assert.equal(f.run('items[0].x'), 100);

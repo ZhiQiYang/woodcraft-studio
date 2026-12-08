@@ -32,7 +32,7 @@ function shippedFunction(name, optional = false) {
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
-const commands = ['roomTry', 'segTry', 'rotate', 'setRoom', 'editSeg']
+const commands = ['slState', 'roomTry', 'segTry', 'rotate', 'setRoom', 'editSeg']
   .map(name => shippedFunction(name, name === 'roomTry' || name === 'segTry')).join('\n');
 const run = (c, code) => vm.runInContext(code, c);
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -47,7 +47,7 @@ function fixture(initial = {}) {
     c.dialog = { title, init, presets, onOK, onCancel, ext };
   };
   run(c, `
-    const env = {room:true,RW:input.RW}; let H=input.H, slActiveId=null;
+    const env = {room:true,RW:input.RW}; let H=input.H, slActiveId=null, sdDepth=null, mtSourceId=null, mtRoomBounds=false;
     let items=input.items, lines=input.lines, nextId=20;
     let sel=items[0]?.id ?? null, selL=lines[0]?.id ?? null, mode=null;
     let undoStack=[], redoStack=[];

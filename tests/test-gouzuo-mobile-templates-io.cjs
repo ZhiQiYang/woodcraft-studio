@@ -43,7 +43,7 @@ const file = (templates, id = 2) => ({ app: 'gouzuo', kind: 'plan', v: 1, savedA
 function fixture() {
   const storage = new Map(), writes = [], messages = [], failures = new Set();
   const ctx = vm.createContext({
-    console, seed: { plan: planData(), sec: scene() }, storage, writes, messages,
+    console, seed: { plan: planData(), sec: scene() }, storage, writes, messages, mtRoomBounds: false,
     localStorage: {
       getItem: key => storage.get(key) ?? null,
       setItem(key, value) { if (failures.has(key)) { const error = Error('full'); error.name = 'QuotaExceededError'; throw error; } storage.set(key, value); writes.push({ key, value }); },
