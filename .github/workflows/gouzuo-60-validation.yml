@@ -1,0 +1,41 @@
+name: Isolated Gouzuo validation
+on:
+  push:
+    branches: [codex/gouzuo-60-validation-20261208]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check exact source
+        run: |
+          test "$(git rev-parse HEAD^)" = "f6bfb29139bc0e52606fead9fe28d38065066ec2"
+          git diff --exit-code f6bfb29139bc0e52606fead9fe28d38065066ec2 HEAD -- public scripts tests tools.json
+          git diff --check 805cae791811fa31ef307a0d1c8e5da68d043d8a f6bfb29139bc0e52606fead9fe28d38065066ec2
+          node --version
+          google-chrome --version
+          node scripts/render-home.mjs
+          git diff --exit-code -- public/index.html
+      - name: Existing tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/woodcraft-qa" --no-save --package-lock=false sharp@0.35.2
+          NODE_PATH="$RUNNER_TEMP/woodcraft-qa/node_modules" node --test --test-concurrency=1
+          node scripts/export-gouzuo-agent-contract.cjs --check
+      - name: Existing benchmark, unchanged
+        run: |
+          node scripts/benchmark-gouzuo-mobile.cjs --before 805cae791811fa31ef307a0d1c8e5da68d043d8a --after f6bfb29139bc0e52606fead9fe28d38065066ec2 --browser "$(command -v google-chrome)" --samples 20 --output "$RUNNER_TEMP/gouzuo-benchmark.json"
+      - name: Read complete benchmark report
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/gouzuo-benchmark.json"; then
+            cat "$RUNNER_TEMP/gouzuo-benchmark.json"
+          fi
