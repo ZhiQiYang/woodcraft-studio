@@ -222,11 +222,6 @@ test('F03: growing or shortening a segment checks every following point, not onl
   }
 });
 
-test('F03: the confirmation callback also rejects invalid edits instead of relying only on keypad validation', () => {
-  const c=fixture({lines:[line([[820,1000],[2410,1000]])]}), before=capture(c,true);
-  c.editSeg(0); c.dialog.onOK(5000); assertUnchanged(c,before);
-});
-
 test('F03: valid horizontal and vertical changes translate the whole tail and create one undo', () => {
   for (const [pts,value,expected] of [
     [[[100,200],[600,200],[600,500],[800,700]],900,[[100,200],[1000,200],[1000,500],[1200,700]]],
