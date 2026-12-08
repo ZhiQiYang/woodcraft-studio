@@ -76,7 +76,7 @@ function fixture(rooms = [room(), room(2, 5000)]) {
   const geometry = html.slice(html.indexOf('/* ---------- 剖面線幾何 ---------- */'), html.indexOf('/* ---------- 剖面線幾何結束 ---------- */'));
   vm.runInContext(`const proom=id=>plan.rooms.find(r=>r.id===id);
     ${geometry}
-    ${['pA', 'pMeasurePending', 'scEligible', 'scGet', 'scSelected', 'scName', 'scLetter', 'scStart', 'scPlace', 'scAction', 'pAct',
+    ${['pA', 'pMeasurePending', 'scEligible', 'scGet', 'scSelected', 'scName', 'slLabel', 'scStart', 'scPlace', 'scAction', 'pAct',
       'pMenuContent', 'openPlanMenu', 'openMenu', 'switchPage', 'pKey'].map(name => shipped(name)).join('\n')}`, context);
   const run = source => vm.runInContext(source, context), get = source => plain(run(source));
   const state = () => get('({plan,items,lines,env,H,nextId,undoStack,redoStack})');

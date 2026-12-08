@@ -62,7 +62,7 @@ function fixture(options = {}) {
     },
     $: selector => nodes[selector] || null,
   });
-  const declarations = ['snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'mk', 'maxX', 'hit2', 'overlaps', 'repDir', 'sheetInset', 'OUT_X'];
+  const declarations = ['snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'mk', 'maxX', 'hit2', 'overlaps', 'repDir', 'sheetInset', 'OUT_X', 'pnum'];
   vm.runInContext(`
     let items=seed.items,lines=[],nextId=20,sel=items[0]?.id??null,selL=null,mode=null;
     let H=seed.H,env={room:true,RW:seed.RW},sdDepth=seed.depth,undoStack=[],redoStack=[];

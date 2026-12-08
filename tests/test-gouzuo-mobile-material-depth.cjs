@@ -9,10 +9,11 @@ const html = fs.readFileSync(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__
 const geometryStart = '/* ---------- 剖面線幾何 ---------- */', geometryEnd = '/* ---------- 剖面線幾何結束 ---------- */';
 const start = '/* ---------- 材料深度與用料：純計算 ---------- */', end = '/* ---------- 材料深度與用料：純計算結束 ---------- */';
 const geometry = html.slice(html.indexOf(geometryStart), html.indexOf(geometryEnd) + geometryEnd.length);
+const numbers = html.match(/^const pnum = [^\n]+/m)[0];
 const source = process.env.GOUZUO_MATERIAL_DEPTH_SNIPPET ? fs.readFileSync(process.env.GOUZUO_MATERIAL_DEPTH_SNIPPET, 'utf8') : html.slice(html.indexOf(start), html.indexOf(end) + end.length);
 assert(geometry.startsWith(geometryStart) && geometry.includes(geometryEnd), 'the shipped section geometry must be loaded');
 assert(source.startsWith(start) && source.includes(end), 'the shipped material-depth calculation must be loaded');
-const api = vm.runInNewContext(geometry + '\n' + source + '\n({ scCreate, scGeometry, sdProfile, sdResolve, sdValidate, sdDefaultSize, sdBill });');
+const api = vm.runInNewContext(numbers + '\n' + geometry + '\n' + source + '\n({ scCreate, scGeometry, sdProfile, sdResolve, sdValidate, sdDefaultSize, sdBill });');
 const plain = x => JSON.parse(JSON.stringify(x));
 const near = (a, b, eps = 1e-7) => assert(Math.abs(a - b) <= eps, `${a} differs from ${b}`);
 function freeze(o) { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; }

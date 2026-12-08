@@ -52,7 +52,7 @@ function fixture() {
     pcheck: o => ({ plan: o, bad: 0 }),
     showBar(text, actions) { ctx.confirmation = { text, actions }; ctx.bar.style.display = 'flex'; },
   });
-  const declarations = ['proom', 'MT_KEY', 'mtFail', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'sclean', 'pclean', 'sEmpty', 'pkeepPrev'];
+  const declarations = ['proom', 'MT_KEY', 'mtFail', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'sclean', 'pclean', 'sEmpty', 'pkeepPrev', 'mtCopy'];
   const functions = ['pMeasurePending', 'scEligible', 'scSyncPlan', 'mtReadRaw', 'mtRead', 'mtIOCurrent', 'scheck', 'sapply', 'sload', 'ssave', 'ssaveNow', 'sput', 'sext', 'stheirs', 'sforce', 'ppush', 'punpush', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pput', 'pextSaved', 'pkeepThen', 'pClear', 'papply', 'gPush', 'gBack', 'flushAll', 'secClear'];
   vm.runInContext(`
     const SKEY='gz-sec',PKEY='gz-plan',PREV='gz-plan-prev';

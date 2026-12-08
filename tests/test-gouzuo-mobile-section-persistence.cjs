@@ -48,7 +48,7 @@ function fixture(storage = new Map()) {
     pcheck: o => ({ plan: o, bad: 0 }),
     showBar(text, actions) { ctx.confirmation = { text, actions }; ctx.bar.style.display = 'flex'; },
   });
-  const declarations = ['proom', 'MT_KEY', 'mtFail', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'sclean', 'pclean', 'sEmpty', 'pkeepPrev'];
+  const declarations = ['proom', 'MT_KEY', 'mtFail', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'sclean', 'pclean', 'sEmpty', 'pkeepPrev', 'mtCopy'];
   const functions = ['pMeasurePending', 'scEligible', 'scSyncPlan', 'mtReadRaw', 'mtRead', 'mtIOCurrent', 'pload', 'pbakMigrate', 'scheck', 'sapply', 'sload', 'ssave', 'ssaveNow', 'sput', 'sext', 'stheirs', 'sforce', 'ppush', 'punpush', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pput', 'pextSaved', 'pkeepThen', 'pClear', 'papply', 'gPush', 'gBack', 'flushAll'];
   vm.runInContext(`
     const SKEY='gz-sec',PKEY='gz-plan',PREV='gz-plan-prev',BAKS='gz-plan-baks';
@@ -76,7 +76,7 @@ function integrated() {
   const f = fixture();
   Object.assign(f.ctx, { scFit() {}, pask() {}, fmt: n => String(Math.round(n)) });
   f.run(`let scPlacing=null,scAxis='h',pview={s:1,ox:0,oy:0};
-    ${['scGet', 'scName', 'scPlace', 'scLetter', 'scChange', 'scFlip', 'scRotate', 'scDelete', 'scOverflow', 'scDragBegin', 'scDrag'].map(n => shipped(n)).join('\n')}`);
+    ${['scGet', 'scName', 'scPlace', 'scChange', 'scFlip', 'scRotate', 'scDelete', 'scOverflow', 'scDragBegin', 'scDrag'].map(n => shipped(n)).join('\n')}`);
   return f;
 }
 
@@ -171,7 +171,7 @@ test('linked validation preserves out-of-room materials and accepts narrow cuts 
   const f = fixture(); f.ctx.narrow = scene(55, 80); f.ctx.narrow.items[0].x = 900;
   const linked = f.get('scheck(narrow,true)'); assert.equal(linked.st.RW, 80); assert.equal(linked.st.items[0].x, 900); assert.equal(linked.bad, 0);
   assert.equal(f.run('scheck(narrow).st.RW'), 3600);
-  f.run('plan.sections.push({...slCopy(plan.sections[0]),label:"A"});plan.sections[1].rid=999;slPlanOK(plan)');
+  f.run('plan.sections.push({...mtCopy(plan.sections[0]),label:"A"});plan.sections[1].rid=999;slPlanOK(plan)');
   assert.equal(f.run('new Set(plan.sections.map(c=>c.id)).size'), 3); assert.equal(f.run('new Set(plan.sections.map(c=>c.label)).size'), 3); assert.equal(f.run('plan.sections[1].detached'), true);
 });
 
@@ -184,7 +184,7 @@ test('linked save loading preserves positive cuts shorter than 10 mm without cha
   for (const width of [0, -5, Infinity, NaN, 2e6 + 1]) {
     f.ctx.invalid = scene(55, width); assert.equal(f.run('scheck(invalid,true).st.RW'), 3600); assert.equal(f.run('scheck(invalid,true).bad'), 1);
   }
-  f.run('plan.sections[0].section.RW=5;const readBack=slCopy(plan);slPlanOK(readBack)');
+  f.run('plan.sections[0].section.RW=5;const readBack=mtCopy(plan);slPlanOK(readBack)');
   assert.equal(f.run('readBack.sections[0].section.RW'), 5);
   f.ctx.legacy = scene(55, 5); assert.equal(f.run('scheck(legacy).st.RW'), 3600); assert.equal(f.run('scheck(legacy).bad'), 1);
   f.ctx.legacy = scene(55, 600); assert.equal(f.run('scheck(legacy).st.RW'), 600); assert.equal(f.run('scheck(legacy).bad'), 0);
@@ -271,7 +271,7 @@ test('real export/import roundtrip carries every linked drawing and the independ
 test('cancelled section drag refreshes active RW before flush and reverses any intermediate save', () => {
   const f = integrated(); f.run(`const ppts=new Map();${shipped('pupH', 'const')}
     plan.rooms[0].pts=[[0,0],[6000,0],[6000,2000],[3000,2000],[3000,5000],[0,5000]];
-    plan.rooms[0].t=[120,120,120,120,120,120];plan.sections=[{id:1,label:'A',rid:1,...scCreate(proom(1),[1500,1000],'h',1),section:slCopy(plan.sections[0].section)}];scSyncPlan();
+    plan.rooms[0].t=[120,120,120,120,120,120];plan.sections=[{id:1,label:'A',rid:1,...scCreate(proom(1),[1500,1000],'h',1),section:mtCopy(plan.sections[0].section)}];scSyncPlan();
     slSelect(1);page='plan';pdirty=true;psaveNow();PG={};scDragBegin(PG,{sid:1,part:'line'});ppts.set(7,{x:1500,y:3500});scDrag(PG,0,2500);`);
   assert.equal(f.run('env.RW'), 3000); assert.equal(f.run('plan.sections[0].section.RW'), 3000);
   f.run('pdirty=true;psaveNow()'); assert.equal(JSON.parse(f.storage.get('gz-plan')).sections[0].section.RW, 3000);
