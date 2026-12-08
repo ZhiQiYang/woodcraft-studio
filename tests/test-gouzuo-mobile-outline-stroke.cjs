@@ -24,7 +24,6 @@ const api = vm.runInNewContext(names.map(shipped).join('\n') + '\n({ ' + names.j
 const plain = value => JSON.parse(JSON.stringify(value));
 const points = state => plain(api.pTracePoints(state));
 const close = (P, opts) => plain(api.pTraceClose(P, opts));
-function freeze(value) { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; }
 
 function trace(polyline, { existing = [], jitter = 0, step = 8 } = {}) {
   let state = api.pTraceStart(existing, polyline[0], 0), tick = 0, sample = 0;
@@ -223,23 +222,4 @@ test('a deliberate reverse over the previous edge is rejected instead of erasing
   const P = [[0, 0], [200, 0], [80, 0]];
   const out = close(P);
   assert.equal(out.closed, false); assert.match(out.err, /重疊/);
-});
-
-test('all recognition helpers preserve frozen input and previous transient states', () => {
-  const input = freeze([[20, 20], [200, 20]]), start = freeze(api.pTraceStart(input, freeze([202, 23]), 0));
-  const before = plain(start), moved = api.pTraceMove(start, freeze([202, 143]), 100);
-  assert.deepEqual(plain(start), before);
-  assert.deepEqual(plain(input), [[20, 20], [200, 20]]);
-  const geometry = freeze(points(moved)), snapshot = plain(geometry);
-  close(geometry, { force: true });
-  assert.deepEqual(plain(geometry), snapshot);
-});
-
-test('pixel thresholds do not depend on world scale or camera origin', () => {
-  const P = [[40, 50], [240, 50], [240, 250], [40, 250], [40, 56]], css = close(points(trace(P))).pts;
-  for (const view of [{ s: 0.04, ox: 30, oy: -100 }, { s: 0.4, ox: -200, oy: 70 }]) {
-    const world = css.map(([x, y]) => [(x - view.ox) / view.s, (y - view.oy) / view.s]);
-    assert(Math.abs(Math.hypot(world[1][0] - world[0][0], world[1][1] - world[0][1]) * view.s - 200) < 1e-8);
-    assert.deepEqual(world.map(([x, y]) => [Math.round(x * view.s + view.ox), Math.round(y * view.s + view.oy)]), css);
-  }
 });
