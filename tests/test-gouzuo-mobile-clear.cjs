@@ -58,7 +58,7 @@ function fixture(page = 'sec') {
     lines: [{ id: 4, pts: [[50, 80], [900, 80], [900, 500]] }],
     sel: 1, selL: 4, undoStack: [], redoStack: [],
     plan: { v: 1, T: 120, rooms: [{ id: 1, name: '客廳', closed: true, pts: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]] }], notes: [{ text: '保留這份原圖' }] },
-    ptrace: null, psel: { rid: 1 }, pdraw: null, ppad: null, pstart: null, pstartR: null, pnd: null, povSeen: null,
+    ptrace: null, psel: { rid: 1 }, pdraw: null, ppad: null, pstart: null, pstartR: null, pnd: null, povSeen: null, scPlacing: null,
     pU: [], pR: [], pK: null, pksig: null, pdirty: false, psaveT: 0, pRO: false, pLastRaw: null, pRevN: 0,
     sLast: null, sRaw: null, sRev: 0, sT: 0, sRO: false, svFail: { s: '' },
     sheetOpener: null, sheetClose: null, kpKey: null, orientTmp: null,
