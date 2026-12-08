@@ -93,7 +93,7 @@ function fixture(options = {}) {
     ${block('/* ---------- 材料深度存檔 ---------- */', '/* ---------- 材料深度存檔結束 ---------- */')}
     ${block('/* ---------- 材料深度操作 ---------- */', '/* ---------- 材料深度操作結束 ---------- */')}
     ${declarations.map(n => shipped(n, 'const')).join('\n')}
-    ${['slState','keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(n => shipped(n)).join('\n')}
+    ${['slState','keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scChanged','scAssign','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(n => shipped(n)).join('\n')}
   `, ctx);
   const run = source => vm.runInContext(source, ctx);
   const get = source => plain(run(source));
