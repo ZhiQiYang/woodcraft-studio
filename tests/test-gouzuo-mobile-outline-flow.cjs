@@ -273,7 +273,7 @@ test('the close-outline command adds right-angle connectors then opens measureme
 test('measurement uses only digit and navigation keys, keeping unknown walls out of totals', () => {
   const f = fixture(); outline(f);
   assert.deepEqual(f.padEl.querySelectorAll('button').map(b => String(b.dataset.qk)),
-    ['7', '8', '9', 'prev', '4', '5', '6', 'next', '1', '2', '3', 'done', 'bk', '0']);
+    ['7', '8', '9', 'prev', '4', '5', '6', 'next', '1', '2', '3', 'undo', 'bk', '0', 'done']);
   assert.equal(f.padEl.querySelectorAll('.pl-ar').length, 0);
   assert.match(f.padEl.textContent, /這面牆量起來多長？（室內淨尺寸 mm）/);
   assert.match(f.padEl.querySelector('output').textContent, /？/);
@@ -626,6 +626,7 @@ test('a short recess can be measured first and followed by a longer wall through
   f.choose(3); f.type(100); f.key('next');
   const previous = f.snapshot(), steps = f.state().pU.length;
   f.choose(5); f.type(1000); f.key('next');
+  f.confirm('確定'); // 相對第一個短凹口的草圖比例差 20 倍，先確認再沿用原本的尺寸求解。
   const after = f.snapshot();
   assert.equal(after.rooms[0].measure.values[3], 100);
   assert.equal(after.rooms[0].measure.values[5], 1000);

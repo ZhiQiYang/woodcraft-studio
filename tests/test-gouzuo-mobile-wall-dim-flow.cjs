@@ -153,7 +153,7 @@ function fixture({ width = 390, height = 700, landscape = false, rooms = [room()
   assert(geoStart >= 0 && geoEnd > geoStart && statsStart >= 0 && statsEnd > statsStart);
   const declarations = ['PKEY', 'proom', 'clampN', 'ppen', 'pperimT', 'proomPing', 'pext', 'pbusy', 'two', 'PX', 'pstamp', 'pchainName'];
   const functions = ['pbox', 'pvis', 'pinB', 'pfitBox', 'pkeep', 'pchips', 'pchipSpread', 'prender', 'playout', 'prot', 'pperim', 'pscale', 'pouter', 'pOutlinePoints', 'padPreview', 'padRows',
-    'pMeasurePending', 'pMeasureHTML', 'pMeasureRoom', 'pMeasureFit', 'pMeasureDraw', 'pMeasureSelect', 'pChip', 'pkview', 'pask', 'pflush', 'pHand', 'pPinch',
+    'pMeasurePending', 'pMeasureHTML', 'pMeasureRoom', 'pMeasureUndoTarget', 'pMeasureFit', 'pMeasureDraw', 'pMeasureSelect', 'pChip', 'pkview', 'pask', 'pflush', 'pHand', 'pPinch',
     'pfonts', 'prows', 'ptotal', 'pexpDraw'];
   for (const m of html.matchAll(/^function (pDim\w*)\(/gm)) functions.push(m[1]);
   vm.runInContext(html.slice(geoStart, geoEnd) + '\n' + html.slice(statsStart, statsEnd) + '\n' +
