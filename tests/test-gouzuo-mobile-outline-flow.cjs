@@ -348,7 +348,8 @@ test('measurement undo and redo restore exact constraints and invalidate the are
   f.run('pUndo()');
   assert.deepEqual(f.snapshot(), oneWall);
   assert.equal(f.stats().n, 0);
-  assert.equal(f.state().ppad, null);
+  assert.equal(f.state().ppad.index, 1);
+  assert.deepEqual(f.read('psel'), { k: 'wall', rid: 1, i: 1 });
   f.run('pRedo()');
   assert.deepEqual(f.snapshot(), complete);
   assert.equal(f.stats().n, 1);
@@ -602,16 +603,17 @@ test('landscape keeps the measurement keys visible and rotation releases portrai
   assert.equal(f.padEl.style.gridTemplateRows, '52px 36px repeat(4,minmax(38px,52px))');
 });
 
-test('undo closes a collapsed measurement pad without changing legacy numeric pad sizing', () => {
+test('undo returns to the measured wall and clears the mismatch without changing legacy numeric pad sizing', () => {
   const f = fixture(); f.app.clientWidth = 320; f.app.clientHeight = 568; f.bar.offsetTop = 140;
   outline(f); f.apply(3000); f.apply(2400); f.run('pMeasureOpen(plan.rooms[0],2)');
   f.type(2900); f.key('next');
   assert.equal(f.app.classList.contains('pl-gapc'), true);
   f.run('pUndo()');
   assert.equal(f.app.classList.contains('pl-gapc'), false);
-  assert.equal(f.padEl.classList.contains('pl-measure'), false);
-  assert.equal(f.state().ppad, null);
-  f.run("ppad={v:'',start:[0,0]};padRows()");
+  assert.equal(f.padEl.classList.contains('pl-measure'), true);
+  assert.equal(f.state().ppad.index, 1);
+  assert.equal(f.bar.style.display, 'none');
+  f.run("closePad();ppad={v:'',start:[0,0]};padRows()");
   assert.equal(f.padEl.style.gridTemplateRows, '46px repeat(4,44px)');
   f.run("app.classList.add('pl-gapc');padRows()");
   assert.equal(f.padEl.style.gridTemplateRows, '46px');
