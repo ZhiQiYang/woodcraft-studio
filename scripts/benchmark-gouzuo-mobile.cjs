@@ -15,6 +15,8 @@
  * compilation and synchronous startup, excluding network and font loading.
  * Redraw includes app rendering and forced style/layout; painting is separately
  * checked with screenshots after the DOM settles. CPU throttling is fixed at 4x.
+ * Before fitting/warmup, the app's own relayout runs once outside timing so a
+ * late resize cannot decide whether the hidden plan keypad has row styles.
  * A same-source control is interleaved with both versions on every run. Each
  * metric allows its measured control noise plus five percentage points.
  */
@@ -218,6 +220,10 @@ const __gzWaitForStableDOM = ${waitForStableDOM.toString()};
 window.__gzBenchmark = {
   async prepare() {
     await this.settle();
+    // First plan entry skips pRelayout(), but a late resize calls padRows()
+    // even while #ppad is hidden. Use the app's real layout once so both event
+    // orders converge; keep the entire resulting DOM in the signature.
+    relayout();
     if (page === 'plan') pfitAll(false); else fitAll(false);
     await this.settle();
     for (let i = 0; i < ${WARM_REDRAWS}; i++) this.redraw();
@@ -429,6 +435,7 @@ async function main() {
       load: 'Separate scripts bracket parse/compile/synchronous app initialization; network and fonts excluded. Fresh document, warm browser process.',
       redraw: 'Time the whole fixed batch, forcing style/layout after every render()/prender(), then divide by iterations. DOM settling and painting checks are outside the timed batch.',
       fonts: 'Wait for loaded fonts, completed plan boot and stable DOM before fitting and measurement.',
+      layout: 'After initial boot/font/DOM settling, call the app\'s relayout() once before fitting and warmup, outside load/redraw timing. This initializes hidden plan keypad rows through the same path as resize; later same-size resize/orientation events are idempotent. No fixture CSS is hard-coded or stripped.',
       signatures: 'Complete app.outerHTML must stay unchanged across two consecutive frame intervals. Plan scale --sb must equal .pl-sum height + 6. One 5-second timer bounds each wait, even without animation frames. No nodes are excluded. Data/DOM/SVG/debug checked on every sample; geometry/screenshots checked at all three viewports. Only APP_VERSION text normalized.',
       lineCounting: 'Unicode code points per line; terminal empty line excluded.',
       baseLimitPercent: BASE_LIMIT_PERCENT,

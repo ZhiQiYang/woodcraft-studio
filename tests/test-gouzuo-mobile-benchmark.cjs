@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
 const { timing, sampleCount, sampleOrder, measureRedrawBatch, readSettledDOM,
   waitForStableDOM, signature, signatureDifferences, differenceExcerpt, HOOK,
 } = require('../scripts/benchmark-gouzuo-mobile.cjs');
@@ -183,4 +185,145 @@ test('real DOM and data differences remain failures even when performance is ins
   assert.match(excerpt.before, /10 rooms/);
   assert.match(excerpt.after, /9 rooms/);
   assert.throws(() => signature({ ...raw, counts: { ...raw.counts, rooms: 9 } }), /complete benchmark fixture/);
+});
+
+// Execute the shipped resize path and the actual injected preparation together.
+// Only browser layout/rendering are boundaries; padRows() is not reimplemented.
+const mobileHTML = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
+function shipped(name) {
+  const start = mobileHTML.indexOf('function ' + name + '(');
+  assert(start >= 0, 'missing shipped function: ' + name);
+  for (let end = mobileHTML.indexOf('\n', start); end >= 0; end = mobileHTML.indexOf('\n', end + 1)) {
+    const source = mobileHTML.slice(start, end);
+    try { new vm.Script('(' + source + ')'); return source; } catch (_) {}
+  }
+  throw Error('cannot extract shipped function: ' + name);
+}
+
+function layoutFixture(width = 390, height = 700, page = 'plan') {
+  const clock = scheduler(), events = [], writes = [], listeners = new Map(), orientationTimers = [];
+  const classes = new Set(), properties = new Map();
+  let grid = '', now = 0;
+  const padEl = {
+    classList: { contains: () => false }, offsetHeight: 260,
+    style: {
+      get gridTemplateRows() { return grid; },
+      set gridTemplateRows(value) { grid = value; writes.push({ value, stack: new Error().stack }); events.push('pad-rows'); },
+    },
+  };
+  const app = {
+    clientHeight: height, classList: { contains: name => classes.has(name) },
+    style: { setProperty: (key, value) => properties.set(key, value) },
+    get outerHTML() { return `<main class="${[...classes].join(' ')}" style="${JSON.stringify([...properties])}"><div id="ppad" style="grid-template-rows:${grid}"></div><span>10 rooms</span></main>`; },
+    querySelector(selector) {
+      if (selector === '.pl-scale') return { style: { getPropertyValue: () => '33px' } };
+      if (selector === '.pl-sum') return { offsetHeight: 27 };
+      return null;
+    },
+    querySelectorAll: () => [],
+  };
+  const overlay = { getBoundingClientRect: () => ({ width, height }) };
+  const context = vm.createContext({
+    window: { __gz: {}, __gzPlan: {} }, app, padEl, page, pBoot: 0, ppad: null, pgap: null,
+    pw: width, ph: height, lw: width, lh: height,
+    W: () => width, VH: () => height, LS: () => width > height,
+    applyLayout() { events.push('layout'); },
+    pfitAll() { events.push('plan-fit'); }, fitAll() { events.push('sec-fit'); },
+    prender() { events.push('plan-draw'); }, render() { events.push('sec-draw'); },
+    ov: overlay, pov: overlay,
+    document: { fonts: { status: 'loaded' }, body: { offsetHeight: height } },
+    performance: { now() { events.push('clock'); return ++now; } },
+    requestAnimationFrame: clock.requestFrame, cancelAnimationFrame: clock.cancelFrame,
+    setTimeout(fn, delay) {
+      if (delay === 60) { orientationTimers.push(fn); return -orientationTimers.length; }
+      return clock.setTimer(fn, delay);
+    },
+    clearTimeout: clock.clearTimer,
+    addEventListener(name, fn) { listeners.set(name, fn); },
+    APP_VERSION: '2.7.6', H: 6000, env: { RW: 9000 }, items: Array.from({ length: 200 }, (_, id) => ({ id })),
+    lines: [{ id: 201 }, { id: 202 }], nextId: 203, sdDepth: 3600,
+    plan: { rooms: Array.from({ length: 10 }, (_, id) => ({ id })) },
+  });
+  const eventStart = mobileHTML.indexOf("addEventListener('orientationchange',");
+  const eventEnd = mobileHTML.indexOf("addEventListener('keydown',", eventStart);
+  assert(eventStart >= 0 && eventEnd > eventStart, 'missing shipped viewport event handlers');
+  vm.runInContext(['relayout', 'pRelayout', 'padRows'].map(shipped).join('\n') + '\n' +
+    mobileHTML.slice(eventStart, eventEnd) + HOOK, context);
+  async function drain(promise) {
+    let done = false, failure;
+    promise.then(() => { done = true; }, error => { done = true; failure = error; });
+    for (let i = 0; i < 60 && !done; i++) { clock.frame(); await Promise.resolve(); }
+    assert(done, 'preparation must finish after the real DOM becomes stable');
+    if (failure) throw failure;
+    return promise;
+  }
+  return {
+    context, clock, events, writes, classes, padEl, orientationTimers,
+    drain,
+    prepare: () => drain(context.window.__gzBenchmark.prepare()),
+    settle: () => drain(context.window.__gzBenchmark.settle()),
+    resize: () => listeners.get('resize')(),
+    orientation: () => listeners.get('orientationchange')(),
+    fingerprint: () => JSON.parse(JSON.stringify(signature(context.window.__gzBenchmark.signature(false)))),
+  };
+}
+
+test('real preparation makes absent, early and late viewport events converge without excluding the hidden keypad', async () => {
+  for (const [width, height] of [[390, 700], [320, 700], [844, 390]]) {
+    let reference;
+    for (const order of ['late-resize', 'late-orientation', 'none', 'early-resize']) {
+      const f = layoutFixture(width, height);
+      assert.equal(f.context.ppad, null);
+      if (order === 'early-resize') f.resize();
+      if (order === 'late-orientation') { f.orientation(); assert.equal(f.orientationTimers.length, 1); }
+      await f.prepare();
+      const beforeEvent = f.fingerprint();
+      if (order === 'late-resize') f.resize();
+      if (order === 'late-orientation') f.orientationTimers.shift()();
+      await f.settle();
+      assert.deepEqual(f.fingerprint(), beforeEvent, order + ' cannot mutate the prepared signature');
+      if (reference) assert.deepEqual(beforeEvent, reference, order + ' must have the same complete DOM');
+      else reference = beforeEvent;
+      assert.equal(f.context.ppad, null, 'preparation must not open the keypad');
+      assert.equal(f.classes.has('pl-pad'), false);
+      assert(f.writes.length > 0, 'the real app layout must run even if no resize event arrives');
+      assert(f.writes.every(write => /\bpadRows\b/.test(write.stack)), 'only the real app may write keypad row styles');
+    }
+  }
+});
+
+test('viewport preparation runs after boot settles and before fitting, warming or timed redraws', async () => {
+  for (const page of ['sec', 'plan']) {
+    const f = layoutFixture(390, 700, page);
+    f.context.pBoot = 1;
+    const preparation = f.context.window.__gzBenchmark.prepare();
+    for (let i = 0; i < 5; i++) { f.clock.frame(); await Promise.resolve(); }
+    assert.deepEqual(f.events, [], 'boot readiness must precede layout preparation');
+    f.context.pBoot = 0;
+    await f.drain(preparation);
+    const fitIndex = f.events.indexOf(page + '-fit');
+    assert.equal(f.events[0], 'layout');
+    assert(fitIndex > 0);
+    assert.equal(f.events.slice(fitIndex + 1).filter(event => event === page + '-draw').length, 5);
+    assert(!f.events.includes('clock'), 'preparation must not enter either timed redraw clock');
+    f.events.length = 0;
+    f.context.window.__gzBenchmark.redrawBatch();
+    assert.equal(f.events[0], 'clock');
+    assert.equal(f.events.at(-1), 'clock');
+    assert(!f.events.includes('layout'), 'layout preparation must stay outside the measured batch');
+    assert(!f.events.includes('pad-rows'));
+  }
+});
+
+test('complete signatures still reject real row-style differences in both hidden and visible keypads', async () => {
+  for (const visible of [false, true]) {
+    const f = layoutFixture();
+    if (visible) { f.context.ppad = { mode: 'measure' }; f.classes.add('pl-pad'); }
+    await f.prepare();
+    const before = f.fingerprint();
+    f.padEl.style.gridTemplateRows = '52px 36px repeat(4,47px)';
+    await f.settle();
+    assert.deepEqual(signatureDifferences(before, f.fingerprint()), ['dom'],
+      (visible ? 'visible' : 'hidden') + ' keypad styles must remain in the complete DOM signature');
+  }
 });
