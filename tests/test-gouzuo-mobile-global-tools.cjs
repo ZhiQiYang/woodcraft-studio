@@ -282,31 +282,22 @@ test('manual tools expose one clear action outside the scrollable actions for ev
       assert(clear.closest('.menu-clear'), 'clear has its own fixed region');
       assert.equal(clear.closest('.menu-actions'), null, 'clear must not scroll away with material actions');
       assert.equal(clear.disabled, selection === 'rc-only');
-      assert(f.menu.classList.contains('manual'));
+      assert.equal(f.menu.lastElementChild, clear.closest('.menu-clear'));
       assert.equal(f.api.state(), before, 'opening tools must retain selection, geometry and history');
       assert.deepEqual(f.writes, []);
     }
   }
 });
 
-test('automatic material actions become manual tools in one toolbox tap and stay closed when dismissed', () => {
+test('one toolbox tap closes automatic material actions until another material is selected', () => {
   const f = fixture('board'), before = f.api.state();
   f.api.autoMenu();
   assert.equal(f.menu.dataset.auto, '1');
   assert(f.dock.classList.contains('am'), 'automatic actions keep the history group');
-  assert.equal(f.menu.querySelector('[data-clear]'), null, 'clear does not compete with material shortcuts');
-  assert.equal(f.ball.textContent, '工具');
-  assert.equal(f.ball.getAttribute('aria-expanded'), 'true');
-  assert.equal(f.ball.getAttribute('aria-label'), '打開工具選單');
-
-  f.api.toggleMenu();
-  assert.equal(f.menu.dataset.auto, undefined);
-  assert(!f.dock.classList.contains('am'));
   assert(f.menu.querySelector('[data-clear]'));
   assert.equal(f.ball.textContent, '收起');
   assert.equal(f.ball.getAttribute('aria-expanded'), 'true');
   assert.equal(f.ball.getAttribute('aria-label'), '收起工具');
-  assert.equal(f.api.state(), before);
 
   f.api.toggleMenu();
   f.api.autoMenu();
@@ -316,7 +307,7 @@ test('automatic material actions become manual tools in one toolbox tap and stay
 
   f.api.select(2); f.api.autoMenu();
   assert.equal(f.menu.dataset.auto, '1', 'choosing a different material can show its shortcuts');
-  assert.equal(f.menu.querySelector('[data-clear]'), null);
+  assert(f.menu.querySelector('[data-clear]'));
   assert.deepEqual(f.writes, []);
 });
 
@@ -388,7 +379,6 @@ test('the material picker and its direction rebuild do not inherit the manual cl
   f.api.openMenu(); f.click(f.menu, '放材料');
   assert(f.menu.classList.contains('mats'));
   assert.equal(f.menu.querySelector('[data-clear]'), null);
-  assert(!f.menu.classList.contains('manual'));
   f.click(f.menu, '方向直的');
   assert(f.menu.querySelector('[data-dir="v"]'), 'the picker switched to horizontal boards');
   assert.equal(f.menu.querySelector('[data-clear]'), null);
