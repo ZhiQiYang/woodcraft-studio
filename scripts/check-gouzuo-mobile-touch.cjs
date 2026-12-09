@@ -531,6 +531,53 @@ const scenarios = {
     ok('清空畫布會說磁磚保留', /RC 樑柱、磁磚會保留/.test(bar), bar);
     await phone.tap('#bar button', '清空'); s = await state();
     ok('清空後材料拿掉，兩面磁磚還在', studs(s).length === 0 && tiles(s).length === 2, s.items);
+  },
+
+  /* 在空白處按住不放：不開選單，直接再放一支上次的材料；手指不放可以接著拖；復原一次就拿掉 */
+  async 'hold-again'(phone, ok) {
+    await phone.fresh({ 'gz-sec': section([stud(1, 0, 1000)], 2) });
+    const state = () => phone.eval(read.section), mats = s => s.items.filter(i => !i.rc);
+    const hold = async (x, y, ms, to) => { await phone.touch('touchStart', x, y); await pause(ms);
+      if (to) for (let k = 1; k <= 8; k++) { await phone.touch('touchMove', x + (to[0] - x) * k / 8, y + (to[1] - y) * k / 8); await pause(25); }
+      await phone.touch('touchEnd'); await pause(700); };
+    const X = Math.round(phone.width * 0.55), Y = Math.round(phone.height * 0.5);
+    await hold(X, Y, 150); let s = await state();
+    ok('點一下空白：不會放材料', mats(s).length === 1 && s.selected === null, [mats(s).length, s.selected]);
+    await hold(X, Y, 200, [X + 30, Y + 24]); s = await state();
+    ok('停一下就拖：是移動畫面，不會放材料', mats(s).length === 1, mats(s).length);
+    await phone.tap('#vAll', undefined, 900);
+    await hold(X, Y, 750); s = await state(); const first = mats(s)[1];
+    ok('按住空白不放：直接再放一支角材', mats(s).length === 2 && !!first && first.k === 'studV' && first.w === 27 && first.h === 33 &&
+      s.selected === first.id && !s.overlaps.length, [mats(s), s.selected, s.overlaps]);
+    ok('就放在手指的地方', !!first && Math.abs(first.cx - X) < 40 && Math.abs(first.cy - Y) < 40, [first && [first.cx, first.cy], [X, Y]]);
+    ok('提示寫再放一支、可以復原', /再放一支角材立放/.test(s.toast) && /復原/.test(s.toast), s.toast);
+    ok('不開材料列、沒有遮罩', s.scrim === 'none' && !s.menu.includes('角材立放'), [s.scrim, s.menu]);
+    const steps = s.undoSteps;
+    await phone.tap('#vUndo', undefined, 600); s = await state();
+    ok('復原：剛放的那一支拿掉', mats(s).length === 1, mats(s));
+    await phone.tapAt(X, Y - 60, 500);
+    await hold(X, Y, 750, [X + 48, Y - 44]); s = await state(); const dragged = mats(s)[1];
+    ok('按住放出來，手指不放接著拖：材料跟著走', mats(s).length === 2 && !!dragged && (dragged.x !== first.x || dragged.y !== first.y) &&
+      dragged.cx > first.cx && dragged.cy < first.cy && !s.overlaps.length, [first, dragged]);
+    ok('放加拖只算一步', s.undoSteps === steps, [s.undoSteps, steps]);
+    await phone.tap('#vUndo', undefined, 600); s = await state();
+    ok('復原一次就整支拿掉', mats(s).length === 1, mats(s));
+    const one = item(s, 1); await hold(one.cx, one.cy, 750); s = await state();
+    ok('按住已經有的材料：是選它，不會再放', mats(s).length === 1 && s.selected === 1, [mats(s).length, s.selected]);
+    await phone.tapAt(X, Y - 60, 500);
+    s = await state(); await hold(s.wallX + 28, item(s, 1).cy + 90, 750); s = await state(); const onWall = mats(s)[1];  /* 離第一支遠一點，才不會按到它 */
+    ok('按住牆邊：貼牆放', mats(s).length === 2 && !!onWall && onWall.x === 0 && !s.overlaps.length, [mats(s), s.toast]);
+
+    await phone.fresh({ 'gz-sec': section([board(1, 0, 1653, 140)], 2) });
+    await hold(X, Y, 750); s = await state(); const plank = mats(s)[1];
+    ok('上次是橫放的木心板：再放一片橫的', mats(s).length === 2 && !!plank && plank.k === 'core' && plank.w > plank.h && !s.overlaps.length, mats(s));
+
+    await phone.fresh({ 'gz-hint-bdir': '1' });
+    await hold(X, Y, 750); s = await state();
+    ok('還沒放過材料：按住會打開材料列', mats(s).length === 0 && s.menuOpen && s.menu.includes('角材立放'), [s.menuOpen, s.menu]);
+    ok('並說明之後按住就能再放', /按住不放/.test(s.toast), s.toast);
+    await phone.tap('#menu button', '角材立放', 700); s = await state();
+    ok('材料列照常可以選', !!s.pins && s.pins.length > 0, s.pins);
   }
 };
 
