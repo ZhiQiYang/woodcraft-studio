@@ -167,7 +167,7 @@ const read = {
     const handle = document.querySelector('#cv circle[r="15"]'), hb = handle && handle.getBoundingClientRect();
     return {
       view: [+v.s.toFixed(3), Math.round(v.ox), Math.round(v.oy)], wallX: Math.round(v.ox), width: innerWidth,
-      items: materials.map(i => ({ id: i.id, k: i.k, x: i.x, y: i.y, w: i.w, h: i.h, rc: !!i.rc, tile: !!i.tile,
+      items: materials.map(i => ({ id: i.id, k: i.k, x: i.x, y: i.y, w: i.w, h: i.h, rc: !!i.rc, tile: !!i.tile, lo: i.lo || null,
         cx: Math.round(v.ox + (i.x + i.w / 2) * v.s), cy: Math.round(v.oy - (i.y + i.h / 2) * v.s),
         left: Math.round(v.ox + i.x * v.s), right: Math.round(v.ox + (i.x + i.w) * v.s), top: Math.round(v.oy - (i.y + i.h) * v.s) })),
       overlaps, selected: __gz.sel || null, page: __gz.page, roomWidth: Math.round(__gz.env.RW),
@@ -501,6 +501,14 @@ const scenarios = {
     await phone.tap('#ov .chip[data-f="h"]'); for (const digit of '900') await phone.tap('#sheet button', new RegExp('^' + digit + '$'), 250);
     await phone.tap('#sheet button', /^確定$/, 800); s = await state();
     ok('點黃色的高度改成 900：還是從地板貼起', tiles(s)[0].h === 900 && tiles(s)[0].y === 0, tiles(s));
+    await phone.tap('#ov .chip[data-f="lo"]');
+    const low = await phone.eval(() => { const sheet = document.getElementById('sheet'), buttons = [...sheet.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+      return { text: sheet.innerText.replace(/\n/g, ' '), inside: buttons.every(r => r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1) }; });
+    ok('點「最低」：問上緣最低的地方，說明天花要比它低，鍵盤都在畫面裡', /磁磚上緣最低的地方有多高/.test(low.text) && /天花完成面取得比它低/.test(low.text) && low.inside, [low.text.slice(0, 60), low.inside]);
+    for (const digit of '860') await phone.tap('#sheet button', new RegExp('^' + digit + '$'), 250);
+    await phone.tap('#sheet button', /^確定$/, 800); s = await state();
+    const guide = await phone.eval(() => [...document.querySelectorAll('#cv text')].map(e => e.textContent).find(x => /磁磚最低/.test(x)) || '');
+    ok('最低 860：磁磚仍佔到 900，圖上多一條「天花完成面要比這條低」的線', tiles(s)[0].h === 900 && tiles(s)[0].lo === 860 && /磁磚最低 860・天花完成面要比這條低/.test(guide), [tiles(s), guide]);
     await phone.tap('#ov .chip[data-f="x"]', undefined, 500); s = await state();
     ok('磁磚不能左右移，會講原因', /磁磚貼在牆上，不能左右移/.test(s.toast) && s.sheet === 'none' && tiles(s)[0].x === 0, [s.toast, s.sheet]);
 
@@ -515,9 +523,9 @@ const scenarios = {
     await tapWall(true); await phone.tap('#sheet button', /^確定$/, 800); s = await state();
     ok('改點右牆：貼上去，靠著右牆', tiles(s).length === 2 && tiles(s).some(i => i.x + i.w === s.roomWidth && i.y === 0), tiles(s));
 
-    const before = JSON.stringify(s.items.map(i => [i.id, i.tile, i.x, i.y, i.w, i.h]));
+    const before = JSON.stringify(s.items.map(i => [i.id, i.tile, i.x, i.y, i.w, i.h, i.lo]));
     await phone.reload(); s = await state();
-    ok('重新整理：磁磚和材料都在原位', JSON.stringify(s.items.map(i => [i.id, i.tile, i.x, i.y, i.w, i.h])) === before, s.items);
+    ok('重新整理：磁磚（含最低點）和材料都在原位', JSON.stringify(s.items.map(i => [i.id, i.tile, i.x, i.y, i.w, i.h, i.lo])) === before && /"lo":860|,860\]/.test(before), s.items);
     await phone.tap('#ball', undefined, 400); await phone.tap('#menu button', '清空畫布', 500);
     const bar = await phone.eval(() => document.getElementById('bar').innerText);
     ok('清空畫布會說磁磚保留', /RC 樑柱、磁磚會保留/.test(bar), bar);
