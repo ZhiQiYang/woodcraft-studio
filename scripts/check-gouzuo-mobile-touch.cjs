@@ -489,7 +489,14 @@ const scenarios = {
       await phone.tap('#menu button', '角材立放', 900); await pin(label); };
 
     await startTile(); await tapWall(false); let s = await state(), t = tiles(s)[0];
-    ok('點左牆：磁磚從地板貼到 1,200、厚 20，而且選到它', tiles(s).length === 1 && t.x === 0 && t.y === 0 && t.w === 20 && t.h === 1200 && s.selected === t.id, s.items);
+    ok('點左牆：磁磚從地板貼到 1,200，而且選到它', tiles(s).length === 1 && t.x === 0 && t.y === 0 && t.h === 1200 && s.selected === t.id, s.items);
+    const asked = await phone.eval(() => { const sheet = document.getElementById('sheet'), buttons = [...sheet.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+      return { text: sheet.innerText.replace(/\n/g, ' '), inside: buttons.every(r => r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1) }; });
+    ok('加完馬上問凸出多少，並說明用角材怎麼量', s.sheet === 'flex' && /磁磚比牆面凸出多少/.test(asked.text) && /拿角材貼著磁磚往上靠/.test(asked.text), asked.text.slice(0, 80));
+    ok('說明加上去之後，鍵盤每個鍵都還在畫面裡', asked.inside);
+    for (const digit of '15') await phone.tap('#sheet button', new RegExp('^' + digit + '$'), 250);
+    await phone.tap('#sheet button', /^確定$/, 800); s = await state();
+    ok('填量到的 15：磁磚凸出 15', tiles(s)[0].w === 15 && tiles(s)[0].x === 0 && s.sheet === 'none', tiles(s));
     ok('磁磚的動作沒有轉向、再放一支；有刪除', s.menu.includes('刪除') && !s.menu.includes('轉向') && !s.menu.includes('再放一支'), s.menu);
     await phone.tap('#ov .chip[data-f="h"]'); for (const digit of '900') await phone.tap('#sheet button', new RegExp('^' + digit + '$'), 250);
     await phone.tap('#sheet button', /^確定$/, 800); s = await state();
@@ -498,14 +505,14 @@ const scenarios = {
     ok('磁磚不能左右移，會講原因', /磁磚貼在牆上，不能左右移/.test(s.toast) && s.sheet === 'none' && tiles(s)[0].x === 0, [s.toast, s.sheet]);
 
     await placeStud('左下角'); s = await state();
-    ok('左下角的角材貼在磁磚面（離牆 20），不壓到磁磚', studs(s).length === 1 && studs(s)[0].x === 20 && studs(s)[0].y === 0 && !s.overlaps.length, [studs(s), s.overlaps]);
+    ok('左下角的角材貼在磁磚面（離牆 15），不壓到磁磚', studs(s).length === 1 && studs(s)[0].x === 15 && studs(s)[0].y === 0 && !s.overlaps.length, [studs(s), s.overlaps]);
     ok('提示講明貼的是磁磚', /左下角|磁磚/.test(s.toast), s.toast);
     await placeStud('左上角'); s = await state();
     ok('磁磚以上的角材貼在 RC 牆面（離牆 0）', studs(s).length === 2 && studs(s).some(i => i.x === 0 && i.y > 900) && !s.overlaps.length, [studs(s), s.overlaps]);
 
     await deselect(); await startTile(); await tapWall(false); s = await state();
     ok('同一面牆再加一次：不加，說已經有了', tiles(s).length === 1 && /已經有磁磚/.test(s.toast), [tiles(s).length, s.toast]);
-    await tapWall(true); s = await state();
+    await tapWall(true); await phone.tap('#sheet button', /^確定$/, 800); s = await state();
     ok('改點右牆：貼上去，靠著右牆', tiles(s).length === 2 && tiles(s).some(i => i.x + i.w === s.roomWidth && i.y === 0), tiles(s));
 
     const before = JSON.stringify(s.items.map(i => [i.id, i.tile, i.x, i.y, i.w, i.h]));

@@ -45,7 +45,7 @@ function fixture(items = [], extra = {}) {
     let items=input.items, lines=[], nextId=50, sel=null, selL=null, mode=null, undoStack=[], redoStack=[];
     const NF=new Intl.NumberFormat('en-US'), fmt=n=>NF.format(Math.round(n));
     const pnum = v => typeof v === 'number' && isFinite(v), pinR = (v, m) => pnum(v) && Math.abs(v) <= m;
-    const sdRangeError=()=>'', sdRepeatError=()=>'';
+    const sdRangeError=()=>'', sdRepeatError=()=>'', setTimeout=fn=>fn();
     const view={s:0.1,ox:20,oy:300}, sx=x=>view.ox+x*view.s, sy=y=>view.oy-y*view.s, W=()=>390;
     const sheet={style:{display:'none'}}, menuOpen=()=>false, closeMenu=()=>{}, closeSheet=()=>{}, hideBar=()=>events.push('hideBar');
     const render=()=>{}, fitAll=()=>{}, zoomTo=()=>{}, go=()=>{}, liftAbove=()=>null;
@@ -59,7 +59,7 @@ function fixture(items = [], extra = {}) {
 
 test('磁磚有自己的名稱，和 RC 樑柱分開', () => {
   const f = fixture([tile(1, false), { id: 2, k: 'rc', rc: true, stud: false, w: 400, h: 500, x: 0, y: 2300, fixed: false }]);
-  assert.equal(f.run('label(items[0])'), '磁磚 厚 20 × 高 1,200');
+  assert.equal(f.run('label(items[0])'), '磁磚 凸出 20 × 高 1,200');
   assert.equal(f.run('label(items[1])'), 'RC 400 × 500');
 });
 
@@ -127,9 +127,11 @@ test('改房間高度：從地板貼到頂的磁磚留在地板上', () => {
   assert.deepEqual(f.items().map(i => [i.y, i.h]), [[0, 2800]]);
 });
 
-test('加磁磚：點哪面牆貼哪面，從地板貼到 1,200、厚 20', () => {
+test('加磁磚：點哪面牆貼哪面，從地板貼到 1,200，接著馬上問現場量到的段差', () => {
   const f = fixture();
   f.run('placeTile({x: sx(3600) - 10, y: 200})');
+  assert.equal(f.c.dialog.title, '磁磚比牆面凸出多少？'); assert.equal(f.c.dialog.init, 20);
+  assert.match(f.c.dialog.ext.top, /不用知道磁磚多厚。拿角材貼著磁磚往上靠，量角材和 RC 牆中間的縫/);
   assert.deepEqual(f.items(), [{ id: 50, k: 'rc', rc: true, tile: true, stud: false, w: 20, h: 1200, x: 3580, y: 0, fixed: false }]);
   assert.equal(f.run('sel'), 50); assert.equal(f.run('undoStack.length'), 1);
   f.run('placeTile({x: sx(0) + 10, y: 200})');
@@ -140,7 +142,7 @@ test('加磁磚：會壓到已經放好的東西就不加，並說明原因', ()
   const f = fixture([stud(1, 0, 300)]), before = JSON.stringify(f.items());
   f.run('mode={t:"tile"}; placeTile({x: sx(0) + 10, y: 200})');
   assert.equal(JSON.stringify(f.items()), before); assert.equal(f.run('undoStack.length'), 0);
-  assert.match(f.last(), /左牆下面貼著「角材 27 × 33」，磁磚會壓到它，沒有加/);
+  assert.match(f.last(), /左牆下面貼著「角材 27 × 33」，磁磚會壓到它，沒有加/); assert.equal(f.c.dialog, undefined, '沒加上去就不問凸出');
   assert.equal(f.run('mode.t'), 'tile', '還在加磁磚的狀態，可以改點另一面牆');
   f.run('placeTile({x: sx(3600) - 10, y: 200})'); f.run('mode={t:"tile"}; placeTile({x: sx(3600) - 10, y: 200})');
   assert.match(f.last(), /右牆已經有磁磚了/); assert.equal(f.items().length, 2);
@@ -149,12 +151,13 @@ test('加磁磚：會壓到已經放好的東西就不加，並說明原因', ()
 test('改磁磚：厚度有範圍、不能左右移、變厚會壓到材料就不改', () => {
   const f = fixture([tile(1, true), stud(2, 3553, 300)]);
   f.run('sel=1; editField("w")');
-  assert.equal(f.c.dialog.title, '磁磚多厚？（連黏著層）'); assert.deepEqual(plain(f.c.dialog.presets), [10, 15, 20, 25, 30]);
+  assert.equal(f.c.dialog.title, '磁磚比牆面凸出多少？'); assert.deepEqual(plain(f.c.dialog.presets), [10, 15, 20, 25, 30]);
   assert.match(f.c.dialog.ext.check(0), /1～100/); assert.match(f.c.dialog.ext.check(150), /1～100/); assert.ok(!f.c.dialog.ext.check(25));
   f.c.dialog.onOK(30); assert.match(f.last(), /會壓到「角材 27 × 33」，沒有改/); assert.equal(f.items()[0].w, 20);
-  f.run('sel=1; editField("w")'); f.c.dialog.onOK(10);
+  f.run('sel=1; editField("w")'); f.c.dialog.onOK(20); assert.match(f.last(), /凸出照舊/); assert.equal(f.run('undoStack.length'), 0, '沒改就不多記一步復原');
+  f.run('sel=1; editField("w")'); f.c.dialog.onOK(10); assert.match(f.last(), /改好了。點黃色的「高」，改磁磚貼到多高/);
   assert.deepEqual([f.items()[0].x, f.items()[0].w], [3590, 10], '右牆的磁磚變薄後仍貼著右牆');
-  f.run('sel=1; editField("h")'); assert.equal(f.c.dialog.title, '磁磚貼到多高？'); f.c.dialog.onOK(1800);
+  f.run('sel=1; editField("h")'); assert.equal(f.c.dialog.title, '磁磚貼到多高？'); assert.ok(!f.c.dialog.ext.top); f.c.dialog.onOK(1800);
   assert.deepEqual([f.items()[0].y, f.items()[0].h], [0, 1800]);
   f.c.dialog = null; f.run('sel=1; editField("xr")'); assert.equal(f.c.dialog, null); assert.match(f.last(), /磁磚貼在牆上，不能左右移/);
 });
