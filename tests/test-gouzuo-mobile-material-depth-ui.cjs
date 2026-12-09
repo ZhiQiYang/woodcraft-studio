@@ -261,7 +261,7 @@ test('ordinary camera movement still clamps to room bounds after closing materia
   f.click('x');
   for (const [target, expected] of [
     [{ s: 1, ox: 99999, oy: -99999 }, { s: 1, ox: 64, oy: 464 }],
-    [{ s: .1, ox: -99999, oy: 99999 }, { s: .1, ox: 28, oy: 614 }]
+    [{ s: .1, ox: -99999, oy: 99999 }, { s: .1, ox: 2, oy: 614 }]  /* 房間 360px 比畫面放得下的 334px 寬：往右看到底＝右牆收好（390 − 28 − 360） */
   ]) {
     f.ctx.target = target;
     f.run('go({...target},false)'); assert.deepEqual(f.get('view'), expected);
