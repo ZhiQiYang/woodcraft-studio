@@ -203,7 +203,7 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
     f.click(f.menu, '全部工具');
     assert.equal(f.title(), '全部工具');
     assert.equal(f.sectionHead.inert, true, 'the section switcher is inert while a drawer is open');
-    for (const label of ['放材料', '畫完成面線', '範本', '房間和樑柱', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
+    for (const label of ['放材料', '畫完成面線', '範本', '房間、樑柱、磁磚', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
       assert(f.sheet.querySelectorAll('button').some(node => node.textContent === label), label);
     }
     assert.equal(f.sheet.querySelector('a.mfull').attrs.href, '../?classic=1');
@@ -218,7 +218,7 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
 
 for (const selection of ['board', 'rc', 'line']) {
   test(`F09: ${selection} selection can open room settings directly without deselecting`, () => {
-    const f = fixture(selection), before = f.api.state(); f.open(); f.click(f.sheet, '房間和樑柱');
+    const f = fixture(selection), before = f.api.state(); f.open(); f.click(f.sheet, '房間、樑柱、磁磚');
     assert.equal(f.title(), '房間'); assert.equal(f.api.state(), before);
     assert.equal(f.sheet.style.display, 'flex'); assert.equal(f.dock.inert, true);
   });
