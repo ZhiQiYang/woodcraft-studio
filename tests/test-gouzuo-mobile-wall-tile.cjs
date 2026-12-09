@@ -30,7 +30,7 @@ function shippedFunction(name) {
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
-const commands = ['slState', 'candidates', 'roomTry', 'setRoom', 'placeTile', 'editField', 'sdStoredSetting', 'scheck'].map(shippedFunction).join('\n');
+const commands = ['slState', 'candidates', 'roomTry', 'setRoom', 'placeTile', 'editField', 'snapPos', 'sdStoredSetting', 'scheck'].map(shippedFunction).join('\n');
 const plain = value => JSON.parse(JSON.stringify(value));
 const tile = (id, right, h = 1200, w = 20, RW = 3600) => ({ id, k: 'rc', rc: true, tile: true, stud: false, w, h, x: right ? RW - w : 0, y: 0, fixed: false });
 const stud = (id, x, y, w = 27, h = 33) => ({ id, k: 'studV', stud: true, x, y, w, h, fixed: false });
@@ -155,9 +155,9 @@ test('改磁磚：厚度有範圍、不能左右移、變厚會壓到材料就�
   assert.match(f.c.dialog.ext.check(0), /1～100/); assert.match(f.c.dialog.ext.check(150), /1～100/); assert.ok(!f.c.dialog.ext.check(25));
   f.c.dialog.onOK(30); assert.match(f.last(), /會壓到「角材 27 × 33」，沒有改/); assert.equal(f.items()[0].w, 20);
   f.run('sel=1; editField("w")'); f.c.dialog.onOK(20); assert.match(f.last(), /凸出照舊/); assert.equal(f.run('undoStack.length'), 0, '沒改就不多記一步復原');
-  f.run('sel=1; editField("w")'); f.c.dialog.onOK(10); assert.match(f.last(), /改好了。點黃色的「高」，改磁磚貼到多高/);
+  f.run('sel=1; editField("w")'); f.c.dialog.onOK(10); assert.match(f.last(), /改好了。點黃色的「最高」「最低」，改磁磚貼到多高/);
   assert.deepEqual([f.items()[0].x, f.items()[0].w], [3590, 10], '右牆的磁磚變薄後仍貼著右牆');
-  f.run('sel=1; editField("h")'); assert.equal(f.c.dialog.title, '磁磚貼到多高？'); assert.ok(!f.c.dialog.ext.top); f.c.dialog.onOK(1800);
+  f.run('sel=1; editField("h")'); assert.equal(f.c.dialog.title, '磁磚最高貼到多高？'); assert.ok(!f.c.dialog.ext.top); f.c.dialog.onOK(1800);
   assert.deepEqual([f.items()[0].y, f.items()[0].h], [0, 1800]);
   f.c.dialog = null; f.run('sel=1; editField("xr")'); assert.equal(f.c.dialog, null); assert.match(f.last(), /磁磚貼在牆上，不能左右移/);
 });
@@ -168,12 +168,41 @@ test('從地板貼到頂的磁磚改矮：留在地板上，不會掛在天花',
   assert.deepEqual([f.items()[0].y, f.items()[0].h], [0, 1200]);
 });
 
+test('上緣有高有低：另外記最低的地方，磁磚佔的範圍仍以最高為準', () => {
+  const f = fixture([tile(1, false, 2400)]);
+  f.run('sel=1; editField("lo")');
+  assert.equal(f.c.dialog.title, '磁磚上緣最低的地方有多高？'); assert.equal(f.c.dialog.init, 2400);
+  assert.match(f.c.dialog.ext.top, /天花完成面取得比它低，才蓋得住磁磚和 RC 的交界/);
+  assert.match(f.c.dialog.ext.check(2450), /最低不能比最高（2,400）還高/); assert.equal(f.c.dialog.ext.check(2340), '');
+  f.c.dialog.onOK(2340);
+  assert.deepEqual([f.items()[0].h, f.items()[0].lo], [2400, 2340]); assert.equal(f.run('undoStack.length'), 1);
+  assert.match(f.last(), /最低 2,340、最高 2,400。天花完成面要比 2,340 低/);
+  assert.equal(f.run('label(items[0])'), '磁磚 凸出 20 × 高 2,340～2,400');
+  assert.deepEqual(plain(f.run('pushOut({w:27,h:33}, 0, 2360)')), [20, 2360], '最低到最高之間仍當成有磁磚，材料不會壓進去');
+  f.run('sel=1; editField("lo")'); f.c.dialog.onOK(2340); assert.match(f.last(), /沒有改/); assert.equal(f.run('undoStack.length'), 1);
+  f.run('sel=1; editField("lo")'); f.c.dialog.onOK(2400); assert.equal('lo' in f.items()[0], false, '填回和最高一樣：當成水平'); assert.equal(f.run('undoStack.length'), 2);
+});
+
+test('最高改到最低以下：當成一樣高，復原可以連最低一起拿回來', () => {
+  const f = fixture([{ ...tile(1, false, 2400), lo: 2340 }]);
+  f.run('sel=1; editField("h")'); f.c.dialog.onOK(2300);
+  assert.deepEqual([f.items()[0].h, 'lo' in f.items()[0]], [2300, false]);
+  assert.deepEqual(JSON.parse(f.run('undoStack[0]')).items.map(i => [i.h, i.lo]), [[2400, 2340]]);
+});
+
+test('材料上緣與完成面線可以對齊磁磚最低點', () => {
+  const f = fixture([{ ...tile(1, false, 2400), lo: 2340 }]);
+  assert.equal(f.run('snapPos({w:1220,h:9}, 600, 2327, 14, 10)')[1], 2331, '板子上緣對到 2,340');
+  assert.equal(f.run('snapPos({w:0,h:0}, 600, 2345, 16, 10)')[1], 2340, '完成面線的點對到 2,340');
+});
+
 test('讀檔：磁磚記號只留在 RC 塊上；舊版資料不受影響', () => {
   const f = fixture();
-  const saved = { v: 1, H: 2800, RW: 3600, nextId: 9, lines: [], items: [tile(1, false), { ...stud(2, 20, 0), tile: true }, { ...tile(3, true), tile: 'yes' },
+  const saved = { v: 1, H: 2800, RW: 3600, nextId: 9, lines: [], items: [{ ...tile(1, false), lo: 1150 }, { ...stud(2, 20, 0), tile: true, lo: 10 }, { ...tile(3, true), tile: 'yes', lo: 5000 },
     { id: 4, k: 'rc', rc: true, stud: false, w: 400, h: 500, x: 0, y: 2300, fixed: false }] };
   f.c.saved = saved; const out = plain(f.run('scheck(saved)'));
   assert.equal(out.bad, 0);
   assert.deepEqual(out.st.items.map(i => [i.id, i.k, !!i.rc, i.tile]), [[1, 'rc', true, true], [2, 'studV', false, undefined], [3, 'rc', true, undefined],
     [4, 'rc', true, undefined]]);
+  assert.deepEqual(out.st.items.map(i => i.lo), [1150, undefined, undefined, undefined], '最低只留在磁磚上，而且要比最高低');
 });
