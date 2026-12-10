@@ -3240,18 +3240,20 @@ function sdOpenBill() {
 /* ---------- 冷氣包樑 ----------
    木作只看兩件事：圖面上的完成面（凸出牆多少、離天花多低），和冷氣師傅畫在 RC 牆上的那個框。
    框直直投到完成面上就是洞口；洞口左右各一支立柱、上下各一支橫角材；洞口正上方那一格嵌木心板，給冷氣鎖。
-   釘在 RC 上的角材，大面（33）貼 RC：上角材平放貼天花（厚 27），貼牆那支 33 貼牆。
+   角材 33×27 看受力擺：正面那一片 33 朝前後（頂正面來的力）、正面看到 27；底面那一片 33 朝上下。
+   同一片每一支同一個方向，兩面才齊平；這樣貼天花、貼牆的那兩支也剛好是 33 那一面貼 RC。
+   轉角那支下角材是正面、底面共用的，只能選一邊：照慣例跟正面（33 朝前後），對底面來說它是扁的。
    冷氣規格、管徑、排水坡度是冷氣師傅的事，這裡不問。
    座標：x 從這一段的左端往右，y 從天花往下，z 從牆往外。它自己一頁、自己存，不動剖面圖裡的東西。 */
 const AW_KEY = 'gz-acwrap';
 const AW_DEF = { L: 2400, D: 700, Hd: 700, rw: 700, rh: 80, rl: 600, rt: 340, sp: 450, stock: 2400 };
 const AW_F = {
   L: ['這一段多長', '這一段包樑多長？', [1800, 2400, 3000, 3600, 4500], 300, 20000],
-  D: ['完成面凸出牆', '完成面凸出牆多少？', [300, 450, 600, 700, 800], 60, 3000],
+  D: ['完成面凸出牆', '完成面凸出牆多少？', [300, 450, 600, 700, 800], 66, 3000],
   Hd: ['完成面離天花', '完成面的底，離天花多低？', [300, 400, 500, 600, 700], 100, 3000],
   rw: ['框寬', '冷氣師傅的框多寬？', [500, 600, 700, 800, 900], 30, 3000],
   rh: ['框高', '冷氣師傅的框多高？', [60, 80, 100, 150, 300], 20, 2000],
-  rl: ['框左邊離左端', '框的左邊，離這一段的左端多少？', [33, 300, 600, 900, 1200], 0, 20000],
+  rl: ['框左邊離左端', '框的左邊，離這一段的左端多少？', [27, 300, 600, 900, 1200], 0, 20000],
   rt: ['框上緣離天花', '框的上緣，離天花多少？', [150, 200, 250, 300, 350], 0, 3000],
   sp: ['立柱最多隔', '立柱最多隔多遠？（中心到中心）', [300, 360, 400, 450, 600], 150, 1200],
   stock: ['角材一支長', '角材一支多長？', [1800, 2400, 3000, 3600], 900, 6000]
@@ -3287,29 +3289,30 @@ function awSticks(cuts, stock) {
   return left.length;
 }
 function awPlan(p) {
+  /* a＝33、b＝27。正面那一片：33 朝前後（頂正面來的力），正面看到 27；底面那一片：33 朝上下，從下面看到 27 */
   const a = 33, b = 27, c = 6, core = 17, { L, D, Hd, rw, rh, rl, rt, sp, stock } = p, err = [], warn = [];
-  const studLen = Hd - c - a - b, jl = D - c - 2 * b, railY = Hd - c - a, hb = rt + rh, gr = L - rl - rw;
-  const side = (g, name) => { if (g !== a && g < 2 * a) err.push(`框的${name}邊離${name}端 ${fmt(g)}，放不下立柱。要剛好 ${a}（端柱就當洞邊的立柱），或 ${2 * a} 以上。`); };
-  if (jl < 0) err.push(`完成面凸出牆 ${fmt(D)} 太淺。貼牆一支、前面骨架一支、再加板厚，至少要 ${c + 2 * b}。`);
-  if (studLen < 1) err.push(`完成面離天花 ${fmt(Hd)} 太少。上下各一支角材、再加板厚，至少要 ${c + a + b + 1}。`);
+  const studLen = Hd - c - 2 * b, jl = D - c - a - b, railY = Hd - c - b, hb = rt + rh, gr = L - rl - rw;
+  const side = (g, name) => { if (g !== b && g < 2 * b) err.push(`框的${name}邊離${name}端 ${fmt(g)}，放不下立柱。要剛好 ${b}（端柱就當洞邊的立柱），或 ${2 * b} 以上。`); };
+  if (jl < 0) err.push(`完成面凸出牆 ${fmt(D)} 太淺。貼牆一支、前面骨架一片、再加板厚，至少要 ${c + a + b}。`);
+  if (studLen < 1) err.push(`完成面離天花 ${fmt(Hd)} 太少。上下各一支角材、再加板厚，至少要 ${c + 2 * b + 1}。`);
   if (gr < 0) err.push(`框超出這一段的右端 ${fmt(-gr)}。`); else { side(rl, '左'); side(gr, '右'); }
-  if (rt <= a + b) err.push(`框的上緣離天花 ${fmt(rt)}，太近。上面要一支上角材、一支橫角材（共 ${a + b}），中間還要留木心板。`);
+  if (rt <= 2 * b) err.push(`框的上緣離天花 ${fmt(rt)}，太近。上面要一支上角材、一支橫角材（共 ${2 * b}），中間還要留木心板。`);
   if (hb > railY) err.push(`框的下緣離天花 ${fmt(hb)}，比下角材（${fmt(railY)}）還低。`);
-  else if (hb < railY && railY - hb < a) err.push(`框的下緣到下角材只剩 ${fmt(railY - hb)}，放不下一支橫角材。要剛好貼著下角材，或留 ${a} 以上。`);
+  else if (hb < railY && railY - hb < b) err.push(`框的下緣到下角材只剩 ${fmt(railY - hb)}，放不下一支橫角材。要剛好貼著下角材，或留 ${b} 以上。`);
   if (err.length) return { err, warn, p };
   /* 立柱：兩端、洞口兩邊是定死的；其他的在中間平均分，隔不超過 sp。洞口那一格不排立柱 */
-  const xl = rl - a, xr = rl + rw, fixed = [...new Set([0, xl, xr, L - a])].sort((m, n) => m - n), studs = [];
+  const xl = rl - b, xr = rl + rw, fixed = [...new Set([0, xl, xr, L - b])].sort((m, n) => m - n), studs = [];
   fixed.forEach((x, i) => { studs.push({ x, edge: x === xl || x === xr }); const nx = fixed[i + 1];
     if (nx == null || x === xl) return;
     const n = Math.ceil((nx - x) / sp); for (let k = 1; k < n; k++) studs.push({ x: Math.round(x + (nx - x) * k / n), edge: false }); });
   /* 洞下面那一條板：上下兩支橫的已經托住；高、寬都超過 sp 才補短立柱 */
-  const low = hb < railY, cg = low ? railY - hb - a : 0, crip = [];
-  if (cg > sp && rw + a > sp) { const n = Math.ceil((rw + a) / sp); for (let k = 1; k < n; k++) crip.push(Math.round(xl + (rw + a) * k / n)); }
-  const coreH = rt - a - b;
+  const low = hb < railY, cg = low ? railY - hb - b : 0, crip = [];
+  if (cg > sp && rw + b > sp) { const n = Math.ceil((rw + b) / sp); for (let k = 1; k < n; k++) crip.push(Math.round(xl + (rw + b) * k / n)); }
+  const coreH = rt - 2 * b;
   if (coreH < 100) warn.push(`木心板只有 ${fmt(coreH)} 高。`);
   const one = (w, h) => Math.min(w, h) <= 1220 && Math.max(w, h) <= 2440, fit = [one(L, Hd), one(L, D - c)];
   if (!fit[0] || !fit[1]) warn.push(`${fit[0] ? '底面' : fit[1] ? '正面' : '正面、底面'}比一片板（1,220 × 2,440）大，板要接。接縫要落在角材上，自己挪一支過去。`);
-  const cuts = [['上角材（平放，33 貼天花）', L, 1], ['下角材', L, 1], ['貼牆角材（33 貼牆）', L, 1], ['立柱', studLen, studs.length], ['洞口橫角材', rw, low ? 2 : 1],
+  const cuts = [['上角材（貼天花）', L, 1], ['下角材', L, 1], ['貼牆角材', L, 1], ['立柱', studLen, studs.length], ['洞口橫角材', rw, low ? 2 : 1],
     crip.length && ['洞下短立柱', cg, crip.length], jl > 0 && ['底面角材（牆到前面骨架）', jl, studs.length]].filter(Boolean).map(
     ([name, len, n]) => ({ name, len, n }));
   return { err, warn, p, a, b, c, core, studs, crip, cg, low, studLen, jl, railY, hb, xl, xr, coreH, cuts, fit,
@@ -3321,41 +3324,44 @@ function awText(pl) {
     `冷氣師傅的框：寬 ${f(p.rw)} × 高 ${f(p.rh)}，左邊離左端 ${f(p.rl)}、上緣離天花 ${f(p.rt)}`, '',
     `■ 角材 ${a}×${b}`, ...pl.cuts.map(q => `・${q.name} ${f(q.len)} × ${q.n} 支${q.len > p.stock ? '（比一支長，要接）' : ''}`),
     `合計 ${(pl.total / 1000).toFixed(1)} m，約 ${pl.sticks} 支（一支 ${f(p.stock)}，沒算鋸路和損耗）`, '',
+    '■ 角材怎麼擺', `・正面那一片：每一支都是 ${a} 朝前後（頂正面來的力），正面看到 ${b}。上角材就是 ${a} 那一面貼天花`,
+    `・底面那一片：每一支都是 ${a} 朝上下，從下面看到 ${b}。貼牆那支就是 ${a} 那一面貼牆`,
+    '・轉角那支下角材兩面共用，照慣例跟正面擺（對底面是扁的）', '',
     `■ 木心板 厚 ${core}`, `・${f(p.rw)} × ${f(pl.coreH)} × 1 片（洞口正上方，嵌在兩支立柱中間，正面跟立柱齊）`, '',
     `■ 矽酸鈣板 厚 ${c}`, `・正面 ${f(p.L)} × ${f(p.Hd)}${pl.fit[0] ? ' × 1 片' : '（比一片板大，要接）'}，開洞 ${f(p.rw)} × ${f(p.rh)}（洞左邊離左端 ${f(p.rl)}、洞上緣離天花 ${f(p.rt)}）`,
     `・底面 ${f(p.L)} × ${f(p.D - c)}${pl.fit[1] ? ' × 1 片' : '（比一片板大，要接）'}`, `約 ${pl.sheets} 片 4×8 板`, '',
     '■ 位置（都從左端、從天花量）', `・立柱 ${pl.studs.length} 支，左邊離左端：${pl.studs.map(s => f(s.x)).join('、')}`,
     `・洞上橫角材：底面離天花 ${f(p.rt)}`, pl.low ? `・洞下橫角材：頂面離天花 ${f(pl.hb)}` : '・洞的下緣就是下角材，不另外加橫角材',
     ...(pl.crip.length ? [`・洞下短立柱 ${pl.crip.length} 支，左邊離左端：${pl.crip.map(f).join('、')}`] : []),
-    `・上角材平放：33 那一面貼天花，厚 ${b}；下角材頂面離天花 ${f(pl.railY)}`, '・貼牆角材：33 那一面貼牆，跟下角材同高',
+    `・下角材頂面離天花 ${f(pl.railY)}；貼牆角材頂面離天花 ${f(p.Hd - c - a)}`,
     ...(pl.jl > 0 ? [`・底面角材 ${pl.studs.length} 支，對著每一支立柱`] : [])].join('\n');
 }
 const awN = v => +(+v).toFixed(1);
 const awR = (x, y, w, h, k) => `<rect x="${awN(x)}" y="${awN(y)}" width="${awN(w)}" height="${awN(h)}" class="${k}"/>`;
-/* 正面看：整片骨架，下面一排數字是每支立柱左邊離左端多少 */
+/* 正面看：整片骨架（每一支看到的都是 27 那一面），下面一排數字是每支立柱左邊離左端多少 */
 function awFront(pl) {
-  const { p, a, studs } = pl, { L, Hd, rw, rh, rl, rt } = p, U = Math.max(L / 330, Hd / 240), fs = awN(11 * U), last = [-1e9, -1e9];
+  const { p, b, studs } = pl, { L, Hd, rw, rh, rl, rt } = p, U = Math.max(L / 330, Hd / 240), fs = awN(11 * U), last = [-1e9, -1e9];
   const T = (x, y, s, k) => `<text x="${awN(x)}" y="${awN(y)}" font-size="${fs}" class="${k}">${s}</text>`;
   let g = `<defs><pattern id="awh" width="${awN(6 * U)}" height="${awN(6 * U)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${
     awN(6 * U)}" height="${awN(6 * U)}" fill="#d6ad72"/><rect width="${awN(1.3 * U)}" height="${awN(6 * U)}" fill="#7a5524"/></pattern></defs>` +
-    `<path d="M${awN(-10 * U)} 0H${awN(L + 10 * U)}" class="rc"/>` + awR(0, 0, L, Hd, 'bd') + awR(0, 0, L, pl.b, 'st') + awR(0, pl.railY, L, a, 'st');
-  studs.forEach(s => { g += awR(s.x, pl.b, a, pl.studLen, s.edge ? 'st ed' : 'st'); });
-  pl.crip.forEach(x => { g += awR(x, pl.hb + a, a, pl.cg, 'st'); });
-  g += awR(rl, rt - a, rw, a, 'st ed') + (pl.low ? awR(rl, pl.hb, rw, a, 'st ed') : '') + awR(rl, pl.b, rw, pl.coreH, 'co') + awR(rl, rt, rw, rh, 'ho');
-  if (pl.coreH / U >= 15 && rw / U >= 44) g += T(rl + rw / 2, pl.b + pl.coreH / 2 + 4 * U, '木心板', 'mid');
+    `<path d="M${awN(-10 * U)} 0H${awN(L + 10 * U)}" class="rc"/>` + awR(0, 0, L, Hd, 'bd') + awR(0, 0, L, b, 'st') + awR(0, pl.railY, L, b, 'st');
+  studs.forEach(s => { g += awR(s.x, b, b, pl.studLen, s.edge ? 'st ed' : 'st'); });
+  pl.crip.forEach(x => { g += awR(x, pl.hb + b, b, pl.cg, 'st'); });
+  g += awR(rl, rt - b, rw, b, 'st ed') + (pl.low ? awR(rl, pl.hb, rw, b, 'st ed') : '') + awR(rl, b, rw, pl.coreH, 'co') + awR(rl, rt, rw, rh, 'ho');
+  if (pl.coreH / U >= 15 && rw / U >= 44) g += T(rl + rw / 2, b + pl.coreH / 2 + 4 * U, '木心板', 'mid');
   if (rh / U >= 14 && rw / U >= 16) g += T(rl + rw / 2, rt + rh / 2 + 4 * U, '洞', 'mid hl');
   studs.forEach(s => { const w = (fmt(s.x).length * 6.2 + 6) * U, r = s.x - last[0] >= w ? 0 : s.x - last[1] >= w ? 1 : -1; if (r < 0) return;
     last[r] = s.x; g += `<path d="M${s.x} ${Hd}v${awN((5 + r * 13) * U)}" class="dm"/>` + T(s.x, Hd + (15 + r * 13) * U, fmt(s.x), 'mid'); });
   return `<svg viewBox="${awN(-18 * U)} ${awN(-6 * U)} ${awN(L + 36 * U)} ${awN(Hd + 40 * U)}" role="img" aria-label="正面骨架圖">${g}</svg>`;
 }
-/* 側面看：牆在左、天花在上。立柱在後面，用淡的畫 */
+/* 側面看：牆在左、天花在上。正面那一片 33 深；底面那一片 33 高。立柱在後面，用淡的畫 */
 function awSide(pl) {
-  const { p, a, b, c, core } = pl, { D, Hd, rt } = p, U = Math.max(D / 170, Hd / 220), fs = awN(11 * U), z0 = D - c - b, u = n => awN(n * U);
+  const { p, a, b, c, core } = pl, { D, Hd, rt } = p, U = Math.max(D / 170, Hd / 220), fs = awN(11 * U), z0 = D - c - a, y0 = Hd - c - a, u = n => awN(n * U);
   const T = (x, y, s, k) => `<text x="${awN(x)}" y="${awN(y)}" font-size="${fs}" class="${k}">${s}</text>`;
   let g = `<path d="M${u(-13)} ${u(-13)}H${awN(D + 20 * U)}V0H0V${awN(Hd + 20 * U)}H${u(-13)}Z" class="rcf"/>` + T(-6.5 * U, Hd / 2, '牆', 'mid') +
     T(D / 2, -3 * U, '天花', 'mid');
-  g += awR(z0, b, b, pl.studLen, 'st bk') + awR(D - c - a, 0, a, b, 'st') + awR(z0, pl.railY, b, a, 'st') + awR(z0, rt - a, b, a, 'st ed') +
-    (pl.low ? awR(z0, pl.hb, b, a, 'st ed') : '') + awR(0, pl.railY, b, a, 'st') + (pl.jl > 0 ? awR(b, Hd - c - b, pl.jl, b, 'st') : '');
+  g += awR(z0, b, a, pl.studLen, 'st bk') + awR(z0, 0, a, b, 'st') + awR(z0, pl.railY, a, b, 'st') + awR(z0, rt - b, a, b, 'st ed') +
+    (pl.low ? awR(z0, pl.hb, a, b, 'st ed') : '') + awR(0, y0, b, a, 'st') + (pl.jl > 0 ? awR(b, y0, pl.jl, a, 'st') : '');
   g += awR(D - c - core, b, core, pl.coreH, 'co') + awR(D - c, 0, c, rt, 'ca') + awR(D - c, pl.hb, c, Hd - pl.hb, 'ca') + awR(0, Hd - c, D - c, c, 'ca');
   const dy = Hd + 10 * U, dx = D + 26 * U;
   g += `<path d="M0 ${awN(dy)}H${D}M0 ${awN(dy - 3 * U)}v${u(6)}M${D} ${awN(dy - 3 * U)}v${u(6)}M${awN(dx)} 0V${Hd}M${awN(dx - 3 * U)} 0h${u(6)}M${
@@ -3378,8 +3384,8 @@ function awOpen() {
     <h3>圖面上的完成面</h3><div class="aw-in c3">${key('L')}${key('D')}${key('Hd')}</div>
     <h3>冷氣師傅畫在牆上的框</h3><div class="aw-in">${key('rw')}${key('rh')}${key('rl')}${key('rt')}</div>
     <h3>骨架</h3><div class="aw-in">${key('sp')}${key('stock')}</div>${box('bad', pl.err)}${ok ? `${box('warn', pl.warn)}
-    <h3>正面看</h3><figure class="aw-fig">${awFront(pl)}<figcaption>深色＝洞口四邊的角材，斜線＝木心板，紅框＝洞。下面的數字＝立柱左邊離左端。</figcaption></figure>
-    <h3>側面看</h3><figure class="aw-fig side">${awSide(pl)}<figcaption>牆在左。釘在 RC 上的兩支都是 33 那一面貼 RC。木心板嵌在骨架裡，外面再封矽酸鈣板。</figcaption></figure>
+    <h3>正面看</h3><figure class="aw-fig">${awFront(pl)}<figcaption>深色＝洞口四邊的角材，斜線＝木心板，紅框＝洞。角材 33 朝前後，正面看到的是 27。下面的數字＝立柱左邊離左端。</figcaption></figure>
+    <h3>側面看</h3><figure class="aw-fig side">${awSide(pl)}<figcaption>牆在左。正面那一片 33 朝前後，底面那一片 33 朝上下；貼天花、貼牆的兩支都是 33 貼 RC。木心板嵌在骨架裡，外面封矽酸鈣板。</figcaption></figure>
     <h3>料單</h3><div class="aw-bill">${awText(pl).split('\n').map(t => t[0] === '■' ? `<b>${esc(t.slice(2))}</b>` : esc(t)).join('\n')}</div>
     <button type="button" class="btn pri wide" data-aw-copy>複製料單</button>` : ''}`);
   sheet.className = 'full aw'; const sb = sheet.querySelector('.sb'); sb.scrollTop = awTop;
