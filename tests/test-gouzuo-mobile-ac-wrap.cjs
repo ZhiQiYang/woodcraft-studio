@@ -16,7 +16,9 @@ const from = script.indexOf('/* ---------- 冷氣包樑 ----------'), to = scrip
 assert(from >= 0 && to > from, 'shipped 冷氣包樑 section must exist');
 const shipped = script.slice(from, to);
 const plain = value => JSON.parse(JSON.stringify(value));
+// 測試用的固定樣本（洞在中間，上下都有橫角材）；App 的預設值另外測。
 const DEF = { L: 2400, D: 700, Hd: 700, rw: 700, rh: 80, rl: 600, rt: 340, sp: 450, stock: 2400 };
+const APP_DEF = { ...DEF, Hd: 640, rt: 527 };
 
 function fixture(stored) {
   const store = new Map(stored === undefined ? [] : [['gz-acwrap', typeof stored === 'string' ? stored : JSON.stringify(stored)]]);
@@ -203,10 +205,20 @@ test('兩張圖：每一支料都畫到，洞和木心板的位置對，沒有�
   assert.match(side, /<rect x="0" y="694" width="694" height="6" class="ca"\/>/);
 });
 
+test('預設那一組：框緊接在 500 的樑底下面，包樑底只低一小段，洞的下緣就是下角材', () => {
+  const c = fixture(), pl = plain(c.api.awPlan(c.api.AW_DEF));
+  assert.deepEqual(plain(c.api.AW_DEF), APP_DEF);
+  assert.deepEqual(pl.err, []); assert.deepEqual(pl.warn, []);
+  assert(APP_DEF.rt >= 500, '框在樑底以下：樑底以上是樑，不是牆');
+  assert.equal(pl.hb, pl.railY, '洞的下緣剛好是下角材'); assert.equal(pl.low, false);
+  assert(APP_DEF.Hd - 500 <= 150, '包樑底不會比樑底低太多');
+  assert.equal(pl.coreH, 527 - 54); assert.equal(pl.studLen, 580);
+});
+
 test('存的數字：壞的、超出範圍的不收，其他照存的來', () => {
-  assert.deepEqual(plain(fixture().api.awLoad()), DEF);
-  assert.deepEqual(plain(fixture('{壞掉').api.awLoad()), DEF);
-  assert.deepEqual(plain(fixture({ L: 3000, D: 'x', Hd: 5, rw: 650.4, extra: 1 }).api.awLoad()), { ...DEF, L: 3000, rw: 650 });
+  assert.deepEqual(plain(fixture().api.awLoad()), APP_DEF);
+  assert.deepEqual(plain(fixture('{壞掉').api.awLoad()), APP_DEF);
+  assert.deepEqual(plain(fixture({ L: 3000, D: 'x', Hd: 5, rw: 650.4, extra: 1 }).api.awLoad()), { ...APP_DEF, L: 3000, rw: 650 });
   const c = fixture(); c.api.awSave({ ...DEF, sp: 360 });
   assert.equal(plain(c.api.awLoad()).sp, 360);
 });
@@ -219,7 +231,7 @@ test('開頁：九個數字都能點；改了就存、重排；排不出來只�
   assert.match(c.drawer.body, /<b>角材 33×27<\/b>/); assert.match(c.drawer.body, /data-aw-copy/);
   assert.equal(c.store.size, 0, '只是打開不寫儲存');
   c.sb.scrollTop = 240; click(c, { '[data-aw]': { dataset: { aw: 'rt' } } });
-  assert.equal(c.dialog.title, '框的上緣，離天花多少？'); assert.equal(c.dialog.init, 340);
+  assert.equal(c.dialog.title, '框的上緣，離天花多少？'); assert.equal(c.dialog.init, 527);
   assert.equal(c.dialog.ext.check(3001), '最多 3,000'); assert.equal(c.dialog.ext.check(300), '');
   c.sb.scrollTop = 0; c.dialog.onOK(50);
   assert.equal(JSON.parse(c.store.get('gz-acwrap')).rt, 50);

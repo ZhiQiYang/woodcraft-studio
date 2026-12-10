@@ -724,12 +724,12 @@ const scenarios = {
     let s = await page();
     ok('從「冷氣包樑」圖卡開出它自己那一頁，九個數字都夠大、字沒被切', s.open && s.title === '冷氣包樑' && /\bfull\b/.test(s.cls) &&
       Object.keys(s.vals).length === 9 && !s.small && !s.cut && !s.wide, s);
-    ok('一開就有正面圖、側面圖和料單，圖沒有超出頁面', s.figs.length === 2 && s.figs.every(f => f.fits && f.w > 100 && f.h > 60) && s.figs[0].studs === 11 &&
-      s.figs[0].holes === 1 && s.figs[0].core === 1 && /立柱 640 × 7 支/.test(s.bill) && s.copy, [s.figs, s.bill.slice(0, 80)]);
+    ok('一開就有正面圖、側面圖和料單，圖沒有超出頁面', s.figs.length === 2 && s.figs.every(f => f.fits && f.w > 100 && f.h > 60) && s.figs[0].studs === 10 &&
+      s.figs[0].holes === 1 && s.figs[0].core === 1 && /立柱 580 × 7 支/.test(s.bill) && s.copy, [s.figs, s.bill.slice(0, 80)]);
     ok('只是打開，不寫儲存', s.saved === null, s.saved);
     await set('rw', 800); s = await page();
     ok('點「框寬」打 800：回到這一頁，洞和木心板跟著變寬', s.title === '冷氣包樑' && s.vals.rw === '800' && /開洞 800 × 80/.test(s.bill) &&
-      /・800 × 286 × 1 片/.test(s.bill) && JSON.parse(s.saved).rw === 800, [s.vals, s.saved]);
+      /・800 × 473 × 1 片/.test(s.bill) && JSON.parse(s.saved).rw === 800, [s.vals, s.saved]);
     await set('rt', 50); s = await page();
     ok('框離天花太近：講原因，不出圖、不出料單', s.title === '冷氣包樑' && s.bad.length === 1 && /太近/.test(s.bad[0]) && !s.figs.length && !s.bill && !s.copy, s);
     await phone.tap('#sheet [data-aw="rt"]', undefined, 500);
