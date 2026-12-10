@@ -133,18 +133,35 @@ test('linked section width cannot be changed through the room command', () => {
   assert.equal(f.run('JSON.stringify({env,H,items,lines,undoStack,redoStack})'), before);
 });
 
-test('linked room drawer explains the width source while keeping height and RC controls usable', () => {
+test('linked room drawer explains the width source while keeping height usable; site things live in their own drawer', () => {
   const f = fixture(['openRoom'], { slActiveId: 1, plan: { rooms: [room()], sections: [section()] } });
   f.run('openRoom()');
   assert.match(f.context.drawer.body, /寬度來自平面圖 A–A′/);
   assert.match(f.context.drawer.body, /data-r="h"/);
-  assert.match(f.context.drawer.body, /data-rc/);
+  assert.equal(f.context.drawer.title, '房間尺寸');
+  assert.doesNotMatch(f.context.drawer.body, /data-rc|data-tile|data-ac|data-pipe/, '房間尺寸只管兩個尺寸');
   const click = field => f.context.sheet.onclick({ target: { closest: selector => selector === '[data-r]' ? { dataset: { r: field } } : null } });
   click('w');
   assert.equal(f.context.keypadArgs, undefined, 'linked width must not open an editable keypad');
   assert.match(f.context.events.at(-1), /寬度來自平面圖 A–A′/);
   click('h');
   assert.equal(f.context.keypadArgs[0], '地板到天花多高？');
+});
+
+test('現場的東西：樑柱、磁磚、冷氣、管線四張圖卡各自開始放，連到平面圖的剖面也一樣', () => {
+  for (const overrides of [{}, { slActiveId: 1, plan: { rooms: [room()], sections: [section()] } }]) {
+    const f = fixture(['openSite'], overrides); const started = [];
+    Object.assign(f.context, { startRC: () => started.push('rc'), startTile: () => started.push('tile'), startAC: () => started.push('ac'), startPipe: () => started.push('pipe') });
+    f.run('openSite()');
+    assert.equal(f.context.drawer.title, '加現場的東西');
+    for (const [key, name] of [['rc', '樑、柱'], ['tile', '磁磚'], ['ac', '冷氣'], ['pipe', '管線']]) {
+      assert.match(f.context.drawer.body, new RegExp(`data-${key}>.*${name}</b>`), name);
+      f.context.sheet.onclick({ target: { closest: selector => selector === `[data-${key}]` ? {} : null } });
+    }
+    assert.deepEqual(started, ['rc', 'tile', 'ac', 'pipe']);
+    f.context.sheet.onclick({ target: { closest: () => null } });
+    assert.equal(started.length, 4, '點在圖卡外面不開始任何東西');
+  }
 });
 
 test('legacy unlinked room keeps its editable width drawer', () => {
