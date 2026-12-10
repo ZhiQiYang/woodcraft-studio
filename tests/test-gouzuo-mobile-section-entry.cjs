@@ -66,7 +66,7 @@ function fixture(rooms = [room(), room(2, 5000)]) {
     pdone: message => effects.push(['done', message]),
     prender: noop, psync: noop, pRelayout: noop, pfitAll: noop, render: noop, relayout: noop,
     syncBall: noop, pageKey: noop, scHeader: noop, syncViews: noop, closePad: noop, pndCancel: noop, psaveNow: noop,
-    openGlobalTools: noop, openMaterials: noop, startLine: noop, openTemplates: noop, openRoom: noop,
+    openGlobalTools: noop, openMaterials: noop, startLine: noop, openTemplates: noop, openRoom: noop, openSite: noop,
     mtSaveDialog: noop, mtUpdateCurrent: noop, sdOpenBill: noop, scMenu: noop, scBack: noop,
     openOrient: noop, fitHome: noop, fitAll: noop, setBall: noop,
     pOutlineStop: noop, isBoard: () => false, rotate: noop, startRepeat: noop, sdOpenItem: noop,

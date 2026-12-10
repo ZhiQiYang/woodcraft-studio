@@ -164,7 +164,7 @@ function fixture(selected, landscape = false, planSelection) {
     Date, effects
   });
   const functions = ['slState', 'openMenu', 'openGlobalTools', 'autoMenu', 'showPanel', 'menuMore', 'menuFocus', 'closeMenu',
-    'openSheet', 'closeSheet', 'syncBall', 'syncInert', 'openRoom', 'openTemplates', 'openMaterials', 'startLine', 'lineBar', 'showBar', 'hideBar', 'cancelMode', 'secClear', 'clearCanvas',
+    'openSheet', 'closeSheet', 'syncBall', 'syncInert', 'openRoom', 'openSite', 'openTemplates', 'openMaterials', 'startLine', 'lineBar', 'showBar', 'hideBar', 'cancelMode', 'secClear', 'clearCanvas',
     'syncMenuClear', 'withMenuClear', 'menuScroll', 'layoutMenuColumns', 'dismissMenu', 'toggleMenu', 'openPlanMenu',
     'slLinked', 'scGet', 'scSelected', 'scName', 'scEligible', 'pMeasurePending', 'mtCanSave', 'mtSourceEntry', 'mtSaveDialog', 'mtUpdateCurrent',
     'mtTemplateCards', 'mtApplyBuiltin', 'pMenuContent'];
@@ -203,7 +203,7 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
     f.click(f.menu, '全部工具');
     assert.equal(f.title(), '全部工具');
     assert.equal(f.sectionHead.inert, true, 'the section switcher is inert while a drawer is open');
-    for (const label of ['放材料', '畫完成面線', '範本', '房間、樑柱、磁磚', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
+    for (const label of ['放材料', '畫完成面線', '樑柱、磁磚冷氣、管線', '房間尺寸', '範本', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
       assert(f.sheet.querySelectorAll('button').some(node => node.textContent === label), label);
     }
     assert.equal(f.sheet.querySelector('a.mfull').attrs.href, '../?classic=1');
@@ -218,11 +218,39 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
 
 for (const selection of ['board', 'rc', 'line']) {
   test(`F09: ${selection} selection can open room settings directly without deselecting`, () => {
-    const f = fixture(selection), before = f.api.state(); f.open(); f.click(f.sheet, '房間、樑柱、磁磚');
-    assert.equal(f.title(), '房間'); assert.equal(f.api.state(), before);
+    const f = fixture(selection), before = f.api.state(); f.open(); f.click(f.sheet, '房間尺寸');
+    assert.equal(f.title(), '房間尺寸'); assert.equal(f.api.state(), before);
     assert.equal(f.sheet.style.display, 'flex'); assert.equal(f.dock.inert, true);
   });
 }
+
+test('工具選單每一格的名稱一行最多四個字，長的分兩行；沒選東西時直接看得到樑柱、磁磚、冷氣、管線', () => {
+  for (const selection of ['board', 'stud', 'rc', 'line', null]) {
+    for (const auto of [true, false]) {
+      const f = fixture(selection); f.api.openMenu(auto);
+      const labels = [...f.menu.innerHTML.matchAll(/<button[^>]*class="([^"]*)"[^>]*>.*?<span>(.*?)<\/span><\/button>/g)];
+      assert(labels.length >= 3, String(selection));
+      for (const [, cls, label] of labels) {
+        const lines = label.split('<br>');
+        assert(lines.length <= 2 && lines.every(line => [...line].length >= 1 && [...line].length <= 4), `${selection}: ${label}`);
+        assert.equal(/(^| )l2( |$)/.test(cls), lines.length === 2, `${selection}: ${label}`);
+      }
+    }
+  }
+  const f = fixture(null); f.api.openMenu();
+  assert.match(f.menu.innerHTML, /<span>樑柱磁磚<br>冷氣管線<\/span>/);
+  assert.deepEqual(f.menu.querySelectorAll('button').slice(0, 3).map(node => node.textContent), ['全部工具', '放材料', '樑柱磁磚冷氣管線']);
+  f.click(f.menu, '樑柱磁磚冷氣管線');
+  assert.equal(f.title(), '加現場的東西');
+  assert.deepEqual(f.sheet.querySelectorAll('button').map(node => node.textContent).filter(Boolean), ['樑、柱牆或天花凸出來的 RC', '磁磚泥作貼在牆上的那一段', '冷氣壁掛式，掛在牆或包樑上', '管線冷氣的冷媒管、排水管']);
+});
+
+test('全部工具分成四組，每組有小標題；樑柱、磁磚、冷氣、管線從這裡也進得去', () => {
+  const f = fixture(null), before = f.api.state(); f.open();
+  assert.deepEqual([...f.sheet.innerHTML.matchAll(/<h3>(.*?)<\/h3>/g)].map(match => match[1]), ['放進圖裡', '房間、圖面', '範本、用料', '畫面']);
+  f.click(f.sheet, '樑柱、磁磚冷氣、管線');
+  assert.equal(f.title(), '加現場的東西'); assert.equal(f.api.state(), before);
+});
 
 test('F09: a selected finish line can open and cancel the template picker without changing the line', () => {
   const f = fixture('line'), before = f.api.state(); f.open(); f.click(f.sheet, '範本');
