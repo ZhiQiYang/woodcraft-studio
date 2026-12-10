@@ -148,19 +148,19 @@ test('linked room drawer explains the width source while keeping height usable; 
   assert.equal(f.context.keypadArgs[0], '地板到天花多高？');
 });
 
-test('現場的東西：樑柱、磁磚、冷氣、管線四張圖卡各自開始放，連到平面圖的剖面也一樣', () => {
+test('現場的東西：樑柱、磁磚、冷氣、管線四張圖卡各自開始放，第五張開冷氣包樑那一頁，連到平面圖的剖面也一樣', () => {
   for (const overrides of [{}, { slActiveId: 1, plan: { rooms: [room()], sections: [section()] } }]) {
     const f = fixture(['openSite'], overrides); const started = [];
-    Object.assign(f.context, { startRC: () => started.push('rc'), startTile: () => started.push('tile'), startAC: () => started.push('ac'), startPipe: () => started.push('pipe') });
+    Object.assign(f.context, { startRC: () => started.push('rc'), startTile: () => started.push('tile'), startAC: () => started.push('ac'), startPipe: () => started.push('pipe'), awOpen: () => started.push('wrap') });
     f.run('openSite()');
     assert.equal(f.context.drawer.title, '加現場的東西');
-    for (const [key, name] of [['rc', '樑、柱'], ['tile', '磁磚'], ['ac', '冷氣'], ['pipe', '管線']]) {
+    for (const [key, name] of [['rc', '樑、柱'], ['tile', '磁磚'], ['ac', '冷氣'], ['pipe', '管線'], ['wrap', '冷氣包樑']]) {
       assert.match(f.context.drawer.body, new RegExp(`data-${key}>.*${name}</b>`), name);
       f.context.sheet.onclick({ target: { closest: selector => selector === `[data-${key}]` ? {} : null } });
     }
-    assert.deepEqual(started, ['rc', 'tile', 'ac', 'pipe']);
+    assert.deepEqual(started, ['rc', 'tile', 'ac', 'pipe', 'wrap']);
     f.context.sheet.onclick({ target: { closest: () => null } });
-    assert.equal(started.length, 4, '點在圖卡外面不開始任何東西');
+    assert.equal(started.length, 5, '點在圖卡外面不開始任何東西');
   }
 });
 
