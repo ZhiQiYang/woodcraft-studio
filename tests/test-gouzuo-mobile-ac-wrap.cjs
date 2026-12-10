@@ -48,11 +48,10 @@ test('預設那一組：洞口兩邊各一支立柱、上下各一支橫角材�
   assert.equal(pl.coreH, 340 - 27 - 27, '木心板從上角材底到洞上橫角材頂');
   assert.equal(pl.hb, 420); assert.equal(pl.low, true);
   assert.deepEqual(pl.studs.map(s => s.x), [0, 444, 573, 1300, 1359, 1817, 2274, 2373]);
-  assert.deepEqual(pl.crip, [902], '915 那條接縫落在洞口這一格：上面有木心板，洞下面那一條板補一支短的托接縫');
   assert.deepEqual(pl.cuts, [{ name: '上角材（貼天花）', len: 2400, n: 1 }, { name: '下角材', len: 2400, n: 1 }, { name: '貼牆角材', len: 2400, n: 1 },
-    { name: '立柱', len: 640, n: 8 }, { name: '洞口橫角材', len: 700, n: 2 }, { name: '洞下短立柱', len: 220, n: 1 },
+    { name: '立柱', len: 640, n: 8 }, { name: '洞口橫角材', len: 700, n: 2 },
     { name: '底面角材（牆到前面骨架）', len: 634, n: 7 }]);
-  assert.equal(pl.total, 2400 * 3 + 640 * 8 + 700 * 2 + 220 + 634 * 7);
+  assert.equal(pl.total, 2400 * 3 + 640 * 8 + 700 * 2 + 634 * 7);
   assert.equal(pl.sticks, 9); assert.equal(pl.sheets, 3, '正面、底面各三片，一片 1,830 長的板裁得出兩片');
 });
 
@@ -99,7 +98,7 @@ test('立柱有根據：先定冷氣那一格，再照板寬看哪裡沒托到�
   const pl = plan({ Hd: 640, rt: 527 });
   assert.deepEqual(pl.studs.map(s => [s.x, s.why]), [[0, '端'], [444, '板中間'], [573, '洞邊'], [1300, '洞邊'], [1359, '板中間'], [1817, '接縫'], [2274, '板中間'], [2373, '端']]);
   assert.deepEqual(pl.joints, [{ x: 915, on: '木心板' }, { x: 1830, on: '補的立柱' }], '915 那條接縫落在木心板上，不補立柱；1,830 那條後面補一支');
-  assert.deepEqual(pl.widths, [915, 915, 570]); assert.deepEqual(pl.crip, []);
+  assert.deepEqual(pl.widths, [915, 915, 570]);
   assert.deepEqual(pl.joists.map(s => [s.x, s.why]), [[0, '端'], [444, '板中間'], [902, '接縫'], [1359, '板中間'], [1817, '接縫'], [2274, '板中間'], [2373, '端']],
     '底面沒有冷氣那一格：每條接縫、每片中間都要一支');
 });
@@ -119,7 +118,6 @@ test('接縫剛好落在原本的立柱上就不補；板中間離原本的角�
   assert.deepEqual(pl.joints[0], { x: 915, on: '原本的立柱' }); assert.deepEqual(pl.studs.map(s => s.x), [0, 444, 902, 1629, 1817, 2274, 2373]);
   pl = plan({ rw: 300 });
   assert.deepEqual(pl.joints[0], { x: 915, on: '原本的立柱' }, '洞右邊那支立柱在 900～927，915 壓得到');
-  assert.deepEqual(pl.crip, []);
   pl = plan({ bw: 1220 });
   assert.deepEqual(pl.studs.map(s => [s.x, s.why]), [[0, '端'], [573, '洞邊'], [1300, '洞邊'], [1817, '板中間'], [2373, '端']], '4×8 板：第一片的中間和接縫都落在冷氣那一格');
   assert.deepEqual(pl.joints, [{ x: 1220, on: '木心板' }]); assert.equal(pl.long, 2440);
@@ -142,7 +140,7 @@ test('不管怎麼排：每條接縫兩邊的板都壓得到、沒有哪一段�
         assert(cv.some(v => v[0] <= at && v[1] >= at), `${tag} ${name}接縫 ${j.x} 後面沒有角材 ${JSON.stringify(cv)}`);
       for (let i = 1; i < cv.length; i++) assert(cv[i][0] - cv[i - 1][1] <= bw / 2, `${tag} ${name} ${cv[i - 1][1]}～${cv[i][0]} 空太大`);
       assert.equal(cv[0][0], 0, tag); assert.equal(cv.at(-1)[1], L, tag); }
-    for (const x of pl.crip) assert(x >= rl && x + 27 <= rl + rw, `${tag} 短立柱要在洞的範圍裡`);
+    assert.equal(pl.crip, undefined, tag); assert(!pl.cuts.some(q => /短立柱/.test(q.name)), tag);
   }
 });
 
@@ -178,14 +176,16 @@ test('洞底剛好貼著下角材：不另外加洞下橫角材', () => {
   assert.match(fixture().api.awText(fixture().api.awPlan({ ...DEF, rt: 500, rh: 167 })), /洞的下緣就是下角材/);
 });
 
-test('洞下面那一條板：接縫落在那裡一定補短立柱；板中間只有那一條夠高才補；補了就進料單', () => {
-  const pl = plan({ Hd: 1400, rw: 900, rl: 600 });
-  assert.deepEqual(pl.err, []); assert.equal(pl.cg, 1400 - 6 - 27 - 420 - 27);
-  assert.deepEqual(pl.crip, [902, 1359], '915 的接縫、1,372 的板中間');
-  assert.deepEqual(pl.cuts.find(q => q.name === '洞下短立柱'), { name: '洞下短立柱', len: 920, n: 2 });
-  assert.deepEqual(plan({ rw: 900 }).crip, [902], '洞下面只有 220 高：只托接縫');
-  assert.deepEqual(plan({ rw: 300 }).crip, [], '接縫沒落在洞口這一格就不用');
-  assert.deepEqual(plan({ rt: 500, rh: 167 }).crip, [], '洞底就是下角材，下面沒有板');
+test('冷氣那一格（兩支洞邊立柱中間）裡面一支都不補：洞下面再高、接縫落在裡面也一樣', () => {
+  const c = fixture();
+  for (const more of [{}, { rw: 900 }, { Hd: 1400, rw: 900 }, { Hd: 1800, rt: 400, L: 3000, rl: 300, rw: 2000 }, { bw: 1220, Hd: 1400 }, { rs: 1, Hd: 1400, rw: 1100 }]) {
+    const pl = c.api.awPlan({ ...DEF, ...more }), tag = JSON.stringify(more); assert.deepEqual(plain(pl.err), [], tag);
+    assert(pl.studs.every(s => s.x <= pl.xl || s.x >= pl.xr), `${tag} 洞邊立柱中間多了立柱`);
+    assert.deepEqual(plain(pl.cuts.map(q => q.name)), ['上角材（貼天花）', '下角材', '貼牆角材', '立柱', '洞口橫角材', '底面角材（牆到前面骨架）'], tag);
+    const inside = [...c.api.awFront(pl).matchAll(/<rect x="([-\d.]+)" y="[-\d.]+" width="27" height="[-\d.]+" class="st"\/>/g)].map(m => +m[1]).filter(x => x > pl.xl && x < pl.xr);
+    assert.deepEqual(inside, [], `${tag} 圖上洞口那一格裡畫了直的角材`);
+    assert.doesNotMatch(c.api.awText(pl), /短立柱/, tag);
+  }
 });
 
 test('提醒：木心板太矮、哪一面比板的長邊還長；幾片板照裁出來的片數算', () => {
@@ -223,17 +223,17 @@ test('算幾支角材；照板寬排支撐位置', () => {
 test('料單文字：材料、尺寸、怎麼擺、位置都在，數字跟排出來的一樣', () => {
   const c = fixture(), text = c.api.awText(c.api.awPlan(DEF));
   for (const line of ['■ 冷氣包樑', '這一段長 2,400；完成面凸出牆 700、離天花 700', '冷氣師傅的框：寬 700 × 高 80，左邊離左端 600、上緣離天花 340',
-    '■ 角材 33×27', '・上角材（貼天花） 2,400 × 1 支', '・下角材 2,400 × 1 支', '・貼牆角材 2,400 × 1 支', '・立柱 640 × 8 支', '・洞口橫角材 700 × 2 支', '・洞下短立柱 220 × 1 支',
-    '・底面角材（牆到前面骨架） 634 × 7 支', '合計 18.4 m，約 9 支（一支 2,400，沒算鋸路和損耗）', '■ 角材怎麼擺',
+    '■ 角材 33×27', '・上角材（貼天花） 2,400 × 1 支', '・下角材 2,400 × 1 支', '・貼牆角材 2,400 × 1 支', '・立柱 640 × 8 支', '・洞口橫角材 700 × 2 支',
+    '・底面角材（牆到前面骨架） 634 × 7 支', '合計 18.2 m，約 9 支（一支 2,400，沒算鋸路和損耗）', '■ 角材怎麼擺',
     '・正面那一片：每一支都是 33 朝前後（頂正面來的力），正面看到 27。上角材就是 33 那一面貼天花',
     '・底面那一片：每一支都是 33 朝上下，從下面看到 27。貼牆那支就是 33 那一面貼牆', '・轉角那支下角材兩面共用，照慣例跟正面擺（對底面是扁的）', '■ 木心板 厚 17',
     '・700 × 286 × 1 片（洞口正上方，嵌在兩支立柱中間，正面跟立柱齊）', '■ 矽酸鈣板 厚 6（一片 915 × 1,830，從左邊開始封）',
     '・正面 3 片，由左到右寬 915、915、570，都裁成 700 高', '・正面開洞 700 × 80（洞左邊離左端 600、洞上緣離天花 340）',
     '・底面 3 片，由左到右寬 915、915、570，都裁成 694', '約 3 片', '■ 立柱為什麼在那裡',
     '・先定冷氣那一格：洞口兩邊各一支立柱，中間木心板。這一格自己就托得住板', '・再看板：每 915 一條接縫，後面要有角材；每片中間再一支，一片至少三支托著',
-    '・冷氣那一格托得到的地方不補，只補沒蓋到的位置',
+    '・冷氣那一格（兩支洞邊立柱中間）裡面一支都不補；只補它外面沒托到的位置',
     '・立柱 8 支，左邊離左端：0（端）、444（板中間）、573（洞邊）、1,300（洞邊）、1,359（板中間）、1,817（接縫）、2,274（板中間）、2,373（端）',
-    '・板的接縫離左端：915（落在木心板）、1,830（落在補的立柱）', '・洞下短立柱 1 支，左邊離左端：902', '・洞上橫角材：底面離天花 340', '・洞下橫角材：頂面離天花 420',
+    '・板的接縫離左端：915（落在木心板）、1,830（落在補的立柱）', '・洞上橫角材：底面離天花 340', '・洞下橫角材：頂面離天花 420',
     '・下角材頂面離天花 667；貼牆角材頂面離天花 661', '・底面角材 7 支，左邊離左端：0（端）、444（板中間）、902（接縫）、1,359（板中間）、1,817（接縫）、2,274（板中間）、2,373（端）']) assert(text.split('\n').includes(line), line);
   assert.doesNotMatch(text, /NaN|undefined/);
   const right = c.api.awText(c.api.awPlan({ ...DEF, rs: 1, bw: 1220 }));
@@ -244,13 +244,12 @@ test('料單文字：材料、尺寸、怎麼擺、位置都在，數字跟排�
 test('兩張圖：每一支料都畫到，洞和木心板的位置對，沒有壞掉的數字', () => {
   const c = fixture(), pl = c.api.awPlan(DEF), front = c.api.awFront(pl), side = c.api.awSide(pl);
   for (const svg of [front, side]) { assert.match(svg, /^<svg viewBox="[-\d. ]+"( style="max-width:\d+px")? role="img"/); assert.doesNotMatch(svg, /NaN|undefined|Infinity/); }
-  assert.equal((front.match(/class="st( ed)?"/g) || []).length, 2 + 8 + 1 + 2, '上下角材、八支立柱、一支洞下短立柱、洞口上下橫角材');
+  assert.equal((front.match(/class="st( ed)?"/g) || []).length, 2 + 8 + 2, '上下角材、八支立柱、洞口上下橫角材');
   assert.equal((front.match(/class="st ed"/g) || []).length, 4, '洞口四邊');
   assert.match(front, /<rect x="600" y="340" width="700" height="80" class="ho"\/>/);
   assert.match(front, /<rect x="600" y="27" width="700" height="286" class="co"\/>/);
   assert.match(front, />木心板</);
   for (const x of ['0', '444', '573', '1,300', '1,359', '1,817', '2,274', '2,373']) assert(front.includes(`>${x}</text>`), x);
-  assert.match(front, /<rect x="902" y="447" width="27" height="220" class="st"\/>/, '洞下短立柱托 915 那條接縫');
   assert.deepEqual([...front.matchAll(/<path d="M(\d+) [-\d.]+V[\d.]+" class="jt"\/>/g)].map(m => +m[1]), [915, 1830], '板的接縫畫成直線');
   assert.match(side, /<rect x="677" y="27" width="17" height="286" class="co"\/>/, '木心板正面跟骨架齊，外面是板');
   assert.match(side, /<rect x="694" y="0" width="6" height="340" class="ca"\/><rect x="694" y="420" width="6" height="280" class="ca"\/>/, '正面的板在洞那裡斷開');
