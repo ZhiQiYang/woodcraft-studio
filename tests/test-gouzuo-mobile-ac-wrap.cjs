@@ -249,6 +249,16 @@ test('兩張圖：每一支料都畫到，洞和木心板的位置對，沒有�
   assert.match(front, /<rect x="600" y="340" width="700" height="80" class="ho"\/>/);
   assert.match(front, /<rect x="600" y="27" width="700" height="286" class="co"\/>/);
   assert.match(front, />木心板</);
+  // 字不能被接縫線壓到：放在洞口這一格裡最寬的那一段中間；每一段都放不下就不寫
+  const label = (more, word) => { const p2 = c.api.awPlan({ ...DEF, ...more }), m = c.api.awFront(p2).match(new RegExp(`<text x="([\\d.]+)"[^>]*>${word}</text>`)); return { x: m ? +m[1] : null, joints: plain(p2.joints).map(j => j.x) }; };
+  assert.deepEqual(label({}, '木心板'), { x: 1107.5, joints: [915, 1830] }, '915 的接縫把這一格切成 315 和 385：字放在 385 那一段中間');
+  assert.equal(label({ rs: 1 }, '木心板').x, 950, '從右邊封，接縫不在這一格裡：字在正中間');
+  assert.equal(label({ rl: 665, rw: 500 }, '木心板').x, null, '接縫把這一格切成 250 和 250，兩段都放不下三個字就不寫');
+  assert.equal(label({ rh: 200, rt: 340 }, '洞').x, 1107.5, '「洞」字也一樣閃開接縫');
+  for (const more of [{}, { rs: 1 }, { bw: 1220 }, { bw: 600 }, { rl: 300, rw: 1500, L: 3000 }, { rl: 900 }, { bw: 1220, rs: 1, rw: 1100 }]) for (const word of ['木心板', '洞']) {
+    const got = label({ rh: 200, ...more }, word), half = word.length * 11 * Math.max(({ ...DEF, ...more }).L / 330, 700 / 240) / 2;
+    if (got.x != null) for (const j of got.joints) assert(Math.abs(j - got.x) >= half, `${JSON.stringify(more)} 接縫 ${j} 壓到「${word}」（字在 ${got.x}）`);
+  }
   for (const x of ['0', '444', '573', '1,300', '1,359', '1,817', '2,274', '2,373']) assert(front.includes(`>${x}</text>`), x);
   assert.deepEqual([...front.matchAll(/<path d="M(\d+) [-\d.]+V[\d.]+" class="jt"\/>/g)].map(m => +m[1]), [915, 1830], '板的接縫畫成直線');
   assert.match(side, /<rect x="677" y="27" width="17" height="286" class="co"\/>/, '木心板正面跟骨架齊，外面是板');
