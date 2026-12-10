@@ -704,15 +704,16 @@ const scenarios = {
     ok('清空後材料拿掉，冷氣和管線還在', mats(s).length === 0 && acs(s).length === 1 && pipes(s).length === 1, s.items);
   },
 
-  /* 冷氣包樑：自己一頁。點數字用鍵盤改，改完馬上重排；排不出來只講原因；數字留到下次；不動剖面圖。 */
+  /* 冷氣包樑：自己一頁。點數字用鍵盤改，改完馬上重排；立柱照板的接縫排，從哪邊開始封可以切；排不出來只講原因；數字留到下次；不動剖面圖。 */
   async 'ac-wrap'(phone, ok) {
-    const page = () => phone.eval(() => { const sheet = document.getElementById('sheet'), body = sheet.querySelector('.sb'), keys = [...sheet.querySelectorAll('[data-aw]')];
+    const page = () => phone.eval(() => { const sheet = document.getElementById('sheet'), body = sheet.querySelector('.sb'), keys = [...sheet.querySelectorAll('[data-aw]')],
+        from = sheet.querySelector('[data-aw-from]'), all = from ? keys.concat(from) : keys;
       const figs = [...sheet.querySelectorAll('.aw-fig svg')].map(g => { const r = g.getBoundingClientRect(), b = body.getBoundingClientRect();
-        return { w: Math.round(r.width), h: Math.round(r.height), fits: r.left >= b.left - 1 && r.right <= b.right + 1, studs: g.querySelectorAll('rect.st').length,
+        return { w: Math.round(r.width), h: Math.round(r.height), fits: r.left >= b.left - 1 && r.right <= b.right + 1, studs: g.querySelectorAll('rect.st').length, joints: g.querySelectorAll('path.jt').length,
           holes: g.querySelectorAll('rect.ho').length, core: g.querySelectorAll('rect.co').length }; });
       return { open: sheet.style.display === 'flex', title: (sheet.querySelector('#sheetT') || {}).innerText, cls: sheet.className,
-        vals: Object.fromEntries(keys.map(k => [k.dataset.aw, k.lastChild.textContent])), small: keys.filter(k => k.getBoundingClientRect().height < 44).length,
-        cut: keys.filter(k => k.scrollWidth > k.clientWidth + 1).length, wide: !!body && body.scrollWidth > body.clientWidth + 1, figs,
+        vals: Object.fromEntries(keys.map(k => [k.dataset.aw, k.lastChild.textContent])), from: from ? from.lastChild.textContent : '',
+        small: all.filter(k => k.getBoundingClientRect().height < 44).length, cut: all.filter(k => k.scrollWidth > k.clientWidth + 1).length, wide: !!body && body.scrollWidth > body.clientWidth + 1, figs,
         bad: [...sheet.querySelectorAll('.aw-msg.bad p')].map(p => p.innerText), bill: (sheet.querySelector('.aw-bill') || {}).innerText || '',
         copy: !!sheet.querySelector('[data-aw-copy]'), saved: localStorage.getItem('gz-acwrap'), sec: localStorage.getItem('gz-sec') }; });
     const set = async (key, value) => { await phone.tap(`#sheet [data-aw="${key}"]`, undefined, 500);
@@ -722,11 +723,16 @@ const scenarios = {
     const sec = (await page()).sec;
     await phone.tap('#ball', undefined, 600); await phone.tap('#menu button.site', undefined, 700); await phone.tap('#sheet [data-wrap]', undefined, 700);
     let s = await page();
-    ok('從「冷氣包樑」圖卡開出它自己那一頁，九個數字都夠大、字沒被切', s.open && s.title === '冷氣包樑' && /\bfull\b/.test(s.cls) &&
-      Object.keys(s.vals).length === 9 && !s.small && !s.cut && !s.wide, s);
-    ok('一開就有正面圖、側面圖和料單，圖沒有超出頁面', s.figs.length === 2 && s.figs.every(f => f.fits && f.w > 100 && f.h > 60) && s.figs[0].studs === 10 &&
-      s.figs[0].holes === 1 && s.figs[0].core === 1 && /立柱 580 × 7 支/.test(s.bill) && s.copy, [s.figs, s.bill.slice(0, 80)]);
+    ok('從「冷氣包樑」圖卡開出它自己那一頁，九個數字和「從哪邊開始封」都夠大、字沒被切', s.open && s.title === '冷氣包樑' && /\bfull\b/.test(s.cls) &&
+      Object.keys(s.vals).length === 9 && s.vals.bw === '915' && s.from === '左邊' && !s.small && !s.cut && !s.wide, s);
+    ok('一開就有正面圖、側面圖和料單，圖沒有超出頁面', s.figs.length === 2 && s.figs.every(f => f.fits && f.w > 100 && f.h > 60) && s.figs[0].studs === 11 &&
+      s.figs[0].holes === 1 && s.figs[0].core === 1 && /立柱 580 × 8 支/.test(s.bill) && s.copy, [s.figs, s.bill.slice(0, 80)]);
+    ok('立柱照板的接縫排：圖上兩條接縫，915 那條落在木心板、1,830 那條補一支立柱', s.figs[0].joints === 2 &&
+      /板的接縫離左端：915（落在木心板）、1,830（落在補的立柱）/.test(s.bill) && /444（板中間）、573（洞邊）、1,300（洞邊）、1,359（板中間）、1,817（接縫）/.test(s.bill), s.bill.slice(-330));
     ok('只是打開，不寫儲存', s.saved === null, s.saved);
+    await phone.tap('#sheet [data-aw-from]', undefined, 600); s = await page();
+    ok('切成從右邊開始封：接縫和補的立柱換位置，冷氣那一格不動', s.title === '冷氣包樑' && s.from === '右邊' && JSON.parse(s.saved).rs === 1 && s.figs[0].joints === 2 &&
+      /從右邊開始封/.test(s.bill) && /板的接縫離左端：570（落在補的立柱）、1,485（落在補的立柱）/.test(s.bill) && /573（洞邊）、1,300（洞邊）/.test(s.bill), [s.from, s.saved, s.bill.slice(-330)]);
     await set('rw', 800); s = await page();
     ok('點「框寬」打 800：回到這一頁，洞和木心板跟著變寬', s.title === '冷氣包樑' && s.vals.rw === '800' && /開洞 800 × 80/.test(s.bill) &&
       /・800 × 473 × 1 片/.test(s.bill) && JSON.parse(s.saved).rw === 800, [s.vals, s.saved]);
@@ -745,7 +751,7 @@ const scenarios = {
     ok('關掉這一頁，剖面圖原封不動', !s.open && s.sec === sec, s.sec);
     await phone.reload(); await phone.tap('#ball', undefined, 600); await phone.tap('#menu button', '全部工具', 700);
     await phone.tap('#sheet button', '冷氣包樑', 700); s = await page();
-    ok('重開，從全部工具進來：上次的數字還在', s.title === '冷氣包樑' && s.vals.rw === '800' && s.vals.rt === '300' && s.figs.length === 2, s.vals);
+    ok('重開，從全部工具進來：上次的數字和從哪邊封都還在', s.title === '冷氣包樑' && s.vals.rw === '800' && s.vals.rt === '300' && s.from === '右邊' && s.figs.length === 2, [s.vals, s.from]);
   }
 };
 
