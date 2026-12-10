@@ -149,6 +149,7 @@ function fixture(selected, landscape = false, planSelection) {
     startRepeat: item => effects.push(['repeat', item.id]), cutBoard: item => effects.push(['cut', item.id]),
     sdOpenItem: id => { effects.push(['material-depth', id]); context.openSheet('材料深度', '<p>深度輸入邊界</p>'); },
     sdOpenBill: () => { effects.push(['material-bill']); context.openSheet('用料清單', '<p>用料輸出邊界</p>'); },
+    awOpen: () => { effects.push(['ac-wrap']); context.openSheet('冷氣包樑', '<p>冷氣包樑那一頁的邊界</p>'); },
     swapEdge: item => effects.push(['swap', item.id]), rotate: item => effects.push(['rotate', item.id]),
     fitHome: value => effects.push(['home', value]), fitAll: value => effects.push(['all', value]),
     fitItems: () => {}, fitWork: () => {}, keepWork: () => true, go: (target, animated) => effects.push(['camera', target, animated]),
@@ -203,7 +204,7 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
     f.click(f.menu, '全部工具');
     assert.equal(f.title(), '全部工具');
     assert.equal(f.sectionHead.inert, true, 'the section switcher is inert while a drawer is open');
-    for (const label of ['放材料', '畫完成面線', '樑柱、磁磚冷氣、管線', '房間尺寸', '範本', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
+    for (const label of ['放材料', '畫完成面線', '樑柱、磁磚冷氣、管線', '房間尺寸', '範本', '冷氣包樑', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
       assert(f.sheet.querySelectorAll('button').some(node => node.textContent === label), label);
     }
     assert.equal(f.sheet.querySelector('a.mfull').attrs.href, '../?classic=1');
@@ -242,7 +243,7 @@ test('工具選單每一格的名稱一行最多四個字，長的分兩行；�
   assert.deepEqual(f.menu.querySelectorAll('button').slice(0, 3).map(node => node.textContent), ['全部工具', '放材料', '樑柱磁磚冷氣管線']);
   f.click(f.menu, '樑柱磁磚冷氣管線');
   assert.equal(f.title(), '加現場的東西');
-  assert.deepEqual(f.sheet.querySelectorAll('button').map(node => node.textContent).filter(Boolean), ['樑、柱牆或天花凸出來的 RC', '磁磚泥作貼在牆上的那一段', '冷氣壁掛式，掛在牆或包樑上', '管線冷氣的冷媒管、排水管']);
+  assert.deepEqual(f.sheet.querySelectorAll('button').map(node => node.textContent).filter(Boolean), ['樑、柱牆或天花凸出來的 RC', '磁磚泥作貼在牆上的那一段', '冷氣壁掛式，掛在牆或包樑上', '管線冷氣的冷媒管、排水管', '冷氣包樑木作要做的：排骨架、木心板、洞口，出料單']);
 });
 
 test('全部工具分成四組，每組有小標題；樑柱、磁磚、冷氣、管線從這裡也進得去', () => {

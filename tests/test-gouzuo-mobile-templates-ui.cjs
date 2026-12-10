@@ -97,7 +97,7 @@ function fixture(storage = new Map()) {
     showPanel() { nodes.menu.style.display = 'flex'; }, menuFocus() {},
     syncBall() {}, syncViews() {}, syncInert() {}, autoMenu() {}, relayout() { effects.push('relayout'); }, focusBack() { nodes.ball.focus(); },
     hideBar() {}, render() { effects.push('render'); }, fitItems() { effects.push('fitItems'); }, fitAll() { effects.push('fitAll'); },
-    openMaterials() {}, startLine() {}, openRoom() {}, openSite() {}, sdOpenBill() {}, openOrient() {}, secClear() {}, switchPage() {},
+    openMaterials() {}, startLine() {}, openRoom() {}, openSite() {}, sdOpenBill() {}, awOpen() {}, openOrient() {}, secClear() {}, switchPage() {},
     slLinked: () => null, scOverflow: () => false, pUndo() { effects.push('planUndo'); },
   });
   const declarations = ['slState', 'esc', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext',

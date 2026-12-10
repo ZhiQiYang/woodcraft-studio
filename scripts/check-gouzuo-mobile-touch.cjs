@@ -611,8 +611,8 @@ const scenarios = {
       ok(`${where}：房間尺寸、完成面線各一格，舊的「房間、樑柱、磁磚」不見了`, s.menu.includes('房間尺寸') && s.menu.includes('完成面線') &&
         !s.menu.some(x => x.includes('、')), s.menu);
       await phone.tap('#menu button.site', undefined, 700); let sh = await sheetInfo();
-      ok(`${where}：點進去是四張圖卡——樑柱、磁磚、冷氣、管線，都在畫面內`, sh.title === '加現場的東西' && sh.keys.length === 4 && sh.inside && !sh.clipped.length &&
-        ['樑、柱', '磁磚', '冷氣', '管線'].every((name, i) => sh.keys[i].startsWith(name)), sh);
+      ok(`${where}：點進去是五張圖卡——樑柱、磁磚、冷氣、管線、冷氣包樑，都在畫面內`, sh.title === '加現場的東西' && sh.keys.length === 5 && sh.inside && !sh.clipped.length &&
+        ['樑、柱', '磁磚', '冷氣', '管線', '冷氣包樑'].every((name, i) => sh.keys[i].startsWith(name)), sh);
       await phone.tap('#sheet [data-rc]', undefined, 800); s = await state(); const bar = await phone.eval(() => document.getElementById('bar').innerText);
       ok(`${where}：點「樑、柱」就開始加樑柱`, s.sheet === 'none' && /凸出來/.test(bar), bar);
       await phone.tap('#bar button', '取消', 500).catch(() => {});
@@ -623,9 +623,9 @@ const scenarios = {
       if (!(await state()).menuOpen) await phone.tap('#ball', undefined, 600);
       await phone.tap('#menu button', '全部工具', 700); sh = await sheetInfo();
       ok(`${where}：全部工具分四組，名稱都完整、每格夠大`, sh.title === '全部工具' && sh.heads.join() === '放進圖裡,房間、圖面,範本、用料,畫面' && !sh.clipped.length && !sh.small &&
-        ['放材料', '畫完成面線', '樑柱、磁磚 冷氣、管線', '房間尺寸', '範本', '用料', '清空畫布'].every(name => sh.keys.includes(name)), sh);
+        ['放材料', '畫完成面線', '樑柱、磁磚 冷氣、管線', '房間尺寸', '範本', '用料', '冷氣包樑', '清空畫布'].every(name => sh.keys.includes(name)), sh);
       await phone.tap('#sheet button', '樑柱、磁磚', 700); sh = await sheetInfo();
-      ok(`${where}：從全部工具也進得去同一頁`, sh.title === '加現場的東西' && sh.keys.length === 4, sh);
+      ok(`${where}：從全部工具也進得去同一頁`, sh.title === '加現場的東西' && sh.keys.length === 5, sh);
       await phone.tap('#sheet [data-x]', undefined, 500);
       /* 選到材料：動作列的字也都完整 */
       await phone.tap('#vMat', undefined, 600); const target = item(await state(), 1); await phone.tapAt(target.left + 6, target.top + 8, 800); s = await state();
@@ -702,6 +702,50 @@ const scenarios = {
     ok('清空畫布會說冷氣管線保留，材料件數不含它們', /RC 樑柱、冷氣管線會保留/.test(clear) && /材料 6 個/.test(clear), clear);
     await phone.tap('#bar button', '清空'); s = await state();
     ok('清空後材料拿掉，冷氣和管線還在', mats(s).length === 0 && acs(s).length === 1 && pipes(s).length === 1, s.items);
+  },
+
+  /* 冷氣包樑：自己一頁。點數字用鍵盤改，改完馬上重排；排不出來只講原因；數字留到下次；不動剖面圖。 */
+  async 'ac-wrap'(phone, ok) {
+    const page = () => phone.eval(() => { const sheet = document.getElementById('sheet'), body = sheet.querySelector('.sb'), keys = [...sheet.querySelectorAll('[data-aw]')];
+      const figs = [...sheet.querySelectorAll('.aw-fig svg')].map(g => { const r = g.getBoundingClientRect(), b = body.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height), fits: r.left >= b.left - 1 && r.right <= b.right + 1, studs: g.querySelectorAll('rect.st').length,
+          holes: g.querySelectorAll('rect.ho').length, core: g.querySelectorAll('rect.co').length }; });
+      return { open: sheet.style.display === 'flex', title: (sheet.querySelector('#sheetT') || {}).innerText, cls: sheet.className,
+        vals: Object.fromEntries(keys.map(k => [k.dataset.aw, k.lastChild.textContent])), small: keys.filter(k => k.getBoundingClientRect().height < 44).length,
+        cut: keys.filter(k => k.scrollWidth > k.clientWidth + 1).length, wide: !!body && body.scrollWidth > body.clientWidth + 1, figs,
+        bad: [...sheet.querySelectorAll('.aw-msg.bad p')].map(p => p.innerText), bill: (sheet.querySelector('.aw-bill') || {}).innerText || '',
+        copy: !!sheet.querySelector('[data-aw-copy]'), saved: localStorage.getItem('gz-acwrap'), sec: localStorage.getItem('gz-sec') }; });
+    const set = async (key, value) => { await phone.tap(`#sheet [data-aw="${key}"]`, undefined, 500);
+      for (const digit of String(value)) await phone.tap('#sheet .keys button', new RegExp('^' + digit + '$'), 200);
+      await phone.tap('#sheet [data-ok]', undefined, 600); };
+    await phone.fresh({ 'gz-sec': section([stud(1, 0, 1670)], 2) });
+    const sec = (await page()).sec;
+    await phone.tap('#ball', undefined, 600); await phone.tap('#menu button.site', undefined, 700); await phone.tap('#sheet [data-wrap]', undefined, 700);
+    let s = await page();
+    ok('從「冷氣包樑」圖卡開出它自己那一頁，九個數字都夠大、字沒被切', s.open && s.title === '冷氣包樑' && /\bfull\b/.test(s.cls) &&
+      Object.keys(s.vals).length === 9 && !s.small && !s.cut && !s.wide, s);
+    ok('一開就有正面圖、側面圖和料單，圖沒有超出頁面', s.figs.length === 2 && s.figs.every(f => f.fits && f.w > 100 && f.h > 60) && s.figs[0].studs === 10 &&
+      s.figs[0].holes === 1 && s.figs[0].core === 1 && /立柱 580 × 7 支/.test(s.bill) && s.copy, [s.figs, s.bill.slice(0, 80)]);
+    ok('只是打開，不寫儲存', s.saved === null, s.saved);
+    await set('rw', 800); s = await page();
+    ok('點「框寬」打 800：回到這一頁，洞和木心板跟著變寬', s.title === '冷氣包樑' && s.vals.rw === '800' && /開洞 800 × 80/.test(s.bill) &&
+      /・800 × 473 × 1 片/.test(s.bill) && JSON.parse(s.saved).rw === 800, [s.vals, s.saved]);
+    await set('rt', 50); s = await page();
+    ok('框離天花太近：講原因，不出圖、不出料單', s.title === '冷氣包樑' && s.bad.length === 1 && /太近/.test(s.bad[0]) && !s.figs.length && !s.bill && !s.copy, s);
+    await phone.tap('#sheet [data-aw="rt"]', undefined, 500);
+    for (const digit of '9999') await phone.tap('#sheet .keys button', new RegExp('^' + digit + '$'), 200);
+    await phone.tap('#sheet [data-ok]', undefined, 500);
+    const kp = await phone.eval(() => ({ title: document.querySelector('#sheetT').innerText, note: document.querySelector('#sheet .readout').innerText }));
+    ok('打超出範圍的數字：鍵盤不關，寫出上限', /離天花/.test(kp.title) && /最多 3,000/.test(kp.note), kp);
+    await phone.tap('#sheet [data-x]', undefined, 600); s = await page();
+    ok('關掉鍵盤回到這一頁，數字沒變', s.title === '冷氣包樑' && s.vals.rt === '50', s.vals);
+    await set('rt', 300); s = await page();
+    ok('改回 300：圖和料單回來', !s.bad.length && s.figs.length === 2 && /洞上橫角材：底面離天花 300/.test(s.bill), [s.bad, s.bill.slice(-120)]);
+    await phone.tap('#sheet [data-x]', undefined, 600); s = await page();
+    ok('關掉這一頁，剖面圖原封不動', !s.open && s.sec === sec, s.sec);
+    await phone.reload(); await phone.tap('#ball', undefined, 600); await phone.tap('#menu button', '全部工具', 700);
+    await phone.tap('#sheet button', '冷氣包樑', 700); s = await page();
+    ok('重開，從全部工具進來：上次的數字還在', s.title === '冷氣包樑' && s.vals.rw === '800' && s.vals.rt === '300' && s.figs.length === 2, s.vals);
   }
 };
 
