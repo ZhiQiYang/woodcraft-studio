@@ -813,6 +813,24 @@ const scenarios = {
     await phone.tap('#sheet [data-x]', undefined, 600);
     await phone.tap('.el-dock [data-el="undo"]', undefined, 500); s = await page();
     ok('復原一步：等距排的四條不見，回到一支立柱', s.segs.length === 5 && s.segs[4][0] === 444 && /復原了：等距排/.test(s.say), [s.segs.length, s.say]);
+    /* 平分：不用自己除。先打長度（沒打就用到下一條線的距離），按 ÷，再打幾格 */
+    let pt = at(s, 444, 300); await phone.tapAt(pt[0] + 4, pt[1], 500);
+    await phone.tap('.el-bar .btn', '等距排', 600); await phone.tap('#sheet [data-dv]', undefined, 300);
+    await phone.tap('#sheet .keys button', /^4$/, 300); k = await page();
+    ok('沒打長度直接按 ÷：先填到右邊那條線的距離 1,956，打 4 就寫出每格 489', k.sheet && /要平分就按 ÷/.test(k.title) && /1,956\s*÷\s*4/.test(k.note) && /每格 489/.test(k.note), k.note);
+    await phone.tap('#sheet [data-ok]', undefined, 600); s = await page();
+    ok('確定：444 到 2,400 平分四格，多三支立柱，不會排過頭', !s.sheet && String(xs(s)) === '0,444,933,1422,1911,2400' && /平分 4 格/.test(s.say) && /多了 3 條/.test(s.say) &&
+      s.wood === 8 && !s.red, [xs(s), s.say]);
+    await phone.tap('.el-dock [data-el="undo"]', undefined, 500); s = await page();
+    pt = at(s, 0, 300); await phone.tapAt(pt[0] + 2, pt[1], 500);
+    await phone.tap('.el-bar .btn', '等距排', 600);
+    for (const key of ['4', '4', '4', '÷', '1']) await phone.tap(key === '÷' ? '#sheet [data-dv]' : '#sheet .keys button', key === '÷' ? undefined : new RegExp('^' + key + '$'), 200);
+    await phone.tap('#sheet [data-ok]', undefined, 500); k = await page();
+    ok('打 444 ÷ 1：鍵盤不關，說最少分 2 格', k.sheet && /最少分 2 格/.test(k.note), k.note);
+    await phone.tap('#sheet [data-bk]', undefined, 200); await phone.tap('#sheet .keys button', /^2$/, 200); await phone.tap('#sheet [data-ok]', undefined, 600); s = await page();
+    ok('改成 444 ÷ 2：從外框左邊那條線到 444 中間放一支 222', !s.sheet && String(xs(s)) === '0,222,444,2400' && s.segs.length === 6, [xs(s), s.say]);
+    await phone.tap('.el-dock [data-el="undo"]', undefined, 500); s = await page();
+    ok('復原：回到一支立柱', s.segs.length === 5 && s.segs[4][0] === 444, s.segs.length);
     await phone.tap('.el-top .btn', '返回', 600); s = await page();
     ok('按返回：回到構作，剖面圖原封不動', !s.on && s.sec === sec, s.sec);
     await phone.reload(); await phone.tap('#ball', undefined, 600); await phone.tap('#menu button', '全部工具', 700); await phone.tap('#sheet button', '立面圖', 700);
