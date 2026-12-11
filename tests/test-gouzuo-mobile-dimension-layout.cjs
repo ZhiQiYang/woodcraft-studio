@@ -2,36 +2,15 @@
 // Run the shipped section renderer, label planner/adapter and click/edit path.
 // Font measurement and SVG painting are DOM seams; placement, camera fitting,
 // field selection, material geometry and undo/redo remain production code.
-const fs = require('node:fs');
-const path = require('node:path');
+const { html, section, shipped, optionalFunction } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
 const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
 const plain = value => JSON.parse(JSON.stringify(value));
 const run = (c, code) => vm.runInContext(code, c);
 
-function section(from, to) {
-  const start = script.indexOf(from), end = script.indexOf(to, start);
-  assert(start >= 0 && end > start, 'shipped section must exist: ' + from);
-  return script.slice(start, end);
-}
-function shippedFunction(name, optional = false) {
-  const match = new RegExp('^function ' + name + '\\(', 'm').exec(script);
-  if (!match && optional) return '';
-  assert(match, 'shipped function must exist: ' + name);
-  let end = script.indexOf('\n', match.index);
-  while (end >= 0) {
-    const candidate = script.slice(match.index, end);
-    try { new vm.Script('(' + candidate + ')'); return candidate; }
-    catch (_) { end = script.indexOf('\n', end + 1); }
-  }
-  throw new Error('cannot extract shipped function: ' + name);
-}
 function declarations(selectors) {
   const out = {};
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -108,7 +87,7 @@ function makeOverlay(width, events) {
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
 const functions = ['slState', 'secLabelLayout', 'secPlaceLabels', 'fit', 'clampView', 'tidy', 'fitAll', 'zoomTo', 'render', 'lenHandles', 'editField', 'rotate', 'sdMarker']
-  .map(name => shippedFunction(name, name.startsWith('sec'))).join('\n');
+  .map(name => name.startsWith('sec') ? optionalFunction(name) : shipped(name)).join('\n');
 const click = section("ov.addEventListener('click', e => {", 'function snapPos');
 const stud = (id, x, y, w = 27, h = 33) => ({ id, k:'studV', stud:true, x, y, w, h, fixed:false });
 const panel = (id, x, y, w = 1830, h = 6) => ({ id, k:'cal', stud:false, x, y, w, h, spec:'36', fixed:false });

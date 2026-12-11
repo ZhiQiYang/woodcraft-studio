@@ -1,17 +1,16 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
+const { section, shipped } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const html = fs.readFileSync(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
 const start = '/* ---------- 平面牆尺寸線：純畫面配置 ---------- */';
 const end = '/* ---------- 平面牆尺寸線：純畫面配置結束 ---------- */';
-const source = process.env.GOUZUO_WALL_DIM_SNIPPET ? fs.readFileSync(process.env.GOUZUO_WALL_DIM_SNIPPET, 'utf8') : html.slice(html.indexOf(start), html.indexOf(end) + end.length);
+const source = process.env.GOUZUO_WALL_DIM_SNIPPET ? fs.readFileSync(process.env.GOUZUO_WALL_DIM_SNIPPET, 'utf8') : section(start, end) + end;
 assert(source.startsWith(start) && source.includes(end), 'the shipped wall-dimension layout core must be present');
-const pointInPolygon = html.slice(html.indexOf('function pin('), html.indexOf('function sdist('));
+const pointInPolygon = shipped('pin') + '\n';
 const api = vm.runInNewContext(pointInPolygon + source + '\n({ pDimLayout, pDimRect, pDimUnion, pDimOverlap, pDimHitsLine, pDimInBounds, pDimHitsRoom });');
 
 const plain = value => JSON.parse(JSON.stringify(value));

@@ -1,14 +1,10 @@
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
+const { calculation } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-const start = '/* ---------- 剖面線幾何 ---------- */', end = '/* ---------- 剖面線幾何結束 ---------- */';
-const source = process.env.GOUZUO_SECTION_GEOMETRY_SNIPPET ? fs.readFileSync(process.env.GOUZUO_SECTION_GEOMETRY_SNIPPET, 'utf8') : html.slice(html.indexOf(start), html.indexOf(end) + end.length);
-assert(source.startsWith(start) && source.includes(end), 'the mobile app must ship the tested pure section geometry');
+const source = calculation('剖面線幾何', process.env.GOUZUO_SECTION_GEOMETRY_SNIPPET);
 const api = vm.runInNewContext(source + '\n({ scRoomBox, scPointInRoom, scIntervals, scFarthest, scGeometry, scReconcile, scCreate, scMove, scDepth, scPlanPoint });');
 const plain = x => JSON.parse(JSON.stringify(x));
 const room = pts => ({ id: 7, name: '客廳', closed: true, pts, t: pts.map(() => 120), ops: [] });

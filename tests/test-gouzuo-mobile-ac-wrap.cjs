@@ -4,18 +4,12 @@
 // 立柱的位置有根據：先定冷氣那一格（洞口兩邊立柱＋木心板），再照板寬排接縫和板中間，只補冷氣那一格沒托到的地方。
 // 角材看受力擺：正面那一片 33 朝前後、底面那一片 33 朝上下；貼天花、貼牆的兩支因此都是 33 貼 RC。
 // 這裡跑的是出貨的排骨架、料單、畫圖與開頁程式；只有抽屜、鍵盤、提示與儲存是替身。
-const fs = require('node:fs');
-const path = require('node:path');
+const { section } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-const from = script.indexOf('/* ---------- 冷氣包樑 ----------'), to = script.indexOf('/* ---------- 冷氣包樑結束 ---------- */', from);
-assert(from >= 0 && to > from, 'shipped 冷氣包樑 section must exist');
-const shipped = script.slice(from, to);
+const shipped = section('/* ---------- 冷氣包樑 ----------', '/* ---------- 冷氣包樑結束 ---------- */');
 const plain = value => JSON.parse(JSON.stringify(value));
 // 測試用的固定樣本（洞在中間，上下都有橫角材）；App 的預設值另外測。
 const DEF = { L: 2400, D: 700, Hd: 700, rw: 700, rh: 80, rl: 600, rt: 340, bw: 915, rs: 0, stock: 2400 };

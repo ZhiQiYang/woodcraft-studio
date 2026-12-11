@@ -21,6 +21,14 @@ function namedSection(name) {
   return section('/* ---------- ' + name + ' ---------- */', '/* ---------- ' + name + '結束 ---------- */');
 }
 
+// 保留起訖標記，讓外部提供的純計算片段與出貨區段接受一樣的檢查。
+function calculation(name, file) {
+  const start = '/* ---------- ' + name + ' ---------- */', end = '/* ---------- ' + name + '結束 ---------- */';
+  const source = file ? fs.readFileSync(file, 'utf8') : section(start, end) + end;
+  assert(source.startsWith(start) && source.includes(end), 'missing calculation: ' + name);
+  return source;
+}
+
 // Ask the JS parser when a top-level declaration is complete, including
 // multi-line callbacks, nested templates and braces inside strings.
 const cache = new Map();
@@ -30,10 +38,21 @@ function extract(kind, name, optional = false) {
   const match = new RegExp('^' + key + '\\b', 'm').exec(script);
   if (!match && optional) return '';
   assert(match, 'missing mobile declaration: ' + key);
-  for (let end = script.indexOf('\n', match.index); ; end = script.indexOf('\n', end + 1)) {
-    const code = script.slice(match.index, end < 0 ? undefined : end);
+  return complete(key, match.index, kind === 'function');
+}
+
+function statementAt(prefix) {
+  if (cache.has(prefix)) return cache.get(prefix);
+  const start = script.indexOf(prefix);
+  assert(start >= 0, 'missing mobile statement: ' + prefix);
+  return complete(prefix, start, false);
+}
+
+function complete(key, start, expression) {
+  for (let end = script.indexOf('\n', start); ; end = script.indexOf('\n', end + 1)) {
+    const code = script.slice(start, end < 0 ? undefined : end);
     try {
-      new vm.Script(kind === 'function' ? '(' + code + '\n)' : code);
+      new vm.Script(expression ? '(' + code + '\n)' : code);
       cache.set(key, code);
       return code;
     } catch (error) {
@@ -46,4 +65,10 @@ const shipped = name => extract('function', name);
 const optionalFunction = name => extract('function', name, true);
 const constant = name => extract('const', name);
 const declaration = name => extract('(?:function|const|let)', name);
-module.exports = { html, script, section, namedSection, shipped, optionalFunction, constant, declaration };
+// Wall editing tests stub room statistics. Integration tests include the real totals.
+function planGeometry(withStats = false) {
+  return section('/* GZ-MOBILE:START plan-geometry', withStats ? '/* GZ-MOBILE:END plan-geometry' : '/* ---------- 房間之間：重疊、合計 ---------- */');
+}
+
+const padEvents = () => ["padEl.addEventListener('pointerdown',", "padEl.addEventListener('click',"].map(statementAt).join('\n');
+module.exports = { html, script, section, namedSection, calculation, shipped, optionalFunction, constant, declaration, statementAt, planGeometry, padEvents };

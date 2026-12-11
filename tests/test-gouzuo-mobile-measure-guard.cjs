@@ -1,27 +1,16 @@
 'use strict';
-
-// Reuse the outline integration fixture without registering its tests. It runs
-// the shipped geometry, measurement, history and persistence controllers; DOM
-// rendering, the confirmation bar and viewport fitting remain observable seams.
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const helperSource = fs.readFileSync(path.join(__dirname, 'test-gouzuo-mobile-outline-flow.cjs'), 'utf8');
-const firstTest = helperSource.indexOf("test('outline strokes autosave");
-assert(firstTest > 0, 'the existing integration fixture must precede its tests');
-const { fixture, outline, lengths, shipped, html } = new Function('require', '__dirname', 'process',
-  helperSource.slice(0, firstTest) + '\nreturn { fixture, outline, lengths, shipped, html };')(require, __dirname, process);
+const { fixture, outline, lengths } = require('./gouzuo-mobile-outline-fixture.cjs');
+const { namedSection, shipped } = require('./gouzuo-mobile-source.cjs');
 
 const L = [[0, 0], [3000, 0], [3000, 1000], [1000, 1000], [1000, 3000], [0, 3000]];
 const makeL = () => {
   const f = fixture(); f.run('pOutlineStart()'); f.run(`pOutlineCommit(${JSON.stringify(L)})`); return f;
 };
 const linkedRoom = () => {
-  const f = fixture(), start = html.indexOf('/* ---------- 剖面線幾何 ---------- */');
-  const end = html.indexOf('/* ---------- 剖面線幾何結束 ---------- */', start);
-  assert(start >= 0 && end > start, 'linked measurement must use the shipped section geometry');
-  f.run(html.slice(start, end) + '\n' + shipped('scSyncPlan'));
+  const f = fixture();
+  f.run(namedSection('剖面線幾何') + '\n' + shipped('scSyncPlan'));
   outline(f); f.apply(3000); f.apply(2400);
   f.run(`ppush();
     plan.sections = [Object.assign(scCreate(plan.rooms[0], [1500, 1200], 'h', 1), {

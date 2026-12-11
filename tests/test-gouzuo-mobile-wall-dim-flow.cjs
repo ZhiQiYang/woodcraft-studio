@@ -3,34 +3,11 @@
 // Run the shipped screen layout, viewport fit, SVG/HTML renderer and existing
 // pointer delegation together. Font metrics, animation, canvas and DOM are the
 // only boundaries; room geometry, dimensions and selection use shipped code.
-const fs = require('node:fs');
-const path = require('node:path');
+const { script, shipped, declaration, statementAt, planGeometry } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(process.env.GOUZUO_MOBILE_TEST_HTML ||
-  path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
-const extractionCache = new Map();
-function shipped(name, declaration = false) {
-  const key = String(declaration) + ':' + name;
-  if (extractionCache.has(key)) return extractionCache.get(key);
-  const start = new RegExp('^' + (declaration ? '(?:const|let) ' : 'function ') + name + '\\b', 'm').exec(html);
-  assert(start, 'missing shipped implementation: ' + name);
-  for (let end = html.indexOf('\n', start.index); end >= 0; end = html.indexOf('\n', end + 1)) {
-    const source = html.slice(start.index, end);
-    try { new vm.Script(declaration ? source : '(' + source + ')'); extractionCache.set(key, source); return source; } catch (_) {}
-  }
-  throw new Error('cannot extract shipped implementation: ' + name);
-}
-function statementAt(prefix) {
-  const start = html.indexOf(prefix); assert(start >= 0, 'missing shipped event: ' + prefix);
-  for (let end = html.indexOf('\n', start); end >= 0; end = html.indexOf('\n', end + 1)) {
-    const source = html.slice(start, end);
-    try { new vm.Script(source); return source; } catch (_) {}
-  }
-  throw new Error('cannot extract shipped event: ' + prefix);
-}
 const tenCorners = [[0, 0], [4000, 0], [4000, 3000], [3750, 3000], [3750, 2800],
   [3500, 2800], [3500, 4000], [1500, 4000], [1500, 3500], [0, 3500]];
 function room({ pts = tenCorners, measured = 'mixed', id = 1, name = '十面短牆' } = {}) {
@@ -148,20 +125,16 @@ function fixture({ width = 390, height = 700, landscape = false, rooms = [room()
     pgo: (v, animate) => { views.push({ v: plain(v), animate }); context.pview = plain(v); context.prender(); },
     getComputedStyle: () => ({ getPropertyValue: () => 'test-font' })
   });
-  const geoStart = html.indexOf('/* ---------- 幾何 ---------- */'), geoEnd = html.indexOf('function pbox(', geoStart);
-  const statsStart = html.indexOf('/* ---------- 房間之間：重疊、合計 ---------- */'), statsEnd = html.indexOf('/* ---------- 存檔、復原 ---------- */', statsStart);
-  assert(geoStart >= 0 && geoEnd > geoStart && statsStart >= 0 && statsEnd > statsStart);
-  const declarations = ['PKEY', 'proom', 'clampN', 'ppen', 'pperimT', 'proomPing', 'pext', 'pbusy', 'two', 'PX', 'pstamp', 'pchainName'];
-  const functions = ['pbox', 'pvis', 'pinB', 'pfitBox', 'pkeep', 'pchips', 'pchipSpread', 'prender', 'playout', 'prot', 'pperim', 'pscale', 'pouter', 'pOutlinePoints', 'padPreview', 'padRows',
+  const declarations = ['PKEY', 'proom', 'clampN', 'pperimT', 'proomPing', 'pext', 'pbusy', 'two', 'PX', 'pstamp', 'pchainName'];
+  const functions = ['pvis', 'pinB', 'pfitBox', 'pkeep', 'pchips', 'pchipSpread', 'prender', 'playout', 'prot', 'pperim', 'pscale', 'pouter', 'pOutlinePoints', 'padPreview', 'padRows',
     'pMeasurePending', 'pMeasureHTML', 'pMeasureRoom', 'pMeasureFit', 'pMeasureDraw', 'pMeasureSelect', 'pChip', 'pkview', 'pask', 'pflush', 'pHand', 'pPinch',
     'pfonts', 'prows', 'ptotal', 'pexpDraw'];
-  for (const m of html.matchAll(/^function (pDim\w*)\(/gm)) functions.push(m[1]);
-  vm.runInContext(html.slice(geoStart, geoEnd) + '\n' + html.slice(statsStart, statsEnd) + '\n' +
-    declarations.map(name => shipped(name, true)).join('\n') + '\n' + [...new Set(functions)].map(name => shipped(name)).join('\n'), context);
+  for (const m of script.matchAll(/^function (pDim\w*)\(/gm)) functions.push(m[1]);
+  vm.runInContext(planGeometry(true) + '\n' + declarations.map(declaration).join('\n') + '\n' + [...new Set(functions)].map(shipped).join('\n'), context);
   vm.runInContext(statementAt("pov.addEventListener('pointerdown',"), context);
   vm.runInContext(statementAt("pov.addEventListener('click',"), context);
   vm.runInContext(statementAt("addEventListener('pointermove', e => { if (!pchip"), context);
-  vm.runInContext(shipped('pchipUp', true), context);
+  vm.runInContext(declaration('pchipUp'), context);
   const run = source => vm.runInContext(source, context);
   const read = source => plain(run(source));
   nodes.padEl.innerHTML = run('pMeasureHTML()');
@@ -175,8 +148,8 @@ function fixture({ width = 390, height = 700, landscape = false, rooms = [room()
   };
   // Browser hit order: later HTML buttons capture their full transparent
   // rectangles before the earlier SVG, then later 14px SVG hit strokes win.
-  const elementAt = point => {
-    const chips = read('pchips(pview)'), byQc = new Map(chips.map(c => [c.qc, c]));
+  const elementAt = (point, chips) => {
+    const byQc = new Map(chips.map(c => [c.qc, c]));
     for (const el of nodes.pov.querySelectorAll('.pl-dim-num').reverse()) {
       const b = byQc.get(el.dataset.qc).hitBounds;
       if (point[0] >= b.x0 && point[0] <= b.x1 && point[1] >= b.y0 && point[1] <= b.y1) return el;
@@ -445,8 +418,8 @@ for (const [width, height, measured] of [[390, 700, 'empty'], [390, 700, 'mixed'
   test(`physical taps on all dimension midpoints and numbers select their own wall at ${width}x${height} ${measured}`, () => {
     const r = room({ measured }), f = fixture({ width, height, rooms: [r] }); f.fit(); const before = f.snapshot();
     for (const kind of ['line', 'number']) for (let i = 0; i < r.pts.length; i++) {
-      const c = f.read('pchips(pview)').find(c => c.index === i);
-      const point = kind === 'line' ? c.dim.mid : [c.x, c.y], target = f.elementAt(point);
+      const chips = f.read('pchips(pview)'), c = chips.find(c => c.index === i);
+      const point = kind === 'line' ? c.dim.mid : [c.x, c.y], target = f.elementAt(point, chips);
       assert(target, `${kind} ${i} has a reachable DOM target`);
       f.click(target, true, point);
       assert.equal(f.read('ppad.index'), i, `${kind} ${i} at ${point} was intercepted by ${target.dataset.qc}`);
@@ -467,10 +440,10 @@ for (const [width, height, landscape] of viewports) for (const measured of ['emp
     const r = room({ measured }), f = fixture({ width, height, landscape, rooms: [r], fontWidths: rubikWidths });
     f.fit(); const before = f.snapshot();
     for (let i = 0; i < r.pts.length; i++) for (const [where, fx, fy] of visibleNumberSamples) {
-      const c = f.read('pchips(pview)').find(c => c.index === i), b = c.labelBounds;
+      const chips = f.read('pchips(pview)'), c = chips.find(c => c.index === i), b = c.labelBounds;
       const point = [b.x0 + 1 + (b.x1 - b.x0 - 2) * fx, b.y0 + 1 + (b.y1 - b.y0 - 2) * fy];
       assert(contains(b, point), `${where} is inside the visible number, not its transparent margin`);
-      const target = f.elementAt(point);
+      const target = f.elementAt(point, chips);
       assert(target, `wall ${i + 1} ${where} has a reachable DOM target`);
       f.click(target, true, point);
       assert.equal(f.read('ppad.index'), i,
@@ -578,8 +551,8 @@ for (const [width, height, landscape] of viewports) {
     if (width === 320) {
       assert(4000 * result.view.s >= 100, 'actual Rubik glyphs must not shrink the 4m room below 100px');
       for (const kind of ['line', 'number']) for (let i = 0; i < r.pts.length; i++) {
-        const c = f.read('pchips(pview)').find(c => c.index === i);
-        const point = kind === 'line' ? c.dim.mid : [c.x, c.y], target = f.elementAt(point);
+        const chips = f.read('pchips(pview)'), c = chips.find(c => c.index === i);
+        const point = kind === 'line' ? c.dim.mid : [c.x, c.y], target = f.elementAt(point, chips);
         assert(target, `${kind} ${i} stays reachable with the shipped font`);
         f.click(target, true, point);
         assert.equal(f.read('ppad.index'), i, `${kind} ${i} selects its own wall with measured Rubik widths`);

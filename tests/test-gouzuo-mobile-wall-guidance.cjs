@@ -2,24 +2,10 @@
 
 // Run the shipped keypad, geometry, renderer and history callbacks. The DOM,
 // viewport and persistence adapters are boundaries; no wall command is replaced.
-const fs = require('node:fs');
-const path = require('node:path');
+const { html, shipped, constant, planGeometry, padEvents } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-
-const html = fs.readFileSync(process.env.GOUZUO_MOBILE_TEST_HTML ||
-  path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-
-function shipped(name, declaration = false) {
-  const start = new RegExp('^' + (declaration ? 'const ' : 'function ') + name + '\\b', 'm').exec(html);
-  assert(start, 'missing shipped implementation: ' + name);
-  for (let end = html.indexOf('\n', start.index); end >= 0; end = html.indexOf('\n', end + 1)) {
-    const source = html.slice(start.index, end);
-    try { new vm.Script(declaration ? source : '(' + source + ')'); return source; } catch (_) {}
-  }
-  throw new Error('cannot extract shipped implementation: ' + name);
-}
 
 function fixture({ kind = null, width = 390, height = 700, landscape = false } = {}) {
   const storage = new Map(), writes = [], timers = new Map(), frames = new Map(), messages = [];
@@ -117,14 +103,12 @@ function fixture({ kind = null, width = 390, height = 700, landscape = false } =
     pnum: value => typeof value === 'number' && Number.isFinite(value),
     pconflict: () => { throw new Error('unexpected persistence conflict'); }, pnoteRO() {}, pbak() {}
   });
-  const geoStart = html.indexOf('/* ---------- 幾何 ---------- */'), geoEnd = html.indexOf('function pbox(', geoStart);
-  assert(geoStart >= 0 && geoEnd > geoStart);
-  const declarations = ['PKEY', 'proom', 'clampN', 'pnew', 'pbb', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'r2', 'pperimT'];
+  const declarations = ['PKEY', 'proom', 'clampN', 'pnew', 'pbb', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'r2', 'pperimT'];
   const functions = ['slLinked', 'slCommit', 'pOutlinePoints', 'padHTML', 'padRows', 'openPad', 'closePad', 'padInfo', 'padLength', 'padPreview', 'pPadDraw', 'shake', 'padDigits', 'padKey', 'padDir', 'padSkew',
     'padWall', 'padStore', 'pRev', 'padBack', 'padClose', 'padBad', 'padNo', 'padDone', 'pfinish', 'pminW', 'pcross', 'pputR', 'pmergeClose',
-    'pcloseB', 'pshouldLand', 'ppush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pbox', 'pvis', 'prender', 'pscale', 'pouter', 'playout', 'prot', 'pperim', 'pask', 'pflush'];
-  vm.runInContext(html.slice(geoStart, geoEnd) + '\n' + declarations.map(name => shipped(name, true)).join('\n') + '\n' + functions.map(name => shipped(name)).join('\n'), context);
-  for (const line of html.split('\n').filter(line => /^padEl\.addEventListener\('(pointerdown|click)'/.test(line))) vm.runInContext(line, context);
+    'pcloseB', 'pshouldLand', 'ppush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pvis', 'prender', 'pscale', 'pouter', 'playout', 'prot', 'pperim', 'pask', 'pflush'];
+  vm.runInContext(planGeometry() + '\n' + declarations.map(constant).join('\n') + '\n' + functions.map(shipped).join('\n'), context);
+  vm.runInContext(padEvents(), context);
   const run = source => vm.runInContext(source, context);
   const state = () => JSON.parse(run('JSON.stringify({plan, pU, pR, pdraw, ppad})'));
   const persistentState = () => JSON.parse(run('JSON.stringify({plan, pU, pR})'));
