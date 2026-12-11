@@ -8,13 +8,26 @@ GitHub 公開儲存庫為 **`ZhiQiYang/woodcraft-studio`**，主分支為 **`mai
 
 | 公開路徑 | repo 內來源 | 改構作時的範圍 |
 | --- | --- | --- |
-| `/apps/gouzuo/` | `public/apps/gouzuo/index.html` | 可直接修改的單檔應用，包含 HTML、CSS、繪圖及 JS 命令。版本與 Agent 附檔都在同一資料夾。 |
+| `/apps/gouzuo/mobile/` | [手機版原始碼與功能索引](src/gouzuo-mobile/README.md) | 目前主要開發版本。修改 `src/gouzuo-mobile/`，由腳本產生 `public/apps/gouzuo/mobile/index.html`。 |
+| `/apps/gouzuo/` | `public/apps/gouzuo/index.html` | 完整版獨立維護。做手機版時保留此檔與同層的版本、Agent 附檔。 |
 | `/` | `tools.json`、`scripts/render-home.mjs` → `public/index.html` | 升版時只改清單中 `id: gouzuo` 的描述，再產生首頁。 |
 | `/woodcraft/` | `public/woodcraft/index.html` | 獨立的木工設計工具。 |
 | `/room-space/` | `public/room-space/index.html` | 獨立的房間模擬器。 |
 | `/apps/mingjian-ceiling/` | `public/apps/mingjian-ceiling/index.html` | 獨立的名間茶舍木作天花板。 |
 
 手機版（`/apps/gouzuo/mobile/`）的設計規則、共用元件用法、新增一頁的骨架與踩過的坑整理在 [`docs/gouzuo-mobile-design.md`](docs/gouzuo-mobile-design.md)，做手機版功能前先讀；升版用 `node scripts/bump-gouzuo-mobile.mjs <版號>`。構作測試在 `tests/test-gouzuo-*.cjs`。一般構作任務不修改其他三個 App、共用樣式 `public/styles.css`、字型／圖片、LINE 素材 `line/`、正式路由及 `wrangler.jsonc`。修改草稿、專案格式或 `window.WoodSection` 命令時，保留舊檔讀取、既有腳本和復原紀錄的相容性。
+
+### 手機版開發與發布
+
+從 [功能索引](src/gouzuo-mobile/README.md) 找對應檔案和測試。每次改原始碼，預覽或測試前都要重建。發布用的單檔也要提交，Cloudflare 直接使用庫內的 `public/`。
+
+```powershell
+node scripts/build-gouzuo-mobile.mjs
+node scripts/build-gouzuo-mobile.mjs --check
+node --test tests/test-gouzuo-mobile-build.cjs tests/test-gouzuo-mobile-navigation.cjs
+```
+
+要發布時先查看 `public/apps/gouzuo/mobile/release.json`，依[手機版發布規則](docs/gouzuo-mobile-design.md#十一發布)選未使用的下一版。執行 `node scripts/bump-gouzuo-mobile.mjs 2.16.5`（版號為範例），會一併重建手機單檔和首頁。完成後跑第 2 節的完整檢查。提交改過的來源、測試、`public/apps/gouzuo/mobile/{index.html,release.json}`、`tools.json` 與 `public/index.html`。下方針對完整版的換版、Agent 契約產生及驗收指令只在修改完整版時使用。合併、等待建置與比對正式站的流程共用，手機版要另外核對 `/apps/gouzuo/mobile/` 和該目錄的 `release.json`。
 
 ## 2. 安裝、啟動與檢查
 
@@ -79,6 +92,8 @@ node "$env:USERPROFILE/.claude/hooks/browser-guard/prep-profile.mjs" "$profileDi
 
 使用者會收到新的行為、介面或相容性修正時，給正式發布一個新版本。修正通常增加末碼，如 `1.17.33 → 1.17.34`。只改開發文件或重新部署完全相同的內容，沿用原應用版本與時間。從最新 `main` 讀當前版號，避免與其他 PR 撞號。
 
+**手機版**依第 1 節「手機版開發與發布」執行升版腳本，跳過以下三步。**完整版**才使用以下三步。
+
 1. 在 `public/apps/gouzuo/release.json` 將原版本填到 `previousVersion`，寫入新 `version` 與 `updatedAt`。時間採台灣時區、含秒與偏移，例如 `2026-12-04T18:17:33+08:00`。
 2. 在同目錄的 `index.html` 同步 `APP_VERSION`、`APP_UPDATED_AT`、命令 `MANIFEST.sourceAppVersion`、`gouzuo-version` / `gouzuo-updated-at` meta、title、啟動畫面、頁首 `#brandHelp` 及說明頁。核對 ISO 時間、含秒提示與只顯示時分的文字。專案資料格式版本與歷史相容測試有各自的用途，請勿全庫取代數字。
 3. 更新 `public/apps/gouzuo/agent-example.gouzuo-script.json` 的 `appVersion`、同目錄 `agent-guide.md` 的發布說明，以及根目錄 `tools.json` 的構作描述。由原生命令產生 `agent-contract.json`，由清單產生 `public/index.html`。
@@ -99,7 +114,9 @@ node --test
 
 ```powershell
 git status --short --branch
-git add -- public/apps/gouzuo tools.json public/index.html
+# 以下兩種暫存範圍請依本次改版擇一，先確認目錄裡沒有他人的變更
+git add -- src/gouzuo-mobile public/apps/gouzuo/mobile tools.json public/index.html  # 手機版
+# git add -- public/apps/gouzuo tools.json public/index.html                        # 完整版
 # 另以 git add -- tests/實際檔名 暫存本次回歸測試
 git diff --cached --check
 git diff --cached --stat
