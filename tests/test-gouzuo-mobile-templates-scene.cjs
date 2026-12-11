@@ -56,6 +56,7 @@ function fixture() {
     pjson: value => { try { return JSON.parse(value); } catch (_) { return null; } },
   });
   const functions = [
+    'SECTION_ITEM_LIMIT',
     'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision',
     'sdRangeError', 'sdRepeatError', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext', 'scOverflow',
     'pMeasurePending', 'scEligible', 'scSyncPlan', 'ppush', 'prestore', 'pUndo', 'pRedo',

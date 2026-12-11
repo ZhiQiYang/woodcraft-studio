@@ -48,7 +48,7 @@ function fixture() {
     pcheck: value => value && value.v === 1 && Array.isArray(value.rooms) ? { plan: value, bad: 0 } : null,
     pnRooms: p => p.rooms.length + ' 間', pping: () => '3.63', pbaks: () => [], ic: () => '', esc: value => String(value),
   });
-  const declarations = ['sCore', 'snapshot', 'pushUndo', 'sEmpty', 'pkeepPrev', 'two', 'pfname', 'pdate', 'inApp', 'isLine', 'LINE_TXT', 'PFILE_MAX'];
+  const declarations = ['SECTION_ITEM_LIMIT', 'sCore', 'snapshot', 'pushUndo', 'sEmpty', 'pkeepPrev', 'two', 'pfname', 'pdate', 'inApp', 'isLine', 'LINE_TXT', 'PFILE_MAX'];
   const functions = ['sdRangeError', 'sdRepeatError', 'scheck', 'sapply', 'ppush', 'pkeepThen', 'pprev', 'prestoreCopy',
     'pexport', 'pimport', 'papply', 'openSaveSheet'];
   vm.runInContext(`

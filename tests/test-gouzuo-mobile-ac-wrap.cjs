@@ -287,6 +287,42 @@ test('存的數字：壞的、超出範圍的不收，其他照存的來', () =>
   assert.equal(plain(c.api.awLoad()).bw, 1220); assert.equal(plain(c.api.awLoad()).rs, 1);
 });
 
+test('寫入失敗保留工作中的尺寸與封板方向，重開、料單和帶入立面都讀同一份，重試成功才解除警告', () => {
+  const c = fixture(APP_DEF), set = c.localStorage.setItem;
+  c.api.awOpen();
+  c.localStorage.setItem = () => { throw Error('quota'); };
+  click(c, { '[data-aw]': { dataset: { aw: 'L' } } });
+  c.dialog.onOK(3000);
+  assert.match(c.drawer.body, /沒存到/);
+  assert.match(c.drawer.body, /這一段多長<\/small>3,000/);
+  click(c, { '[data-aw-from]': {} });
+  c.api.awOpen();
+  assert.deepEqual(plain(c.api.awLoad()), { ...APP_DEF, L: 3000, rs: 1 });
+  assert.deepEqual(JSON.parse(c.store.get('gz-acwrap')), APP_DEF);
+  click(c, { '[data-aw-copy]': {} });
+  assert.match(c.copied, /這一段長 3,000/);
+  c.localStorage.setItem = set;
+  click(c, { '[data-aw-retry]': {} });
+  assert.doesNotMatch(c.drawer.body, /沒存到/);
+  assert.deepEqual(JSON.parse(c.store.get('gz-acwrap')), { ...APP_DEF, L: 3000, rs: 1 });
+});
+
+test('包樑尚未存入時其他分頁已更新，重試不會覆寫那份', () => {
+  const c = fixture(APP_DEF);
+  c.api.awOpen();
+  c.store.set('gz-acwrap', JSON.stringify({ ...APP_DEF, L: 3600 }));
+  click(c, { '[data-aw-from]': {} });
+  assert.match(c.drawer.body, /另一個分頁/);
+  assert.equal(c.api.awLoad().rs, 1);
+  assert.equal(JSON.parse(c.store.get('gz-acwrap')).L, 3600);
+  c.confirm = () => false;
+  click(c, { '[data-aw-reload]': {} });
+  assert.equal(c.api.awLoad().L, 2400);
+  c.confirm = () => true;
+  click(c, { '[data-aw-reload]': {} });
+  assert.equal(c.api.awLoad().L, 3600);
+});
+
 test('開頁：九個數字都能點、從哪邊開始封可以切；改了就存、重排；排不出來只給原因，不給圖和料單', () => {
   const c = fixture(); c.api.awOpen();
   assert.equal(c.drawer.title, '冷氣包樑'); assert.equal(c.sheet.className, 'full aw');
