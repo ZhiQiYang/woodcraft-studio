@@ -2,29 +2,11 @@
 
 // Run the shipped menu, drawer and automatic-menu callbacks. The small element
 // model supplies the DOM boundary; it does not replace selection or menu logic.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-
-function shippedFunction(name) {
-  const start = new RegExp('^function ' + name + '\\(', 'm').exec(html);
-  assert(start, 'missing shipped function: ' + name);
-  for (let end = html.indexOf('\n', start.index); end >= 0; end = html.indexOf('\n', end + 1)) {
-    const text = html.slice(start.index, end);
-    try { new vm.Script('(' + text + ')'); return text; } catch (_) {}
-  }
-  throw new Error('cannot extract shipped function: ' + name);
-}
-
-function sourceLine(name) {
-  const match = new RegExp('^const ' + name + '\\b[^\\n]*', 'm').exec(html);
-  assert(match, 'missing shipped declaration: ' + name);
-  return match[0];
-}
+const { script, shipped, constant } = require('./gouzuo-mobile-source.cjs');
 
 class Classes {
   constructor() { this.values = new Set(); }
@@ -171,7 +153,7 @@ function fixture(selected, landscape = false, planSelection) {
     'slLinked', 'scGet', 'scSelected', 'scName', 'scEligible', 'pMeasurePending', 'mtCanSave', 'mtSourceEntry', 'mtSaveDialog', 'mtUpdateCurrent',
     'mtTemplateCards', 'mtApplyBuiltin', 'pMenuContent'];
   const declarations = ['isBoard', 'boardLen', 'specOf', 'edgeOf', 'SPECS', 'matOf', 'label', 'menuOpen', 'boardMat', 'panelThumb', 'snapshot', 'pushUndo', 'setBall', 'PAGE_ITEM'];
-  const api = vm.runInContext(declarations.map(sourceLine).join('\n') + '\n' + functions.map(shippedFunction).join('\n') + `
+  const api = vm.runInContext(declarations.map(constant).join('\n') + '\n' + functions.map(shipped).join('\n') + `
     function syncViews() { syncMenuClear(); }
     function proom(id) { return plan.rooms.find(room => room.id === id); }
     function focusItem() { return items.find(item => item.id === sel) || null; }
@@ -184,7 +166,7 @@ function fixture(selected, landscape = false, planSelection) {
        cutEdge: edge => { items[0].edge = edge; items[0].h = 600; },
        setOnlyRC: () => { items = items.filter(item => item.rc); lines = []; sel = items[0].id; selL = null; }
     });`, context);
-  const pageListener = html.split('\n').find(line => line.startsWith("menu.addEventListener('click'") && line.includes('data-qa=\"page\"'));
+  const pageListener = script.split('\n').find(line => line.startsWith("menu.addEventListener('click'") && line.includes('data-qa=\"page\"'));
   assert(pageListener, 'missing delegated narrow-screen page switch');
   vm.runInContext(pageListener, context);
   function click(container, text) {

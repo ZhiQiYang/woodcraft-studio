@@ -1,33 +1,16 @@
 'use strict';
 // Use the shipped keypad, board commands, gestures, history and draft validator.
 // DOM/viewport adapters below only provide the surfaces those functions draw to.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-function section(from, to) {
-  const start = script.indexOf(from), end = script.indexOf(to, start);
-  assert(start >= 0 && end > start, 'shipped section must exist: ' + from);
-  return script.slice(start, end);
-}
-function declaration(prefix) {
-  const start = script.indexOf(prefix);
-  assert(start >= 0, 'shipped declaration must exist: ' + prefix);
-  for (let end = script.indexOf('\n', start); end >= 0; end = script.indexOf('\n', end + 1)) {
-    const candidate = script.slice(start, end);
-    try { new vm.Script(candidate); return candidate; } catch (_) {}
-  }
-  throw new Error('cannot extract shipped declaration: ' + prefix);
-}
+const { section, shipped, constant } = require('./gouzuo-mobile-source.cjs');
+
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const history = section('const snapshot = ', '/* ---------- 畫面');
 const commands = ['slState', 'keypad', 'cutBoard', 'cutNote', 'editField', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
-  .map(name => declaration('function ' + name + '(')).join('\n');
+  .map(shipped).join('\n');
 const run = (c, code) => vm.runInContext(code, c);
 const plain = value => JSON.parse(JSON.stringify(value));
 const panel = (overrides = {}) => ({ id: 1, k: 'cal', stud: false, x: 100, y: 100, w: 800, h: 6, fixed: false, spec: '36', edge: 'long', ...overrides });
@@ -56,12 +39,12 @@ function fixture(initial = {}) {
     const toast=(message,undo)=>events.push({message,undo});
     const W=()=>390,VH=()=>844,sx=x=>x,sy=y=>y,liftAbove=()=>null,go=()=>{},offFrame=()=>false;
     const ic=()=>'',lsOn=false,toastEl={style:{display:'none'}},app={clientHeight:844};
-    ${declaration('const pnum = ')}
+    ${constant('pnum')}
     ${materials}
     ${history}
-    ${declaration('const sCore = ')}
+    ${constant('sCore')}
     ${commands}
-    ${declaration('const up = e => ')}
+    ${constant('up')}
   `);
   c.click = (kind, value = '') => {
     const target = { dataset: { [kind]: String(value) }, closest(selector) { return selector === '[data-' + kind + ']' ? this : null; } };

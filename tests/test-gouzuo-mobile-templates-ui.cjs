@@ -3,26 +3,12 @@
 // Exercise the shipped template dialogs, menus, storage, and toast click handler.
 // The small DOM adapter only supplies markup, native inputs, and browser events;
 // save decisions, scene replacement, and undo callbacks remain production code.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const { script, namedSection, declaration } = require('./gouzuo-mobile-source.cjs');
+
 const plain = value => JSON.parse(JSON.stringify(value));
-function shipped(name) {
-  const match = new RegExp('^(?:function|const|let) ' + name + '\\b', 'm').exec(script);
-  assert(match, 'shipped declaration ' + name);
-  for (let end = script.indexOf('\n', match.index); end >= 0; end = script.indexOf('\n', end + 1)) {
-    const source = script.slice(match.index, end); try { new vm.Script(source); return source; } catch (_) {}
-  }
-  throw Error('cannot extract ' + name);
-}
-function block(from, to) {
-  const begin = script.indexOf(from), end = script.indexOf(to, begin);
-  assert(begin >= 0 && end > begin); return script.slice(begin, end);
-}
 const decode = value => String(value).replace(/&(amp|lt|gt|quot);/g, (_, key) => ({ amp: '&', lt: '<', gt: '>', quot: '"' }[key]));
 const section = extra => ({ H: 2800, RW: 3600, nextId: 3,
   items: [{ id: 1, k: 'cal', x: 100, y: 300, w: 600, h: 9, stud: false, fixed: false }],
@@ -112,8 +98,8 @@ function fixture(storage = new Map()) {
     let sdDepth=null,mtSourceId=null,mtRoomBounds=false,sel=null,selL=null,mode=null,slActiveId=null,undoStack=[],redoStack=[];
     let page='sec',plan={rooms:[],sections:[]},rot=0,orientTmp=null,sheetClose=null,sheetOpener=null,kpKey=null;
     let toastT=0,toastUndo=null,ballPos=null; const APP_VERSION='2.7.0';
-    ${block('/* ---------- 我的範本資料 ---------- */', '/* ---------- 我的範本資料結束 ---------- */')}
-    ${declarations.map(shipped).join('\n')}
+    ${namedSection('我的範本資料')}
+    ${declarations.map(declaration).join('\n')}
     ${toastClick}
   `, context);
   const run = code => vm.runInContext(code, context), get = code => plain(run(code));

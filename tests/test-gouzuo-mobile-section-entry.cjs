@@ -2,23 +2,13 @@
 
 // Run the shipped menu callbacks, page switch, placement and section geometry.
 // DOM layout, rendering and storage are boundaries; no placement rule is mocked.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
+const { section, namedSection, shipped, constant } = require('./gouzuo-mobile-source.cjs');
+
 const plain = value => JSON.parse(JSON.stringify(value));
-function shipped(name, kind = 'function') {
-  const match = new RegExp('^' + kind + ' ' + name + (kind === 'function' ? '\\(' : '\\b'), 'm').exec(html);
-  assert(match, 'missing shipped function: ' + name);
-  for (let end = html.indexOf('\n', match.index); end >= 0; end = html.indexOf('\n', end + 1)) {
-    const source = html.slice(match.index, end);
-    try { new vm.Script(kind === 'function' ? '(' + source + ')' : source); return source; } catch (_) {}
-  }
-  throw Error('cannot extract shipped function: ' + name);
-}
 
 const room = (id = 1, x = 0, extra = {}) => ({
   id, name: id === 1 ? '客廳' : '廚房', closed: true,
@@ -73,11 +63,11 @@ function fixture(rooms = [room(), room(2, 5000)]) {
     scOverflow: () => false, scOverflowMenu: noop,
     effects, writes
   });
-  const geometry = html.slice(html.indexOf('/* ---------- 剖面線幾何 ---------- */'), html.indexOf('/* ---------- 剖面線幾何結束 ---------- */'));
+  const geometry = namedSection('剖面線幾何');
   vm.runInContext(`const proom=id=>plan.rooms.find(r=>r.id===id);
     ${geometry}
     ${['pA', 'pMeasurePending', 'scEligible', 'scGet', 'scSelected', 'scName', 'slLabel', 'scStart', 'scPlace', 'scAction', 'pAct',
-      'pMenuContent', 'openPlanMenu', 'openMenu', 'switchPage', 'pKey'].map(name => shipped(name)).join('\n')}`, context);
+      'pMenuContent', 'openPlanMenu', 'openMenu', 'switchPage', 'pKey'].map(shipped).join('\n')}`, context);
   const run = source => vm.runInContext(source, context), get = source => plain(run(source));
   const state = () => get('({plan,items,lines,env,H,nextId,undoStack,redoStack})');
   function click(label) {
@@ -237,14 +227,13 @@ test('section capacity protection still applies to both global and selected-room
 
 test('a note inside a room forwards the placement touch to the canvas without moving the note', () => {
   const f = fixture();
-  const start = html.indexOf("pov.addEventListener('pointerdown', e => { const b = e.target.closest('[data-nid]')");
-  const end = html.indexOf("\naddEventListener('pointermove'", start);
-  assert(start >= 0 && end > start, 'missing shipped note pointerdown listener');
+  const noteListener = section("pov.addEventListener('pointerdown', e => { const b = e.target.closest('[data-nid]')",
+    "\naddEventListener('pointermove'");
   Object.assign(f.context, {
     pov: { addEventListener(type, handler) { assert.equal(type, 'pointerdown'); f.context.noteDown = handler; } },
     pcv: { setPointerCapture: noop }, loc: (x, y) => ({ x, y })
   });
-  f.run(`${shipped('pbusy', 'const')}\n${shipped('pcvDown')}\n${shipped('pupH', 'const')}\n${html.slice(start, end)}`);
+  f.run(`${constant('pbusy')}\n${shipped('pcvDown')}\n${constant('pupH')}\n${noteListener}`);
   f.run('plan.notes=[{id:7,text:"木作區",x:6500,y:1000}];scStart()');
   assert.notEqual(f.run('scPlacing'), null);
   const notes = f.get('plan.notes');
@@ -267,7 +256,7 @@ function promptFixture() {
     pkeys: { innerHTML: '', contains: () => false, style: { setProperty: noop },
       classList: { toggle: (key, value) => value ? keyClasses.add(key) : keyClasses.delete(key) } }
   });
-  f.run(['pkeyList', 'psync', 'syncViews', 'showBar', 'hideBar'].map(name => shipped(name)).join('\n'));
+  f.run(['pkeyList', 'psync', 'syncViews', 'showBar', 'hideBar'].map(shipped).join('\n'));
   f.run('psync()');
   return f;
 }

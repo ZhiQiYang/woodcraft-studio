@@ -2,30 +2,25 @@
 // 立面圖：先畫線（線只管哪一支頂到哪一支），再照慣例把角材套到線上。
 // 最外圈的線是角材外緣、裡面的線是角材中心；頂到別支中段的那支被夾住；轉角和交叉照「誰通長」。
 // 這裡跑的是出貨的計算（線 → 角材 → 料單、加線、移線、改線長、等距排、帶入冷氣包樑、存檔檢查）；畫面和手勢在觸控檢查裡跑。
-const fs = require('node:fs');
-const path = require('node:path');
+const { html, script, section } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-const cut = (a, b) => { const from = script.indexOf(a), to = script.indexOf(b, from); assert(from >= 0 && to > from, 'shipped section must exist: ' + a); return script.slice(from, to); };
-const wrap = cut('/* ---------- 冷氣包樑 ----------', '/* ---------- 冷氣包樑結束 ---------- */');
-const calc = cut('/* ---------- 立面圖 ----------', '/* ---------- 立面圖：畫面 ---------- */');
+const wrap = section('const AW_KEY =', '/* GZ-MOBILE:END ac-wrap');
+const elevation = section('/* GZ-MOBILE:START elevation', '/* GZ-MOBILE:END elevation');
 const plain = value => JSON.parse(JSON.stringify(value));
 
 function fixture(stored) {
   const store = new Map(stored === undefined ? [] : [['gz-elev', typeof stored === 'string' ? stored : JSON.stringify(stored)]]);
-  const c = vm.createContext({ console, store });
+  const c = vm.createContext({ console, store, window: {}, addEventListener() {}, requestAnimationFrame() {} });
   c.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, String(v)); } };
   vm.runInContext(`const NF = new Intl.NumberFormat('en-US'), fmt = n => NF.format(Math.round(n)), IC = {};
-    const esc = s => String(s); var el = null;
+    const esc = s => String(s);
     ${wrap}
-    ${calc}
+    ${elevation}
     globalThis.api = { EL_DEF, EL_EDGE, EL_JOINT, IC, elN, elBox, elInfo, elMembers, elBill, elText, elAdd, elNear, elMove, elLen, elArray, elDivide, elFromWrap, elLoad,
-      save: st => { el = st; elSave(); }, awPlan, AW_DEF };`, c);
+      EL_MAX, elProblem, elFit, elZoom, elCommit, elHist, use: st => { el = st; }, save: st => { el = st; elSave(); }, awPlan, AW_DEF };`, c);
   return c;
 }
 const api = fixture().api;
@@ -214,6 +209,40 @@ test('存檔：沒存過用預設；壞掉的、不認得的設定、斜線和�
   assert.deepEqual(plain(c.api.elLoad()), plain(st));
 });
 
+test('大圖：跨過舊的 600 條界線，存檔及連續兩次重開都保留完整座標、順序與設定', () => {
+  for (const n of [599, 600, 601, 667, api.EL_MAX]) {
+    const original = { segs: Array.from({ length: n }, (_, i) => [i * 10, 0, i * 10, 6000]), o: O({ w: 5 }) };
+    const c = fixture({ v: 1, ...original });
+    for (let i = 0; i < 2; i++) {
+      const st = c.api.elLoad();
+      assert.deepEqual(plain(st), original);
+      c.api.save(st);
+      assert.deepEqual(JSON.parse(c.store.get('gz-elev')), { v: 1, ...original });
+    }
+  }
+});
+
+test('異常原檔不被覆寫，超量整批拒絕，空間不足時提示並可重試', () => {
+  const tooMany = Array(api.EL_MAX + 1).fill([0, 0, 100, 0]);
+  assert.match(api.elProblem(tooMany), /最多/);
+  assert.match(api.elProblem([[0, 0, 100001, 0]]), /範圍/);
+  for (const raw of ['{oops', { v: 2, segs: [] }, { segs: tooMany }, { segs: [...frame(100, 200), null] }, { segs: [], o: { w: -1 } }]) {
+    const c = fixture(raw), before = c.store.get('gz-elev'), st = c.api.elLoad();
+    assert.ok(st.issue);
+    assert.equal(st.original, before);
+    st.segs = frame(1000, 400); c.api.save(st);
+    assert.equal(c.store.get('gz-elev'), before);
+  }
+  const c = fixture(), st = c.api.elLoad(), set = c.localStorage.setItem;
+  c.localStorage.setItem = () => { throw Error('quota'); };
+  c.api.save(st); assert.match(st.issue, /寫入失敗/);
+  c.localStorage.setItem = set; c.api.save(st); assert.equal(st.issue, undefined);
+  c.localStorage.getItem = () => { throw Error('denied'); };
+  const blocked = c.api.elLoad(); assert.match(blocked.issue, /無法讀取/);
+  blocked.segs = frame(100, 200); c.api.save(blocked);
+  assert.deepEqual(JSON.parse(c.store.get('gz-elev')).segs, []);
+});
+
 test('這一頁接在手機版上：工具盒有入口、網址 #elev 直接開、開著的時候底下的工具列和鍵盤不搶', () => {
   assert.match(script, /\['elev', '立面圖', elOpen\]/);
   assert.match(script, /location\.hash === '#elev'\) try \{ elOpen\(\); \}/);
@@ -222,4 +251,60 @@ test('這一頁接在手機版上：工具盒有入口、網址 #elev 直接開�
   assert.equal(typeof api.IC.elev, 'string');
   assert.match(html, /#app\.pg-elev #elv\{display:flex\}/);
   assert.match(html, /#app\.pg-elev #toast\{z-index:38\}/);
+});
+
+test('等距排超出容量不改圖、不動歷史；復原與重做同步更新料單和存檔', () => {
+  const c = fixture(), state = { ...c.api.elLoad(), U: [], R: [] };
+  c.api.use(state);
+  c.api.elCommit('畫框', frame(2400, 600), -1);
+  const old = c.store.get('gz-elev');
+  state.bill = c.api.elBill(state.segs, state.o);
+  c.api.elCommit('等距排', Array(api.EL_MAX + 1).fill([0, 0, 10, 0]), 0);
+  assert.equal(state.segs.length, 4); assert.equal(state.U.length, 1);
+  assert.equal(state.bill.n, 4); assert.equal(c.store.get('gz-elev'), old);
+  c.api.elHist(state.U, state.R, '復原'); assert.equal(state.bill, null);
+  assert.equal(JSON.parse(c.store.get('gz-elev')).segs.length, 0);
+  c.api.elHist(state.R, state.U, '重做'); assert.equal(c.store.get('gz-elev'), old);
+});
+
+function camera(segs, o = O()) {
+  const el = { o, bill: api.elBill(segs, o) }, box = api.elBox(segs);
+  const { elFit, elZoom, use } = fixture().api;
+  use(el);
+  const fit = (w, h, force) => elFit(box, w, h, force);
+  fit(390, 540);
+  return { el, fit, elZoom };
+}
+
+test('看全部：依角材實際外緣留白，單條線不多算兩端', () => {
+  for (const [edge, width] of [['inner', 478], ['center', 389], ['outer', 300]]) {
+    const o = O({ edge, w: 89 }), { el } = camera(frame(300, 300), o);
+    assert.equal(el.v.s, (390 - 128) / width);
+    assert.ok(Math.abs(el.v.ox - (width - 300) / 2 * el.v.s - 64) < 1e-8);
+    assert.equal(camera([[0, 0, 300, 0]], o).el.v.s, (390 - 128) / 300);
+  }
+});
+
+test('看全部：手機旋轉後大框四邊仍可見，第一次滾輪或雙指縮放不會跳回 .02', () => {
+  const p = { x: 100, y: 80 };
+  for (const [w, h] of [[20000, 6000], [6000, 20000]]) {
+    const { el, fit, elZoom } = camera(frame(w, h));
+    for (const [cw, ch] of [[390, 540], [320, 400], [640, 96]]) {
+      fit(cw, ch);
+      const { s, ox, oy } = el.v;
+      assert.ok(s > 0 && ox > 0 && ox + w * s < cw && oy - h * s > 0 && oy < ch);
+    }
+    const { s, ox, oy } = el.v;
+    elZoom(el.v, .9, p);
+    assert.equal(el.v.s, s);
+    elZoom(el.v, 1.1, p, { x: 112, y: 91 });
+    assert.equal(el.v.s, s * 1.1);
+    assert.ok(Math.abs(el.v.ox + (p.x - ox) * 1.1 - 112) < 1e-8 && Math.abs(el.v.oy + (p.y - oy) * 1.1 - 91) < 1e-8);
+  }
+  const { el, elZoom, fit } = camera(frame(2400, 600));
+  assert.equal(el.v.s, (390 - 128) / 2400);
+  elZoom(el.v, .01, p);
+  assert.equal(el.v.s, .02);
+  fit(390, 540, true);
+  assert.equal(el.v.s, (390 - 128) / 2400);
 });

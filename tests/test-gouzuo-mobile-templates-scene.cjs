@@ -3,29 +3,12 @@
 // Run the actual template apply/capture/thumbnail commands together with section
 // history and linked-document switching. Only browser drawing and storage are
 // adapted; expected geometry is stated independently of the implementation.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const { namedSection, declaration } = require('./gouzuo-mobile-source.cjs');
 
-function shipped(name) {
-  const start = new RegExp('^(?:function|const|let) ' + name + '\\b', 'm').exec(script);
-  assert(start, 'missing shipped declaration: ' + name);
-  for (let end = script.indexOf('\n', start.index); end >= 0; end = script.indexOf('\n', end + 1)) {
-    const code = script.slice(start.index, end);
-    try { new vm.Script(code); return code; } catch (_) {}
-  }
-  throw Error('cannot extract shipped declaration: ' + name);
-}
-function block(from, to) {
-  const a = script.indexOf(from), b = script.indexOf(to, a);
-  assert(a >= 0 && b > a, 'missing block: ' + from);
-  return script.slice(a, b);
-}
 const plain = value => JSON.parse(JSON.stringify(value));
 const material = (id, extra = {}) => ({ id, k: 'cal', x: 100, y: 100, w: 600, h: 9, fixed: false, stud: false, ...extra });
 const base = () => ({ H: 2800, RW: 4000, items: [material(1)], lines: [], nextId: 2 });
@@ -88,10 +71,10 @@ function fixture() {
     const proom=id=>plan.rooms.find(r=>r.id===id);
     const render=()=>slCommit(),prender=()=>{},psave=()=>slCommit();
     const fitItems=(...args)=>{fits.push(args);render();},fitAll=fitItems,fitHome=fitItems;
-    ${block('/* ---------- 剖面線幾何 ---------- */', '/* ---------- 剖面線幾何結束 ---------- */')}
-    ${block('/* ---------- 我的範本資料 ---------- */', '/* ---------- 我的範本資料結束 ---------- */')}
-    ${block('/* ---------- 剖面連動存檔 ---------- */', '/* ---------- 剖面連動存檔結束 ---------- */')}
-    ${functions.map(shipped).join('\n')}
+    ${namedSection('剖面線幾何')}
+    ${namedSection('我的範本資料')}
+    ${namedSection('剖面連動存檔')}
+    ${functions.map(declaration).join('\n')}
   `, context);
   const run = code => vm.runInContext(code, context);
   const get = code => plain(run(code));

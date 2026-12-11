@@ -1,6 +1,7 @@
 # 構作手機版設計手冊
 
 > 基準：手機版 **2.16.2**（`main` 的 `b64f370`，2026-12-11）。`public/apps/gouzuo/mobile/index.html` 約 7,400 行。
+> 2.16.3 已更新立面圖取景、存檔、復原與測試範例。
 > 這份文件把 2.0.0 到 2.16.2 這幾十輪迭代學到的設計規則整理出來，附上目前程式裡實際的寫法，讓之後做新功能時直接照著做，不用再繞一次同樣的路。
 > 手機版還會繼續改。**改了這裡寫的規則或共用函式的用法，就順手更新這份文件**；文件和程式不一致時，以程式和測試為準。
 
@@ -446,6 +447,7 @@ fitWork(true, sheetInset(290));      // 抽屜開著：整面牆放在抽屜旁�
 ### 重畫
 
 - 拖動、縮放時每一格（frame）只重畫一次（2.2.1）：剖面用 `sask()`，立面用 `elSoon()`，裡面都是 `requestAnimationFrame` 合併。
+- 立面圖「看全部」用 `elFit` 計算線框和角材外緣共同佔的範圍。尺寸標註仍量線框。窄螢幕放大圖時，`elZoom` 允許縮回完整取景的倍率，即使它低於 0.02。測試時也要試 300 × 300 mm 外框、89 mm 角材、內緣定位。
 - 畫布上的 HTML 數字每次重畫會換掉，所以焦點要靠 `data-f` 這類屬性找回同一個（`focusBack`）。
 
 ---
@@ -536,22 +538,33 @@ function stPut(k, v, who) {
 - 存之前比對 localStorage 裡的字串跟自己上次讀到的（`sRaw`）。不一樣就表示別的分頁存過，跳出「載入那份／用這份蓋過去」。
 - 監聽 `storage` 事件：別的分頁存了，這頁沒有未存的東西就直接換成那份。
 
+### 立面圖存檔
+
+`gz-elev` 沿用 v1。每次編輯、復原和重做都立即存檔。離頁時不重寫，避免未編輯過的舊分頁蓋掉其他分頁的資料。立面圖沒有平面與剖面那套跨分頁同步，請避免同時編輯同一份圖。
+
+- `EL_MAX` 為 4,096 條，足以容納 20 m 每隔 5 mm 的單向排列。座標限制為 ±100,000 mm。超出範圍時整筆拒絕，保留原圖及復原紀錄。不要再用 `slice` 截短存檔。
+- 讀檔異常時，`elLoad` 保留原文，`elSave` 暫停寫入。設定可匯出目前的圖及讀到的原檔。只有使用者確認、原檔仍相同且寫入成功才解除保護。讀不到本機儲存時只能匯出目前的圖。匯出的 JSON 供備份，平面圖匯入器不能讀取。
+- 驗收時，畫 20,000 × 6,000 mm 外框。從左、右立柱各往內等距排 30 mm，應有 667 條線。連續重開兩次，確認畫面、料單與存檔。
+
 ### 復原
 
 ```js
 // 一般寫法：改之前先推一份快照
 const pushUndo = () => { undoStack.push(snapshot()); if (undoStack.length > 60) undoStack.shift(); redoStack = []; };
 
-// 立面圖的寫法：一個函式包好「記下改之前、換成新的、存檔、重畫、狀態列寫結果」
+// 立面圖在驗證成功之後才清除重做紀錄。
 function elCommit(label, segs, sel, msg, o) {
-  el.U.push({ label, s: JSON.stringify({ segs: el.segs, o: el.o }) }); if (el.U.length > 80) el.U.shift(); el.R = [];
-  el.segs = segs; if (o) el.o = o; el.sel = sel; el.msg = msg || ''; elSave(); elDraw();
+  const problem = elProblem(segs);
+  if (problem) { el.msg = problem + '這次沒有變更。'; return elDraw(); }
+  el.R = [];
+  elApply(el.U, label, segs, o || el.o, sel, msg || '');
 }
 ```
 
 - 每一頁的復原各自獨立（剖面、平面、立面）。
 - 復原的 label 會顯示：「復原了：等距排」。
 - 計算函式回傳**新的陣列**，不改原本的，這樣復原只要存舊的那份。
+- `elApply` 保留最多 80 步。請勿原地修改線段或設定物件。修改時清除 `el.bill`，只改視角時沿用。繪圖用 `bill.all`，料單用 `bill.mem`，才能保留過短角材的紅色標記。
 
 ---
 
@@ -589,9 +602,7 @@ function elDivide(segs, i, dir, span, parts, o) {
   …
   if (!(parts >= 2) || parts !== Math.round(parts)) return '最少分 2 格。';
   if (!(span / parts >= o.w)) return `每格只有 ${elN(span / parts)}，比角材的寬（${elN(o.w)}）還窄。`;
-  if (span > room + .5) return `這邊只到 ${elN(room)}，放不下 ${elN(span)}。換一邊，或把長度改小。`;
-  …
-  return { segs: out, n };
+  return elRepeat(segs, i, dir, o, { span, parts });
 }
 ```
 
@@ -656,12 +667,11 @@ function elClose() { el.on = false; app.classList.remove('pg-elev'); syncInert()
 不另外寫一份「測試用」的程式，直接讀出貨的 HTML，用區段記號切出來，在 `vm` 裡執行：
 
 ```js
-const html = fs.readFileSync('public/apps/gouzuo/mobile/index.html', 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-const cut = (a, b) => { const from = script.indexOf(a), to = script.indexOf(b, from);
-  assert(from >= 0 && to > from, 'shipped section must exist: ' + a); return script.slice(from, to); };
-const calc = cut('/* ---------- 立面圖 ----------', '/* ---------- 立面圖：畫面 ---------- */');
-const c = vm.createContext({ console });
+const vm = require('node:vm');
+const { section } = require('./gouzuo-mobile-source.cjs');
+const calc = section('/* GZ-MOBILE:START elevation', '/* GZ-MOBILE:END elevation');
+const store = new Map();
+const c = vm.createContext({ console, IC: {}, window: {}, addEventListener() {} });
 c.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
 vm.runInContext(`const NF = new Intl.NumberFormat('en-US'), fmt = n => NF.format(Math.round(n));
   ${calc}
@@ -712,7 +722,7 @@ async 'elevation'(phone, ok) {
 完整步驟在 [CLAUDE.md](../CLAUDE.md)。手機版升版用：
 
 ```bash
-node scripts/bump-gouzuo-mobile.mjs 2.16.3
+node scripts/bump-gouzuo-mobile.mjs 2.16.4
 ```
 
 它會改這些地方，並重新產生首頁：

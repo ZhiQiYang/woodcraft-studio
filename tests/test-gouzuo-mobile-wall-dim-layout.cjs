@@ -11,7 +11,8 @@ const start = '/* ---------- 平面牆尺寸線：純畫面配置 ---------- */'
 const end = '/* ---------- 平面牆尺寸線：純畫面配置結束 ---------- */';
 const source = process.env.GOUZUO_WALL_DIM_SNIPPET ? fs.readFileSync(process.env.GOUZUO_WALL_DIM_SNIPPET, 'utf8') : html.slice(html.indexOf(start), html.indexOf(end) + end.length);
 assert(source.startsWith(start) && source.includes(end), 'the shipped wall-dimension layout core must be present');
-const api = vm.runInNewContext(source + '\n({ pDimLayout, pDimRect, pDimUnion, pDimOverlap, pDimHitsLine, pDimInBounds, pDimHitsRoom });');
+const pointInPolygon = html.slice(html.indexOf('function pin('), html.indexOf('function sdist('));
+const api = vm.runInNewContext(pointInPolygon + source + '\n({ pDimLayout, pDimRect, pDimUnion, pDimOverlap, pDimHitsLine, pDimInBounds, pDimHitsRoom });');
 
 const plain = value => JSON.parse(JSON.stringify(value));
 function freeze(value) { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; }

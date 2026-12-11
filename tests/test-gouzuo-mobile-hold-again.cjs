@@ -1,36 +1,15 @@
 'use strict';
 // 在空白處按住不放：不開選單，直接在手指的地方再放一支上次的材料。
 // 這裡跑的是出貨的判定與放置程式；畫面、提示、計時器是替身（計時器由測試手動觸發）。
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-
-function section(from, to) {
-  const start = script.indexOf(from), end = script.indexOf(to, start);
-  assert(start >= 0 && end > start, 'shipped section must exist: ' + from);
-  return script.slice(start, end);
-}
-function shippedFunction(name) {
-  const match = new RegExp('^function ' + name + '\\(', 'm').exec(script);
-  assert(match, 'shipped function must exist: ' + name);
-  let end = script.indexOf('\n', match.index);
-  while (end >= 0) {
-    const candidate = script.slice(match.index, end);
-    try { new vm.Script('(' + candidate + ')'); return candidate; }
-    catch (_) { end = script.indexOf('\n', end + 1); }
-  }
-  throw new Error('cannot extract shipped function: ' + name);
-}
+const { script, section, shipped } = require('./gouzuo-mobile-source.cjs');
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
-const commands = ['slState', 'snapPos', 'place', 'dropAt', 'againMat', 'holdArm', 'holdFire', 'dragLock'].map(shippedFunction).join('\n');
+const commands = ['slState', 'snapPos', 'place', 'dropAt', 'againMat', 'holdArm', 'holdFire', 'dragLock'].map(shipped).join('\n');
 const holdMs = Number(/const HOLD_MS = (\d+);/.exec(script)[1]);
 const plain = value => JSON.parse(JSON.stringify(value));
 const stud = (id, x, y) => ({ id, k: 'studV', stud: true, x, y, w: 27, h: 33, fixed: false });
