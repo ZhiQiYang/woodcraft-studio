@@ -150,6 +150,7 @@ function fixture(selected, landscape = false, planSelection) {
     sdOpenItem: id => { effects.push(['material-depth', id]); context.openSheet('材料深度', '<p>深度輸入邊界</p>'); },
     sdOpenBill: () => { effects.push(['material-bill']); context.openSheet('用料清單', '<p>用料輸出邊界</p>'); },
     awOpen: () => { effects.push(['ac-wrap']); context.openSheet('冷氣包樑', '<p>冷氣包樑那一頁的邊界</p>'); },
+    elOpen: () => { effects.push(['elevation']); },
     swapEdge: item => effects.push(['swap', item.id]), rotate: item => effects.push(['rotate', item.id]),
     fitHome: value => effects.push(['home', value]), fitAll: value => effects.push(['all', value]),
     fitItems: () => {}, fitWork: () => {}, keepWork: () => true, go: (target, animated) => effects.push(['camera', target, animated]),
@@ -204,7 +205,7 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
     f.click(f.menu, '全部工具');
     assert.equal(f.title(), '全部工具');
     assert.equal(f.sectionHead.inert, true, 'the section switcher is inert while a drawer is open');
-    for (const label of ['放材料', '畫完成面線', '樑柱、磁磚冷氣、管線', '房間尺寸', '範本', '冷氣包樑', '看牆面', '看全部', '平面圖', '畫面方向', '清空畫布']) {
+    for (const label of ['放材料', '畫完成面線', '樑柱、磁磚冷氣、管線', '房間尺寸', '範本', '冷氣包樑', '看牆面', '看全部', '平面圖', '立面圖', '畫面方向', '清空畫布']) {
       assert(f.sheet.querySelectorAll('button').some(node => node.textContent === label), label);
     }
     assert.equal(f.sheet.querySelector('a.mfull').attrs.href, '../?classic=1');

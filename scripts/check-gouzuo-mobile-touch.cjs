@@ -752,6 +752,87 @@ const scenarios = {
     await phone.reload(); await phone.tap('#ball', undefined, 600); await phone.tap('#menu button', '全部工具', 700);
     await phone.tap('#sheet button', '冷氣包樑', 700); s = await page();
     ok('重開，從全部工具進來：上次的數字和從哪邊封都還在', s.title === '冷氣包樑' && s.vals.rw === '800' && s.vals.rt === '300' && s.from === '右邊' && s.figs.length === 2, [s.vals, s.from]);
+  },
+
+  /* 立面圖：自己一整頁。打數字畫外框、用手指拖一條線（自動拉直、頂到上下兩條線）、點數字改位置、等距排、料單、復原；存到下次；不動剖面圖。 */
+  async 'elevation'(phone, ok) {
+    const page = () => phone.eval(() => { const r = document.getElementById('elv'), e = window.__gzElev.st, sheet = document.getElementById('sheet'),
+        keys = r ? [...r.querySelectorAll('.el-top .btn, .el-dock .btn, .el-empty.on .btn')].filter(k => k.offsetParent) : [], w = r && r.querySelector('.el-cvw').getBoundingClientRect();
+      const off = k => { const b = k.getBoundingClientRect(); return b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1; };
+      return { on: document.getElementById('app').classList.contains('pg-elev'), segs: e ? e.segs : null, sel: e ? e.sel : null, view: e ? e.v : null, draw: !!(e && e.draw),
+        cv: w ? { x: w.x, y: w.y, w: w.width, h: w.height } : null, say: r ? r.querySelector('.el-say').innerText : '', empty: !!(r && r.querySelector('.el-empty.on')),
+        bar: r ? [...r.querySelectorAll('.el-bar.on .btn')].map(k => k.innerText.replace(/\s+/g, ' ').trim()) : [], small: keys.filter(k => k.getBoundingClientRect().height < 40).length,
+        out: keys.filter(off).length, cutText: keys.filter(k => k.scrollWidth > k.clientWidth + 1).length, wood: r ? r.querySelectorAll('#elcv rect.mb').length : 0,
+        red: r ? r.querySelectorAll('#elcv rect.mb.bad').length : 0, lines: r ? r.querySelectorAll('#elcv path.ln').length : 0, billKey: r ? r.querySelector('[data-el="bill"]').innerText : '',
+        undo: !!r && !r.querySelector('[data-el="undo"]').disabled, sheet: sheet.style.display === 'flex', title: (sheet.querySelector('#sheetT') || {}).innerText || '',
+        note: (sheet.querySelector('.readout') || {}).innerText || '', bill: (sheet.querySelector('.aw-bill') || {}).innerText || '', copy: !!sheet.querySelector('[data-el-copy]'),
+        saved: localStorage.getItem('gz-elev'), sec: localStorage.getItem('gz-sec') }; });
+    const type = async value => { for (const digit of String(value)) await phone.tap('#sheet .keys button', new RegExp('^' + digit + '$'), 200);
+      await phone.tap('#sheet [data-ok]', undefined, 600); };
+    const at = (s, x, y) => [s.cv.x + s.view.ox + x * s.view.s, s.cv.y + s.view.oy - y * s.view.s];
+    const xs = s => s.segs.filter(g => g[0] === g[2]).map(g => g[0]).sort((a, b) => a - b);
+    await phone.fresh({ 'gz-sec': section([stud(1, 0, 1670)], 2) });
+    const sec = (await page()).sec;
+    await phone.tap('#ball', undefined, 600); await phone.tap('#menu button', '全部工具', 700); await phone.tap('#sheet button', '立面圖', 700);
+    let s = await page();
+    ok('從全部工具開出立面圖這一頁：還沒有線，說怎麼開始；鍵都夠大、在畫面裡、字沒被切', s.on && !s.sheet && s.empty && s.segs.length === 0 && !s.small && !s.out && !s.cutText &&
+      s.cv.w > 200 && s.cv.h > 100, s);
+    ok('只是打開，不寫儲存', s.saved === null, s.saved);
+    await phone.tap('.el-empty .btn', '畫外框', 600); let k = await page();
+    ok('「畫外框」開數字鍵盤問寬', k.sheet && /外框多寬/.test(k.title), k.title);
+    await type(2400); k = await page(); ok('接著問高', k.sheet && /外框多高/.test(k.title), k.title);
+    await type(600); s = await page();
+    ok('外框 2,400 × 600：四條線套上四支角材，整個框在畫面裡，數字存下來了', !s.sheet && !s.empty && s.segs.length === 4 && s.lines === 4 && s.wood === 4 && !s.red &&
+      /外框 2,400 × 600/.test(s.say) && s.billKey === '料單 4 支' && JSON.parse(s.saved).segs.length === 4 &&
+      at(s, 0, 0)[0] > s.cv.x && at(s, 2400, 600)[0] < s.cv.x + s.cv.w && at(s, 0, 600)[1] > s.cv.y && at(s, 0, 0)[1] < s.cv.y + s.cv.h, s);
+    await phone.tap('.el-dock .btn', '畫線', 500);
+    const a = at(s, 700, 600), b = at(s, 730, 0);
+    let live = null;
+    await phone.drag([[a[0], a[1] + 3], [a[0] + 4, a[1] + 30], [b[0], b[1] - 4]], { each: async () => { const t = await page(); if (/長 /.test(t.say)) live = t.say; } });
+    s = await page();
+    ok('畫線開著，手指從上面那條線拖到下面那條線：自動拉直，兩端頂到上下兩條線，拖的時候寫出長度', s.draw && s.segs.length === 5 && s.segs[4][0] === s.segs[4][2] &&
+      s.segs[4][1] === 0 && s.segs[4][3] === 600 && Math.abs(s.segs[4][0] - 700) <= 100 && s.wood === 5 && live && /長 \d/.test(live), [s.segs, live]);
+    ok('畫好就選著它：下面出現離左右兩條線的距離、線長、等距排、刪除', s.sel === 4 && s.bar.length === 5 && /^離左邊的線/.test(s.bar[0]) && /^離右邊的線/.test(s.bar[1]) &&
+      s.bar[2] === '線長 600' && s.bar[3] === '等距排' && s.bar[4] === '刪除', s.bar);
+    await phone.tap('.el-bar .btn', '離左邊的線', 600); await type(444); s = await page();
+    ok('點「離左邊的線」打 444：那條線移到 444', !s.sheet && s.segs[4][0] === 444 && s.segs[4][2] === 444 && s.bar[0] === '離左邊的線 444' && s.bar[1] === '離右邊的線 1,956', [s.segs[4], s.bar]);
+    await phone.tap('.el-bar .btn', '離左邊的線', 600);
+    for (const digit of '9999') await phone.tap('#sheet .keys button', new RegExp('^' + digit + '$'), 200);
+    await phone.tap('#sheet [data-ok]', undefined, 500); k = await page();
+    ok('打一個會跑出外框的數字：鍵盤不關，講原因', k.sheet && /離左邊的線多少/.test(k.title) && /離開它頂著的那條線/.test(k.note), [k.title, k.note]);
+    await phone.tap('#sheet [data-x]', undefined, 600); s = await page();
+    ok('關掉鍵盤：線沒動', !s.sheet && s.segs[4][0] === 444, s.segs[4]);
+    await phone.tap('.el-bar .btn', '等距排', 600); k = await page();
+    ok('「等距排」問間距，可以選往左往右', k.sheet && /每隔多少排一支/.test(k.title), k.title);
+    await type(458); s = await page();
+    ok('每隔 458 往右排到底：多四支立柱，每一支都夾在上下角材中間', s.segs.length === 9 && String(xs(s)) === '0,444,902,1360,1818,2276,2400' && s.wood === 9 && !s.red &&
+      /多了 4 條/.test(s.say) && s.billKey === '料單 9 支', [xs(s), s.say]);
+    await phone.tap('.el-top .btn', '料單', 700); k = await page();
+    ok('料單：上下兩支 2,400、立柱七支 546，算出幾支料，可以複製', k.sheet && k.title === '立面骨架料單' && /・2,400 × 2 支/.test(k.bill) && /・546 × 7 支/.test(k.bill) &&
+      /約 4 支/.test(k.bill) && k.copy, k.bill);
+    await phone.tap('#sheet [data-x]', undefined, 600);
+    await phone.tap('.el-dock [data-el="undo"]', undefined, 500); s = await page();
+    ok('復原一步：等距排的四條不見，回到一支立柱', s.segs.length === 5 && s.segs[4][0] === 444 && /復原了：等距排/.test(s.say), [s.segs.length, s.say]);
+    await phone.tap('.el-top .btn', '返回', 600); s = await page();
+    ok('按返回：回到構作，剖面圖原封不動', !s.on && s.sec === sec, s.sec);
+    await phone.reload(); await phone.tap('#ball', undefined, 600); await phone.tap('#menu button', '全部工具', 700); await phone.tap('#sheet button', '立面圖', 700);
+    s = await page();
+    ok('重開：上次畫的線都還在，整個框在畫面裡', s.on && s.segs.length === 5 && s.segs[4][0] === 444 && s.wood === 5 && !s.draw && at(s, 0, 0)[0] > s.cv.x &&
+      at(s, 2400, 0)[0] < s.cv.x + s.cv.w, s.segs);
+    const v0 = s.view, m = at(s, 1500, 300);
+    await phone.drag([[m[0], m[1]], [m[0] - 40, m[1] - 30]]); s = await page();
+    ok('畫線關著，一隻手指拖＝移動畫面，不會多畫線', s.segs.length === 5 && Math.abs(s.view.ox - v0.ox + 40) < 3 && Math.abs(s.view.oy - v0.oy + 30) < 3 && s.view.s === v0.s, [v0, s.view]);
+    const t = at(s, 444, 300); await phone.tapAt(t[0] + 4, t[1], 500); s = await page();
+    ok('點一條線＝選它', s.sel === 4 && s.bar.length === 5, [s.sel, s.bar]);
+    await phone.tap('.el-bar .btn', '刪除', 600); s = await page();
+    ok('刪除：那支立柱不見，可以復原', s.segs.length === 4 && s.wood === 4 && s.sel === -1 && s.undo && JSON.parse(s.saved).segs.length === 4, s.segs);
+    await phone.tap('.el-dock .btn', '設定', 700); k = await page();
+    ok('設定：角材寬、一支長、線代表哪裡、誰通長', k.sheet && k.title === '立面圖設定', k.title);
+    await phone.tap('#sheet .btn', '直的通長', 600); s = await page();
+    ok('改成直的通長：圖馬上重算，設定存下來', JSON.parse(s.saved).o.joint === 'v' && s.wood === 4, s.saved);
+    await phone.tap('#sheet [data-x]', undefined, 500); await phone.tap('.el-top .btn', '料單', 700); k = await page();
+    ok('料單跟著變：左右兩支 600 通長，上下兩支 2,346 夾中間', /・2,346 × 2 支/.test(k.bill) && /・600 × 2 支/.test(k.bill), k.bill);
+    await phone.tap('#sheet [data-x]', undefined, 500);
   }
 };
 
