@@ -69,6 +69,7 @@ window.__measureLayoutQA = {
       width: innerWidth, height: innerHeight, landscape: LS(), pad: box(padEl),
       buttons: [...padEl.querySelectorAll('button')].filter(shown).map(button),
       bar: shown(bar) ? { box: box(bar), buttons: [...bar.querySelectorAll('button')].map(button) } : null,
+      roomLabels: [...pov.querySelectorAll('.pl-lab')].filter(shown).map(box),
       dimensions: [...pov.querySelectorAll('.pl-dim-num')].filter(shown).map(node => ({
         wall: node.dataset.qc, text: node.textContent, box: box(node.querySelector('.pl-dim-value') || node)
       })), safe: pDimViewport(), scrollWidth: document.documentElement.scrollWidth
@@ -112,6 +113,7 @@ function checkLayout(layout, warning = false) {
   }
   assert.equal(layout.dimensions.length, 6, 'All six walls must have dimension labels');
   for (const dimension of layout.dimensions) {
+    for (const label of layout.roomLabels) assert(!overlaps(dimension.box, label), 'Room label overlaps dimension: ' + dimension.wall);
     assert(inside(dimension.box, screen), 'Dimension clipped by screen: ' + dimension.wall);
     assert(!overlaps(dimension.box, layout.pad), 'Dimension hidden behind keypad: ' + dimension.wall);
     if (layout.bar) assert(!overlaps(dimension.box, layout.bar.box), 'Dimension hidden behind confirmation: ' + dimension.wall);

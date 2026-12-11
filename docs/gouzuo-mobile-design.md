@@ -1,7 +1,6 @@
 # 構作手機版設計手冊
 
-> 基準：手機版 **2.16.2**（`main` 的 `b64f370`，2026-12-11）。`public/apps/gouzuo/mobile/index.html` 約 7,400 行。
-> 2.16.3 已更新立面圖取景、存檔、復原與測試範例。
+> 基準為手機版 **2.16.4**。從[原始碼功能索引](../src/gouzuo-mobile/README.md)找檔案、共用函式和測試。更改 `src/gouzuo-mobile/` 後執行 `node scripts/build-gouzuo-mobile.mjs`，再驗收產生的單檔。
 > 這份文件把 2.0.0 到 2.16.2 這幾十輪迭代學到的設計規則整理出來，附上目前程式裡實際的寫法，讓之後做新功能時直接照著做，不用再繞一次同樣的路。
 > 手機版還會繼續改。**改了這裡寫的規則或共用函式的用法，就順手更新這份文件**；文件和程式不一致時，以程式和測試為準。
 
@@ -481,7 +480,7 @@ fitWork(true, sheetInset(290));      // 抽屜開著：整面牆放在抽屜旁�
 
 ### 存檔格式
 
-每一份存檔都有版本號和修訂號：
+平面與剖面的存檔包含格式版本和修訂號。其他工具各自維護自己的格式。
 
 ```json
 { "v": 1, "rev": 42, "savedAt": 1765450000000, "H": 2800, "RW": 3600, "items": [...], "lines": [...], "nextId": 17 }
@@ -504,17 +503,13 @@ localStorage 的鍵：
 ### 讀檔：一個一個檢查（`scheck`、`elLoad`）
 
 ```js
-function elLoad() {
-  const st = { segs: [], o: { ...EL_DEF } }; let d = null;
-  try { d = JSON.parse(localStorage.getItem(EL_KEY) || 'null'); } catch (e) {}
-  if (!d || typeof d !== 'object') return st;                       // 讀不出來：從空白開始
-  const o = d.o && typeof d.o === 'object' ? d.o : {};
-  if (typeof o.w === 'number' && o.w >= 5 && o.w <= 300) st.o.w = o.w;  // 每個設定各自檢查，壞的用預設值
-  if (Array.isArray(d.segs)) for (const s of d.segs.slice(0, 600))    // 數量有上限
-    if (Array.isArray(s) && s.length === 4 && s.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 100000))
-      st.segs = elAdd(st.segs, s) || st.segs;                          // 壞掉的那一條跳過，其他照常
-  return st;
-}
+// features/elevation.js 中 elLoad 的讀檔防護節錄
+const protect = issue => ({ ...st, original: raw, issue });
+try { raw = localStorage.getItem(EL_KEY); } catch { return protect('無法讀取本機存檔。'); }
+if (raw === null) return st;
+try { d = JSON.parse(raw); } catch { return protect('存檔損壞，已保留原檔。'); }
+if (!Array.isArray(d?.segs) || (d.v != null && d.v !== 1)) return protect('無法辨識立面圖，已保留原檔。');
+if (d.segs.length > EL_MAX) return protect(elProblem(d.segs) + '已保留原檔。');
 ```
 
 規則：
@@ -534,7 +529,10 @@ function stPut(k, v, who) {
 }
 ```
 
-- 存檔延遲 400 ms 合併（`ssave` → `ssaveNow`），離開頁面時一定存（`page-lifecycle`）。
+- 剖面存檔延遲 400 ms 合併。離頁時用 `flushAll()`，先讓 `psaveNow()` 提交連動剖面，再由 `ssaveNow(undefined, true)` 處理獨立剖面。即使前者失敗，後者仍要嘗試。
+- 使用者確認覆蓋後，`pforce` 與 `sforce` 會用先前看到的原文字串再次比對。遇到新改動要再問，遇到新版格式要保留原檔。寫入成功才更新修訂號與成功提示。
+- 冷氣包樑寫入失敗時保留 `awDraft`，畫面和帶入立面的尺寸都讀這份。草稿只在記憶體，重整前應重試或記下尺寸。衝突時按「載入另一份」必須先完整讀到另一份資料才能丟棄草稿。
+- 剖面上限為 `SECTION_ITEM_LIMIT`（2,000 件）。匯入前在 `pimport` 檢查原始件數，獨立及連動剖面超量都保留現有專案。本機舊檔復原仍由 `scheck` 盡量救回可讀資料。
 - 存之前比對 localStorage 裡的字串跟自己上次讀到的（`sRaw`）。不一樣就表示別的分頁存過，跳出「載入那份／用這份蓋過去」。
 - 監聽 `storage` 事件：別的分頁存了，這頁沒有未存的東西就直接換成那份。
 
@@ -589,7 +587,7 @@ function elDom() { … }  function elOpen() { … }  function elClose() { … } 
 /* GZ-MOBILE:END elevation */
 ```
 
-- 檔案開頭的總覽註解要加一行這個區段（`elevation: 立面圖：畫線套角材`）。
+- 在 `src/gouzuo-mobile/sections.json` 登記新檔，位置決定初始化順序。總覽由區塊起始註解自動產生。
 - `GZ-MOBILE:START/END` 和 `/* ---------- xxx ---------- */` 是測試用來切程式的記號，**不要改名**。
 
 ### 2. 計算函式的慣例
@@ -613,7 +611,8 @@ function elDivide(segs, i, dir, span, parts, o) {
 ### 3. 畫面的慣例
 
 ```js
-function elOpen() {
+function elOpen() { switchPage('elev'); }
+function elShow() {
   const r = elDom(); if (!el) el = { ...elLoad(), sel: -1, U: [], R: [], pts: new Map(), g: null };
   if (sheet.style.display === 'flex') closeSheet(true); closeMenu(true); toastOff();   // 先收好別的東西
   el.on = true; app.classList.add('pg-elev'); syncInert(); elDraw(true);
@@ -632,8 +631,8 @@ function elClose() { el.on = false; app.classList.remove('pg-elev'); syncInert()
 | 地方 | 要做的事 |
 | --- | --- |
 | 全部工具 `openGlobalTools` | 加入口 `['elev', '立面圖', elOpen]` |
-| 換圖鍵 `pagePick` | 加選項 |
-| 窄螢幕選單 `PAGE_ITEM` | 加 `data-qa`；**這一行必須保持單行**（測試逐行讀） |
+| 換圖鍵 `pagePick` | 加選項。由 `core/page-switch.js` 的 `switchPage` 統一切換，保留底圖記憶，測試 `#plan`、`#sec`、`#elev` 和無錨點網址 |
+| 窄螢幕選單 `PAGE_ITEM` | 加 `data-qa`，用 `global-tools` 和 `navigation` 測試驗證 |
 | `syncInert` | 這頁開著時工具列、其他畫布 `inert` |
 | `keydown` | `if (app.classList.contains('pg-elev')) return elKey(e);` |
 | 深連結 | `hashchange` 和啟動時認得 `#elev` |
@@ -663,6 +662,8 @@ function elClose() { el.on = false; app.classList.remove('pg-elev'); syncInert()
 ## 十、測試與驗收
 
 ### 1. 單元測試：把出貨的程式切出來跑
+
+測試前先重建。從 `tests/gouzuo-mobile-source.cjs` 取 `shipped`、`constant`、`planGeometry` 等共用工具。輪廓操作用 `tests/gouzuo-mobile-outline-fixture.cjs`，避免從別支測試的標題或行號擷取程式。
 
 不另外寫一份「測試用」的程式，直接讀出貨的 HTML，用區段記號切出來，在 `vm` 裡執行：
 
@@ -722,12 +723,13 @@ async 'elevation'(phone, ok) {
 完整步驟在 [CLAUDE.md](../CLAUDE.md)。手機版升版用：
 
 ```bash
-node scripts/bump-gouzuo-mobile.mjs 2.16.4
+node scripts/bump-gouzuo-mobile.mjs 2.16.5  # 例，依目前版號調整
+node scripts/build-gouzuo-mobile.mjs --check
 ```
 
 它會改這些地方，並重新產生首頁：
 - `public/apps/gouzuo/mobile/release.json`
-- 手機版 `index.html` 的 title、meta、`APP_VERSION`、`APP_UPDATED_AT`
+- 從 `src/gouzuo-mobile/` 重建整份手機版 `index.html`，含 title、meta、`APP_VERSION`、`APP_UPDATED_AT`
 - `tools.json` 的「手機新介面 vX」
 
 版號規則：

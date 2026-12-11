@@ -1,18 +1,12 @@
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
+const { calculation, constant } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-const geometryStart = '/* ---------- 剖面線幾何 ---------- */', geometryEnd = '/* ---------- 剖面線幾何結束 ---------- */';
-const start = '/* ---------- 材料深度與用料：純計算 ---------- */', end = '/* ---------- 材料深度與用料：純計算結束 ---------- */';
-const geometry = html.slice(html.indexOf(geometryStart), html.indexOf(geometryEnd) + geometryEnd.length);
-const numbers = html.match(/^const pnum = [^\n]+/m)[0];
-const source = process.env.GOUZUO_MATERIAL_DEPTH_SNIPPET ? fs.readFileSync(process.env.GOUZUO_MATERIAL_DEPTH_SNIPPET, 'utf8') : html.slice(html.indexOf(start), html.indexOf(end) + end.length);
-assert(geometry.startsWith(geometryStart) && geometry.includes(geometryEnd), 'the shipped section geometry must be loaded');
-assert(source.startsWith(start) && source.includes(end), 'the shipped material-depth calculation must be loaded');
+const geometry = calculation('剖面線幾何');
+const numbers = constant('pnum');
+const source = calculation('材料深度與用料：純計算', process.env.GOUZUO_MATERIAL_DEPTH_SNIPPET);
 const api = vm.runInNewContext(numbers + '\n' + geometry + '\n' + source + '\n({ scCreate, scGeometry, sdProfile, sdResolve, sdValidate, sdDefaultSize, sdBill });');
 const plain = x => JSON.parse(JSON.stringify(x));
 const near = (a, b, eps = 1e-7) => assert(Math.abs(a - b) <= eps, `${a} differs from ${b}`);
@@ -102,6 +96,23 @@ test('materials flush to either section side have real depth, while overflow sta
     assert.match(q.error, /超出剖面寬度/); assert.deepEqual(it, before);
     const b = bill([it], { room: r, cut: c }); assert.equal(b.errorCount, 1); assert.equal(b.totals.lengthM, 0); assert.equal(b.groups[0].count, 1);
   }
+});
+
+test('同一張料單只算一次剖面幾何，房間修改後重新計算', () => {
+  const measured = vm.runInNewContext(numbers + '\n' + geometry + '\n' + source + `
+    const compute = scGeometry; let n = 0;
+    scGeometry = (...args) => { n++; return compute(...args); };
+    ({ sdBill, count: () => n })`);
+  const r = rect(), ctx = { room: r, cut: cut(r, [1000, 1500]) };
+  const pieces = Array.from({ length: 100 }, (_, i) => timber({ id: i + 1, x: i * 30,
+    ...(i % 2 ? { depth: { mode: 'range', start: 100, end: 1600 } } : {}) }));
+  const first = plain(measured.sdBill(pieces, ctx));
+  assert.equal(measured.count(), 1);
+  assert.equal(first.totals.lengthM, 250);
+  r.pts[2][1] = r.pts[3][1] = 6000;
+  const second = plain(measured.sdBill(pieces, ctx));
+  assert.equal(measured.count(), 2);
+  assert.equal(second.totals.lengthM, 300);
 });
 
 test('custom range preserves explicit start and end, using only their difference as material length', () => {

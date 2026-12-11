@@ -67,7 +67,7 @@ function fixture(rooms = [room(), room(2, 5000)]) {
   vm.runInContext(`const proom=id=>plan.rooms.find(r=>r.id===id);
     ${geometry}
     ${['pA', 'pMeasurePending', 'scEligible', 'scGet', 'scSelected', 'scName', 'slLabel', 'scStart', 'scPlace', 'scAction', 'pAct',
-      'pMenuContent', 'openPlanMenu', 'openMenu', 'switchPage', 'pKey'].map(shipped).join('\n')}`, context);
+      'pMenuContent', 'openPlanMenu', 'openMenu', 'linkedPage', 'switchBasePage', 'switchPage', 'pKey'].map(shipped).join('\n')}`, context);
   const run = source => vm.runInContext(source, context), get = source => plain(run(source));
   const state = () => get('({plan,items,lines,env,H,nextId,undoStack,redoStack})');
   function click(label) {

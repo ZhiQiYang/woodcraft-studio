@@ -1,0 +1,737 @@
+/* 方向：實物。材料畫得像剖開的真材料，按鍵有厚度、按得下去；黃色捲尺片只給尺寸，藍色只給選取，綠色是主要動作 */
+:root{
+  --ink:#2a2622; --ink2:#4d463e; --ink3:#6b645b; --paper:#e3dfd7; --tray:#ece8e0; --tray-edge:#bfb9ad; --key-edge:#cbc5ba; --hair:rgba(42,38,34,.16);
+  --select:#1f5fe0; --select-deep:#133f99; --select-soft:#dfe9ff; --measure-edge:#8a6a00; --danger:#b3261a;
+  --go:linear-gradient(180deg,#34735f,#235243); --go-edge:#12332a; --cut:#33302b;
+  --key:0 4px 0 var(--key-edge),0 8px 10px -6px rgba(42,38,34,.35);
+  --key-down:0 1px 0 var(--key-edge),0 2px 4px -2px rgba(42,38,34,.3);
+  --float:0 5px 0 var(--tray-edge),0 18px 26px -10px rgba(42,38,34,.5);
+  --ui:system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --num:"Rubik Num","Barlow Semi Condensed",system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--paper);font-family:var(--ui);color:var(--ink);overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+body{display:flex;align-items:center;justify-content:center}
+#app{position:relative;width:100%;height:100%;overflow:hidden;background:var(--paper);user-select:none;-webkit-user-select:none;touch-action:none}
+/* 整個 App 不讓瀏覽器自己縮放頁面（iPhone 的 Safari 不理會 user-scalable=no，手指捏在工具列上就會把整頁放大，上面的天花就再也看不到）。
+   會捲動的地方另外開放：抽屜上下捲、工具列裡的選單左右捲、側邊那一欄上下捲。畫布的雙指縮放是 App 自己做的，不受影響 */
+#sheet .sb{touch-action:pan-y}
+#menu{touch-action:pan-x}
+#app.ls #menu,#menu.col{touch-action:pan-y}
+/* 電腦（滑鼠）上預覽：手機外框。觸控的平板（iPad）用整個螢幕（#app.tab） */
+@media (min-width:520px) and (min-height:560px){#app:not(.tab){width:390px;height:min(100%,844px);border-radius:22px;box-shadow:0 0 0 1px var(--hair),0 30px 60px -20px rgba(42,38,34,.5)}}
+#cv{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;display:block}
+#cv text{font-family:var(--ui)}
+#ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#ov>*{pointer-events:auto}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--select);outline-offset:2px}
+@keyframes pop{from{opacity:0;transform:scale(.86) translateY(10px)}to{opacity:1;transform:none}}
+@keyframes rise{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
+.tag{position:absolute;padding:3px 10px;border-radius:6px;background:var(--select);color:#fff;font-size:13px;line-height:20px;font-weight:700;letter-spacing:.02em;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 var(--select-deep),0 8px 8px -4px rgba(19,63,153,.5)}
+/* 尺寸數字：照施工圖寫在尺寸線上、順著尺寸線的方向（直的尺寸就直著寫）。只有一小塊淡黃底表示可以點，沒有框、沒有陰影 */
+.chip{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 5px;border:2px solid var(--measure-edge);border-radius:3px;background:#ffe680;color:#1d1a12;font-family:var(--num);font-size:16px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip.v{transform:translate(-50%,-50%) rotate(-90deg)}
+.chip::after{content:"";position:absolute;top:-11px;right:-8px;bottom:-11px;left:-8px}
+.chip[data-f]{min-width:28px}
+/* 偽元素以邊框內緣定位：多留 2px 邊框，實際向外擴 8×11，最小觸控範圍 44×44。 */
+.chip[data-f]::after{top:-13px;right:-10px;bottom:-13px;left:-10px}
+.chip{touch-action:none}  /* 從數字上開始拖：交給畫布處理，不讓瀏覽器拿去捲動 */
+.chip small{font-family:var(--ui);font-size:12px;font-weight:700;margin-right:4px;color:#4a3b00}
+.chip:active{background:var(--ink);color:#ffe680}
+.chip:active small{color:#ffe680}
+.tag.big{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:44px;padding:6px 12px 7px;border:0;font-size:15px;line-height:20px;pointer-events:auto;text-align:left}
+.tag.big small{font-size:12px;line-height:16px;font-weight:600;opacity:.9}
+.tag.big:active{transform:translateY(3px);box-shadow:0 0 0 var(--select-deep)}
+.pin{position:absolute;transform:translate(0,-50%);display:flex;align-items:center;gap:8px;padding:0;border:0;background:none}
+.pin b{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--go);color:#fff;font-family:var(--num);font-size:23px;font-weight:600;box-shadow:0 4px 0 var(--go-edge),0 10px 12px -6px rgba(18,51,42,.6),inset 0 1px 0 rgba(255,255,255,.3)}
+.pin span{padding:7px 11px;border-radius:10px;background:#fff;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:var(--key)}
+.pin:active b{transform:translateY(3px);box-shadow:0 1px 0 var(--go-edge)}
+.pin.lft{transform:translate(-100%,-50%);flex-direction:row-reverse}
+#ball{position:relative;flex:none;z-index:1;width:56px;height:52px;padding:0;border:0;background:none;display:block;touch-action:none;transition:transform .07s}
+/* 懸浮鈕＝木工手提工具盒：圓木提把、夾板前板、綠色名牌寫「工具」 */
+#ball svg{display:block;width:56px;height:52px;overflow:visible;filter:drop-shadow(0 3px 0 #2b1a0d) drop-shadow(0 8px 7px rgba(43,26,13,.42));transition:filter .07s}
+#ball:active{transform:translateY(2px)}
+#ball:active svg{filter:drop-shadow(0 1px 0 #2b1a0d) drop-shadow(0 3px 3px rgba(43,26,13,.4))}
+/* 看材料、看牆面、看全部：一排小鍵排在工具盒旁邊（橫的，貼著地板那一帶，少擋房間），跟著工具盒走；一下就到，不用開選單 */
+/* 底部固定的工具列：復原、重做｜看材料、看牆面、看全部｜工具盒。畫布只用到它上面，不會被它蓋住 */
+#dock{position:absolute;z-index:32;left:0;right:0;bottom:0;display:flex;align-items:center;gap:5px;padding:5px 8px calc(5px + env(safe-area-inset-bottom,0px));background:var(--tray);box-shadow:0 -1px 0 #d3cbbd,inset 0 1px 0 #fff}
+#dock .grp{display:flex;gap:5px;min-width:0}
+/* 直放：鍵平分剩下的寬度（42～52），群組照鍵數分；工具盒在最右邊，選單在它左邊（選單在 DOM 裡排在工具盒後面，Tab 從工具盒進選單） */
+#app:not(.ls) #dock .grp{flex:var(--n,1) 1 0}
+#dock .hist{padding-right:7px;border-right:1.5px solid #d3cbbd}
+#views{justify-content:flex-end}
+#app:not(.ls) #dock #menu{order:1}
+#app:not(.ls) #dock #ball{order:2}
+#dock .grp button:disabled{opacity:.38;box-shadow:none;background:#f4f0e9}
+#app.ls #dock{left:auto;top:0;width:66px;flex-direction:column;justify-content:flex-start;gap:7px;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px));box-shadow:-1px 0 0 #d3cbbd,inset 1px 0 0 #fff}
+#app.ls #dock .grp{flex-direction:column;gap:5px}
+#app.ls #dock .hist{order:3;padding:7px 0 0;border-right:0;border-top:1.5px solid #d3cbbd}
+#app.ls #views{flex:none;order:2}
+#app.ls #ball{order:1;margin-bottom:2px}
+#views button,#dock .hist button,#pkeys button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:1 1 0;min-width:42px;max-width:52px;height:42px;padding:0;border:0;border-radius:12px;background:#fff;color:var(--ink);box-shadow:var(--key);font-size:12px;line-height:14px;font-weight:700;letter-spacing:0;white-space:nowrap;transition:transform .06s,box-shadow .06s}
+#app.ls #dock .grp{flex:none}
+#app.ls #dock .grp button,#app.ls #vPage{flex:none;width:52px;min-width:0;max-width:none;height:40px}
+#views button:active,#dock .hist button:active,#pkeys button:active{transform:translateY(3px);box-shadow:var(--key-down)}
+#views button svg,#dock .hist button svg,#pkeys button svg{width:19px;height:19px;stroke-width:2.2}
+/* 拿出工具列、放在畫面邊上。自己一層（will-change）：工具盒帶著陰影（filter）移動時，iPhone 的 Safari 只重畫盒子本身那一塊，
+   陰影凸出去的邊緣留在原地變成一條一條的殘影。獨立成一層以後，底下的畫布不會被畫到，移動只是搬動這一層 */
+#ball.float{position:absolute;z-index:33;will-change:transform;filter:drop-shadow(0 3px 0 #2b1a0d) drop-shadow(0 8px 7px rgba(43,26,13,.42));transition:transform .07s,filter .07s}
+#ball.float svg{filter:none}  /* 陰影改掛在這一層自己身上（不掛在裡面的圖上），這一層的範圍才會把陰影算進去 */
+#ball.float:active{filter:drop-shadow(0 1px 0 #2b1a0d) drop-shadow(0 3px 3px rgba(43,26,13,.4))}
+#ball.drag{opacity:.9;transform:scale(1.08);transition:none}
+#dock.drop{outline:3px dashed var(--select);outline-offset:-5px}  /* 拖著工具盒經過工具列：放開就收回去 */
+#ball.snap{transition:left .22s cubic-bezier(.3,1.4,.5,1),top .22s cubic-bezier(.3,1.4,.5,1)}
+/* 換圖鍵：一顆鍵，上面是現在這頁（剖面／平面），下面「換圖 ›」；點了選剖面、平面、立面。前面一條細線跟看圖的鍵分開 */
+#vPage{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:42px;max-width:52px;height:42px;margin-left:3px;padding:0;border:0;border-radius:12px;background:#fff;box-shadow:var(--key);color:var(--ink);letter-spacing:0;white-space:nowrap;transition:transform .06s,box-shadow .06s}
+#vPage b{font:700 13px/15px var(--ui)}
+#vPage small{font:700 12px/14px var(--ui);color:var(--ink2)}
+#vPage::before{content:"";position:absolute;left:-6.5px;top:7px;bottom:7px;border-left:1.5px solid #d3cbbd}
+#vPage:active{transform:translateY(3px);box-shadow:var(--key-down)}
+#dock.mopen #vPage{display:none}
+#app.ls #vPage{margin:auto 0 0;order:4}
+#app.ls #vPage::before{left:6px;right:6px;top:-5px;bottom:auto;border-left:0;border-top:1.5px solid #d3cbbd}
+#dock #pkeys{display:none;flex:1 1 auto;justify-content:flex-end}
+#app.pg-plan #dock:not(.mopen) #pkeys{display:flex}
+#app.pg-plan #views{display:none}
+#pkeys button.go{background:var(--go);color:#fff;box-shadow:0 3px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
+#pkeys button.go svg{stroke-width:2.6}
+#pkeys button.dan{color:var(--danger)}
+/* 窄手機（375、360，工具盒在工具列裡）：間距少 1 */
+#app.nar #dock{gap:4px}
+#app.nar #dock .grp{gap:4px}
+#app.nar #dock .hist{padding-right:6px}
+#app.nar #vPage::before{left:-5.5px}
+/* 超窄（Safari 字放大到 150% 以上，#app 不到 300 寬）：鍵只留圖示、40 寬；看牆面、看全部、換頁鍵收進工具盒選單 */
+#app.uN #dock{gap:4px;padding-left:6px;padding-right:6px}
+#app.uN #dock .grp button{min-width:40px;max-width:40px}
+#app.uN #dock .grp button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#app.uN #vHome,#app.uN #vAll,#app.uN #pkeys button:nth-child(n+2){display:none}
+#app.uN #views{min-width:0}
+#app.uN:not(.ls) #dock .grp{flex:none}
+#app.uN:not(.ls) #views,#app.uN:not(.ls) #pkeys{flex:1 1 auto}
+/* 橫放：換頁鍵在右邊那條的最下面 */
+#app.ls #pkeys{flex:none;order:2}
+#app.ls.lsT #dock{gap:4px;padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom,0px))}
+#app.ls.lsT #dock .grp{gap:4px}
+#app.ls.lsT #dock .hist{padding-top:4px}
+#app.ls.lsT #ball{margin-bottom:0}
+#app.pgN #vPage{display:none}
+/* 橫放很矮（<300）：右邊那條少一格，改在選單裡 */
+#app.ls.lsU #vAll,#app.ls.lsU #pkeys button:nth-child(n+3){display:none}
+/* 橫放太矮：選單多了「平面圖／剖面圖」那一格，鍵之間不留空，六格（每格 40）剛好放得下。材料列照樣留 4px */
+#app.ls.lsN #menu:not(.mats){gap:0;padding-bottom:1px}
+#hint{position:absolute;z-index:29;max-width:200px;padding:9px 13px;border-radius:12px;background:var(--ink);color:#fff;font-size:15px;line-height:22px;font-weight:600;box-shadow:0 4px 0 #0f0d0b,0 14px 18px -8px rgba(42,38,34,.6);pointer-events:none}
+#oldios{position:fixed;top:0;right:0;bottom:0;left:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:32px 24px;background:#f3f1ec;color:#1d1a12;font-size:19px;line-height:1.6;font-weight:700;text-align:center}
+#scrim{position:absolute;top:0;right:0;bottom:0;left:0;z-index:20;background:transparent;display:none}  /* 選單開著時點畫布＝收起選單；不調暗，畫布照樣看得清楚 */
+/* 選單＝工具盤：一格一顆按鍵 */
+/* 工具盒選單：就在工具列裡展開（暫時換掉復原和視角那幾個鍵），不蓋畫布；放不下就左右滑，右邊淡出表示還有 */
+#menu{display:none;flex:1 1 auto;min-width:0;align-items:center;gap:4px;padding:3px 1px 5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior:contain;animation:mslide .16s ease-out}
+#menu::-webkit-scrollbar{display:none}
+#menu.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent)}
+#dock.mopen .grp{display:none}
+#dock.mopen #menu{display:flex}
+/* 選到材料自己展開的那一份：復原、重做留著（拖錯了馬上按得到），選單排在它們後面 */
+#app #dock.mopen.am .grp.hist{display:flex;flex:none}
+/* 工具盒拿出來放在畫面邊上：選單就在它那一欄（自動對齊時讓出來的空白）往下或往上展開 */
+#menu.col{display:flex;position:absolute;z-index:33;flex-direction:column;width:64px;padding:4px;border-radius:16px;background:var(--tray);box-shadow:0 4px 0 var(--tray-edge),0 14px 20px -10px rgba(42,38,34,.5),inset 0 1px 0 #fff;overflow-x:hidden;overflow-y:auto;animation-name:mslideL}
+#menu.col.up{animation-name:mslideU}
+#menu.col.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}
+/* 材料列：在選單的位置排材料 */
+#app #menu .tile{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;width:48px;min-width:0;height:44px;padding:0 0 2px;border-radius:12px;text-align:center}
+#app #menu .tile i{display:flex;align-items:flex-end;justify-content:center;align-self:stretch;height:19px;margin:0 0 1px;padding:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+#app #menu .tile i svg{transform:none}
+#app #menu .tile b,#app #menu .tile em{display:block;align-self:stretch;width:auto;margin:0;text-align:center;font-size:12px;line-height:13px;white-space:nowrap;letter-spacing:0}
+#app #menu .tile em{font-size:12px;line-height:13px}
+/* 板子方向：一顆切換鍵「方向／直的」，點一下換成橫的；左邊的小木板跟著轉 */
+#menu button.mdir{flex:none;flex-direction:row;gap:5px;min-width:48px;height:44px;padding:0 6px;background:#fff;color:var(--ink)}
+#menu .mdir i{flex:none;display:block;background:#c99a5b;border:1.5px solid #86562a}
+#menu .mdir span{display:flex;flex-direction:column;align-items:flex-start;gap:0}
+#menu .mdir span small{font-size:12px;line-height:14px;font-weight:700;color:var(--ink2)}
+#menu .mdir span b{font-size:13px;line-height:15px;font-weight:800}
+#app.ls #menu .tile,#app #menu.col .tile{width:56px;height:58px;padding-bottom:3px}
+#app.ls #menu .tile i,#app #menu.col .tile i{height:26px;margin-bottom:3px}
+#app.ls #menu button.mdir,#menu.col button.mdir{flex-direction:row;width:56px;height:44px;padding:0 4px}
+#app.ls #menu .tile{height:47px;padding-bottom:2px}#app.ls #menu .tile i{height:19px;margin-bottom:2px}#app.ls #menu button.mdir{height:40px}  /* 橫放的右側那一條：方向鍵加五種材料剛好排得下（667×375 也是） */
+#menu.col.mats{width:68px}
+@keyframes mslideU{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+#menu button,#menu a.mfull{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:48px;height:42px;padding:0 2px;border:0;border-radius:12px;background:#fff;color:var(--ink);box-shadow:var(--key);font-size:12px;line-height:14px;font-weight:700;white-space:nowrap;text-decoration:none;transition:transform .06s,box-shadow .06s}
+#menu button:active,#menu a.mfull:active{transform:translateY(3px);box-shadow:var(--key-down)}
+#menu button svg{flex:none;width:19px;height:19px;stroke-width:2.2}
+#menu button.pri{min-width:52px;background:var(--go);color:#fff;box-shadow:0 3px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
+#menu button.pri svg{stroke-width:2.6}
+#menu button.pri:active{box-shadow:0 1px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
+#menu button.dan{color:var(--danger)}
+#menu button:disabled,#menu button[aria-disabled="true"]{opacity:.45}
+/* 全局入口留在操作列開頭；滑到材料後面的動作時仍然按得到。橫放、懸浮欄則留在頂部。 */
+#menu button.global-tools{position:sticky;left:0;z-index:2;min-width:60px;background:var(--select-soft);color:var(--select)}
+/* 窄螢幕選著材料時，這一排只剩不到兩格寬（左邊留著復原／重做，右邊是清空畫布）。「全部工具」再釘住會把其他動作全蓋掉，改成跟著一起捲。 */
+@media (max-width:359px){#dock.am #menu button.global-tools{position:static}}
+#app.ls #menu button.global-tools,#menu.col button.global-tools{left:auto;top:0;min-width:0}
+#menu a.mfull{gap:0;padding:0 4px;color:var(--ink);line-height:13px}
+#menu a.mfull small{font-size:12px;line-height:13px;font-weight:600;color:var(--ink2)}
+#app.ls #menu a.mfull small,#menu.col a.mfull small{line-height:12px}#app.ls #menu a.mfull small.mupd,#menu.col a.mfull small.mupd{letter-spacing:-.6px;white-space:nowrap}
+#app.ls #menu a.mfull,#menu.col a.mfull{overflow:hidden}
+@keyframes mslide{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+svg.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#bar{position:absolute;z-index:34;left:8px;right:8px;bottom:calc(4px + env(safe-area-inset-bottom,0px));display:none;align-items:center;gap:8px;padding:9px 9px 11px 16px;border-radius:20px;background:var(--tray);box-shadow:var(--float),inset 0 1px 0 #fff;font-size:15px;line-height:20px;font-weight:700}
+#bar span{flex:1 1 0;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:#fff;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:var(--key);transition:transform .06s,box-shadow .06s}
+.btn:active{transform:translateY(3px);box-shadow:var(--key-down)}
+.btn.pri{background:var(--go);color:#fff;box-shadow:0 4px 0 var(--go-edge),0 10px 12px -6px rgba(18,51,42,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn.pri:active{box-shadow:0 1px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn[aria-pressed="true"]{transform:translateY(3px);background:var(--select-soft);color:var(--select);box-shadow:0 1px 0 var(--select),inset 0 2px 4px rgba(19,63,153,.25)}
+.btn:disabled{opacity:.45}
+/* 危險的動作（清空）：紅底白字。綠色只給主要動作 */
+.btn.dan{background:var(--danger);color:#fff;box-shadow:0 4px 0 #6e1710,0 10px 12px -6px rgba(110,23,16,.5),inset 0 1px 0 rgba(255,255,255,.2)}
+.btn.dan:active{box-shadow:0 1px 0 #6e1710,inset 0 1px 0 rgba(255,255,255,.2)}
+/* 字多、鍵多的確認條：字一行，鍵排在下面 */
+#bar.wrap{flex-wrap:wrap}
+#bar.wrap span{flex:1 1 100%}
+#bar.wrap .btn{flex:1 1 auto}
+#toast{position:absolute;z-index:26;left:12px;right:12px;margin:0 auto;width:fit-content;top:calc(12px + env(safe-area-inset-top,0px) + var(--nh,0px));display:none;align-items:center;gap:10px;padding:6px 6px 6px 16px;border-radius:14px;background:var(--ink);color:#fff;font-size:15px;line-height:20px;font-weight:600;box-shadow:0 4px 0 #0f0d0b,0 14px 18px -8px rgba(42,38,34,.6);animation:pop .16s cubic-bezier(.2,1.25,.4,1)}
+/* 上面那一排：一直留著的提醒（沒存到、另一個分頁改過、比較新的版本、LINE），不擋工具盒 */
+#notes{position:absolute;z-index:30;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));display:none;flex-direction:column;align-items:stretch;gap:6px;pointer-events:none}
+#notes>*{pointer-events:auto}
+#app.ls #notes{right:74px}
+#notes .nb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:16px;background:#fff6d1;box-shadow:0 0 0 2px var(--measure-edge),0 10px 18px -10px rgba(42,38,34,.5);font-size:15px;line-height:20px;font-weight:700;color:var(--ink)}
+#notes .nb span{flex:1 1 170px;min-width:0}
+#notes .nb .btn{min-height:40px;padding:0 12px}
+#notes a.btn{text-decoration:none;color:var(--ink)}
+#notes .sv-bad{align-self:flex-start;min-height:40px;padding:0 14px;border:0;border-radius:12px;background:var(--danger);color:#fff;font-size:15px;font-weight:800;box-shadow:0 3px 0 #6e1710}
+#notes .sv-bad:active{transform:translateY(2px);box-shadow:none}
+/* 存不進去的時候，換頁鍵角上一顆紅點 */
+#vPage{position:relative}
+#app.sfail #vPage::after{content:"";position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px #fff}
+/* 存檔抽屜 */
+.sv-note{margin:0;padding:10px 12px;border-radius:12px;background:#fff6d1;font-size:14px;line-height:20px;font-weight:600;color:var(--ink2)}
+.sv-note.sv-err{background:var(--danger);color:#fff;font-weight:700}
+.sv-h{margin:4px 0 -6px;font-size:15px;line-height:20px;font-weight:800;color:var(--ink3)}
+.sv-row{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:16px;background:#fff;box-shadow:var(--key)}
+.sv-row span{display:flex;flex-direction:column;flex:1 1 auto;min-width:0}
+.sv-row b{font-size:15px;line-height:20px}
+.sv-row small{font-size:13px;line-height:17px;font-weight:600;color:var(--ink3)}
+.sv-row .btn{flex:none;min-height:44px;padding:0 12px}
+#sheet.full{top:0;max-height:none;border-radius:0}
+#sheet.full .sb{flex:1 1 auto;min-height:0}
+#app.ls #sheet.full{left:0;width:auto;border-radius:0}
+.sv-two{display:flex;gap:8px}.sv-two .btn{flex:1 1 0;min-height:48px}
+#svtx{flex:1 1 auto;width:100%;min-height:40vh;padding:10px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:16px/1.4 var(--num);resize:none;touch-action:pan-y;user-select:text;-webkit-user-select:text}
+#toast button{min-height:40px;padding:0 12px;border:0;border-radius:9px;background:rgba(255,255,255,.16);color:#fff;font-size:15px;font-weight:700;white-space:nowrap}
+#sheet{position:absolute;z-index:40;left:0;right:0;bottom:0;display:none;flex-direction:column;max-height:88%;border-radius:28px 28px 0 0;background:var(--tray);box-shadow:0 -6px 0 var(--tray-edge),0 -24px 40px -14px rgba(42,38,34,.5),inset 0 1px 0 #fff;animation:rise .2s cubic-bezier(.2,1.1,.4,1)}
+#sheet .sh{display:flex;align-items:center;min-height:62px;padding:4px 12px 0 22px}
+#sheet .sh h2{margin:0 auto 0 0;font-size:21px;line-height:28px;font-weight:800;text-wrap:balance}
+#sheet .sh button{width:44px;height:44px;border:0;border-radius:14px;background:#fff;display:grid;place-items:center;box-shadow:var(--key);transition:transform .06s,box-shadow .06s}
+#sheet .sh button svg{width:22px;height:22px;stroke-width:2.4}
+#sheet .sh button:active{transform:translateY(3px);box-shadow:var(--key-down)}
+#sheet .sb{display:flex;flex-direction:column;gap:14px;padding:6px 16px calc(22px + env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain}
+/* 抽屜裡的東西不被擠扁：放不下就讓抽屜自己上下捲（橫放時尤其） */
+#sheet .sb>*{flex-shrink:0}
+/* 全部工具：一組一個小標題，一排三格（圖示在上、名稱在下）；最後一排是清空和完整版 */
+#sheet .global-grid{display:flex;flex-direction:column;gap:6px}
+#sheet .global-grid h3{margin:6px 2px 0;font-size:13px;line-height:18px;font-weight:800;color:var(--ink2)}
+#sheet .global-grid h3:first-child{margin-top:0}
+#sheet .global-grid .gg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#sheet .global-grid .gg.end{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+#sheet .global-grid .btn{flex-direction:column;gap:3px;min-width:0;min-height:58px;padding:6px 2px;font-size:14px;line-height:17px;white-space:normal;text-align:center;text-decoration:none;color:var(--ink)}
+#sheet .global-grid .gg.end .btn{flex-direction:row;gap:6px;min-height:48px;font-size:15px}
+#sheet .global-grid .btn.go{background:var(--go);color:#fff;box-shadow:0 3px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
+#sheet .global-grid .btn.dan{color:#fff}
+#sheet .global-grid .btn svg{flex:none;width:20px;height:20px}
+#sheet .global-grid small{display:block;font-size:12px;line-height:16px;font-weight:600;color:var(--ink2)}
+#app.uN #sheet .global-grid .gg{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* 現場的東西：四張圖卡，一看就知道能加什麼 */
+#sheet .site-note{margin:0 2px;font-size:14px;line-height:20px;font-weight:600;color:var(--ink2)}
+#sheet .site-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#sheet .site-grid .btn{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;min-width:0;min-height:0;padding:10px 12px 12px;border-radius:16px;white-space:normal;text-align:left}
+#sheet .site-grid .btn svg{flex:none;width:68px;height:52px;margin-bottom:4px}
+#sheet .site-grid .btn b{display:flex;align-items:center;gap:4px;font-size:18px;line-height:24px;font-weight:800}
+#sheet .site-grid .btn b svg{width:18px;height:18px;margin:0;stroke-width:2.8;color:#235243}
+#sheet .site-grid .btn small{font-size:13px;line-height:18px;font-weight:600;color:var(--ink2)}
+/* 橫放的側欄、特別窄的螢幕：一張一列（圖在左、字在右），四張一次看得到 */
+#app.ls #sheet .site-grid,#app.uN #sheet .site-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+#app.ls #sheet .site-grid .btn,#app.uN #sheet .site-grid .btn{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;row-gap:0;padding:5px 12px 6px}
+#app.ls #sheet .site-grid .btn svg,#app.uN #sheet .site-grid .btn svg{grid-row:1 / 3;width:47px;height:36px;margin:0}
+#app.ls #sheet .site-grid .btn b,#app.uN #sheet .site-grid .btn b{font-size:16px;line-height:21px}
+#app.ls #sheet .site-grid .btn b svg,#app.uN #sheet .site-grid .btn b svg{grid-row:auto;width:16px;height:16px}
+/* 冷氣包樑：自己一頁。上面三組數字，下面正面圖、側面圖、料單 */
+#sheet .site-grid .btn[data-wrap]{grid-column:1 / -1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;row-gap:0;padding:7px 12px 9px}
+#sheet .site-grid .btn[data-wrap] svg{grid-row:1 / 3;width:47px;height:36px;margin:0}
+#sheet .site-grid .btn[data-wrap] b svg{grid-row:auto;width:18px;height:18px}
+#app.shortH:not(.ls):not(.uN) #sheet .site-grid{gap:8px}
+#app.shortH:not(.ls):not(.uN) #sheet .site-grid .btn:not([data-wrap])>svg{width:52px;height:40px}
+#sheet.aw .sb{gap:10px}
+#sheet.aw h3{margin:6px 2px 0;font-size:15px;line-height:20px;font-weight:800;color:var(--ink2)}
+.aw-in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.aw-in.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.aw-in .btn.dim{flex-direction:column;align-items:flex-start;gap:2px;min-width:0;min-height:62px;padding:8px 10px;border-radius:14px;font-family:var(--num);font-size:24px;line-height:28px;font-weight:600;font-variant-numeric:tabular-nums;white-space:normal;text-align:left}
+.aw-in .btn.dim small{font-size:13px;line-height:17px}
+.aw-in .btn.dim[data-aw-from]{font-family:var(--ui);font-size:20px;font-weight:800}
+.aw-msg{padding:8px 12px;border:1px solid #e2cf9a;border-radius:12px;background:#fff6dd;color:#6b4300}
+.aw-msg.bad{border-color:#ddb8ac;background:#fff1ec;color:#a7241c}
+.aw-msg p{margin:2px 0;font-size:14px;line-height:21px;font-weight:700}
+.aw-fig{margin:0;padding:8px;border:1px solid var(--hair);border-radius:14px;background:#fbf9f4}
+.aw-fig svg{display:block;width:100%;height:auto;max-width:640px;margin:0 auto}
+.aw-fig figcaption{margin-top:6px;font-size:13px;line-height:19px;font-weight:600;color:var(--ink2)}
+.aw-fig rect,.aw-fig path{vector-effect:non-scaling-stroke;stroke-width:1}
+.aw-fig text{font-family:var(--num);font-weight:600;fill:var(--ink)}
+.aw-fig .mid{text-anchor:middle}
+.aw-fig .hl{fill:#a7241c}
+.aw-fig .rc{fill:none;stroke:#2a2622;stroke-width:3}
+.aw-fig .rcf{fill:#c9c3b6;stroke:#2a2622;stroke-width:1.5;stroke-linejoin:round}
+.aw-fig .bd{fill:#f6f3ec;stroke:#8d9189}
+.aw-fig .st{fill:#ecd9b4;stroke:#6f5328}
+.aw-fig .st.ed{fill:#c99a55}
+.aw-fig .st.bk{fill:#f6ecd8;stroke:#b9a17a;stroke-dasharray:3 3}
+.aw-fig .co{fill:url(#awh);stroke:#5d3f17;stroke-width:1.5}
+.aw-fig .ho{fill:#fff;stroke:#a7241c;stroke-width:1.5;stroke-dasharray:5 3}
+.aw-fig .ca{fill:#5b5650;stroke:#5b5650;stroke-width:.5}
+.aw-fig .dm{fill:none;stroke:#5b5650}
+.aw-fig .jt{fill:none;stroke:#2563a8;stroke-width:1.5;stroke-dasharray:6 4}
+.aw-bill{padding:12px;border:1px solid var(--hair);border-radius:14px;background:#fbf9f4;font-size:14px;line-height:22px;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.aw-bill b{font-weight:800}
+/* 立面圖：自己一整頁，蓋在剖面、平面上面；抽屜和數字鍵盤照樣在它上面 */
+#elv{position:absolute;z-index:36;left:0;top:0;right:0;bottom:0;display:none;flex-direction:column;background:#f3f4f5}
+#app.pg-elev #elv{display:flex}
+#app.pg-elev #toast{z-index:38}
+.el-top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 8px;background:var(--tray);box-shadow:0 1px 0 #d3cbbd}
+.el-top .btn.el-pg{flex:0 1 auto;flex-direction:column;gap:0;margin:0 auto;min-width:0;padding:0 14px;box-shadow:none;background:transparent}
+.el-top .btn.el-pg b{font-size:17px;line-height:21px;font-weight:800}
+.el-top .btn.el-pg small{font-size:12px;line-height:14px;font-weight:700;color:var(--ink2)}
+.el-top .btn{flex:none;min-height:40px;padding:0 12px}
+.el-cvw{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
+#elcv{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+#elcv text{font-family:var(--num);font-size:13px;font-weight:600;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:#f3f4f5;stroke-width:3.5px;stroke-linejoin:round}
+#elcv text.gl{font-family:var(--ui);font-size:12px;fill:var(--ink3);text-anchor:start}
+#elcv text.ts{fill:var(--select)}
+#elcv .gr{fill:none;stroke:#e6e9ec;stroke-width:1}
+#elcv .gr.b{stroke:#d2d7dc}
+#elcv .mb{fill:#ecd9b4;stroke:#6f5328;stroke-width:1}
+#elcv .mb.bad{fill:#f6c9c2;stroke:#a7241c}
+#elcv .ln{fill:none;stroke:#2a2622;stroke-width:1.6;stroke-linecap:round}
+#elcv .ln.sel{stroke:var(--select);stroke-width:3.5}
+#elcv .dm{fill:none;stroke:#5b5650;stroke-width:1}
+#elcv .dms{fill:none;stroke:var(--select);stroke-width:1.4}
+#elcv .lv{fill:none;stroke:var(--select);stroke-width:2.5;stroke-dasharray:7 5}
+#elcv .sn{fill:#fff;stroke:var(--select);stroke-width:2}
+.el-empty{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:10px;max-width:420px;margin:0 auto;padding:16px;border-radius:18px;background:rgba(255,255,255,.95);box-shadow:0 2px 0 #d9dde1,0 14px 24px -14px rgba(0,0,0,.4);pointer-events:none}
+.el-empty.on{display:flex}
+.el-empty p{margin:0;font-size:15px;line-height:23px;font-weight:600;color:var(--ink2)}
+.el-empty .btn{pointer-events:auto;white-space:normal}
+.el-say{flex:none;min-height:54px;padding:6px 12px;border-top:1px solid var(--hair);background:#fbf9f4;font-size:14px;line-height:21px;font-weight:600;color:var(--ink2)}
+.el-bar{flex:none;display:none;gap:6px;padding:8px 8px 4px;overflow-x:auto;background:var(--tray);touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.el-bar.on{display:flex}
+.el-bar .btn{flex:none;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:50px;padding:4px 12px;font-family:var(--num);font-size:19px;line-height:23px;font-weight:600}
+.el-bar .btn small{font-family:var(--ui);font-size:12px;line-height:15px;font-weight:700;color:var(--ink2)}
+.el-bar .btn.one{align-items:center;font-family:var(--ui);font-size:15px;font-weight:700}
+.el-dock{flex:none;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--tray)}
+.el-dock .btn{flex:1 1 0;min-width:0;padding:0 2px;font-size:14px}
+.el-dock .btn.ico{flex:none;width:44px}
+.el-dir{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 橫放：畫布在左邊，說明、選到的線、工具排在右邊一欄，畫布才夠高 */
+#app.ls.pg-elev #elv{display:grid;grid-template-columns:minmax(0,1fr) 236px;grid-template-rows:auto minmax(0,1fr) auto auto}
+#app.ls #elv .el-top{grid-column:1/3;padding-bottom:6px}
+#app.ls #elv .el-cvw{grid-column:1;grid-row:2/5}
+#app.ls #elv .el-say{grid-column:2;grid-row:2;min-height:0;overflow-y:auto;border-top:0;border-left:1px solid var(--hair);touch-action:pan-y}
+#app.ls #elv .el-bar{grid-column:2;grid-row:3;display:none;grid-template-columns:1fr 1fr;padding:6px 6px 2px;overflow:visible}
+#app.ls #elv .el-bar.on{display:grid}
+#app.ls #elv .el-bar .btn{min-height:44px;padding:2px 10px;font-size:17px;line-height:21px}
+#app.ls #elv .el-dock{grid-column:2;grid-row:4;display:grid;grid-template-columns:repeat(3,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+#app.ls #elv .el-dock .btn.ico{width:auto}
+#sheet .sh h2:focus{outline:none}
+#sheet .sh h2:focus-visible{outline:3px solid var(--select);outline-offset:2px;border-radius:6px}
+/* 矮的畫面（高度 ≤ 640）：數字鍵矮一點，確定才不會掉到抽屜外面 */
+#app.shortH:not(.ls) #sheet.kp .keys{gap:8px 10px}
+#app.shortH:not(.ls) #sheet.kp .keys .btn{min-height:46px}
+#app.shortH:not(.ls) #sheet.kp .sb{gap:10px}
+#app.shortH:not(.ls) #sheet.kp .readout{min-height:60px;font-size:42px;line-height:56px}
+/* 放材料：底部一排，五種一次看得到，畫布留在上面 */
+#sheet.compact .sh{min-height:52px;padding:4px 10px 0 18px}
+#sheet.compact .sh h2{font-size:18px;line-height:24px}
+#sheet.compact .sb{padding:4px 10px calc(16px + env(safe-area-inset-bottom,0px))}
+.tile{display:flex;flex-direction:column;align-items:center;gap:0;min-width:0;padding:4px 2px 8px;border:0;border-radius:14px;background:#fff;box-shadow:var(--key);transition:transform .06s,box-shadow .06s}
+.tile:active{transform:translateY(3px);box-shadow:var(--key-down)}
+.tile i{display:flex;align-items:flex-end;justify-content:center;align-self:stretch;height:60px;margin:0 2px 5px;padding-bottom:7px;border-radius:10px;background:linear-gradient(180deg,#f3efe7,#e1dacd);box-shadow:inset 0 -3px 0 #b9b1a2}
+.tile i svg{display:block;overflow:visible}
+.tile b{font-size:14px;line-height:18px;white-space:nowrap}
+.tile em{font-style:normal;font-family:var(--num);font-size:14px;line-height:17px;font-weight:500;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tpls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+.tpl{display:flex;flex-direction:column;gap:2px;padding:6px 6px 10px;border:0;border-radius:16px;background:#fff;text-align:left;box-shadow:var(--key);transition:transform .06s,box-shadow .06s}
+.tpl:active{transform:translateY(3px);box-shadow:var(--key-down)}
+.tpl[aria-pressed=true]{outline:3px solid var(--select);outline-offset:-3px}
+.tpl svg{width:100%;height:150px;margin-bottom:6px;border-radius:11px;background:var(--paper)}
+.tpl b{padding:0 4px;font-size:16px;line-height:22px}
+.tpl em{padding:0 4px;font-style:normal;font-size:14px;line-height:18px;color:var(--ink3)}
+.mt-heading{margin:2px 0 0;font-size:17px;line-height:24px;font-weight:800}
+.mt-list{display:flex;flex-direction:column;gap:12px;min-width:0}
+.mt-card{min-width:0;border-radius:16px;background:#fff;box-shadow:var(--key);overflow:hidden}
+.mt-open{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:10px;border:0;background:transparent;text-align:left;color:var(--ink)}
+.mt-open svg{display:block;flex:none;width:100px;height:76px;border-radius:10px;background:var(--paper)}
+.mt-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+.mt-copy b{font-size:17px;line-height:24px}
+.mt-copy small{font-size:13px;line-height:18px;color:var(--ink3)}
+.mt-actions{display:flex;gap:8px;padding:0 10px 10px}
+.mt-actions .btn{flex:1;min-width:0;min-height:40px;padding:4px 8px;font-size:14px;box-shadow:none;background:var(--tray)}
+.mt-actions .mt-delete{color:var(--danger)}
+.mt-save-actions{display:flex;flex-wrap:wrap;gap:10px}
+.mt-save-actions .btn{flex:1 1 150px;min-width:0;min-height:48px;white-space:normal}
+.mt-info{margin:0;font-size:15px;line-height:23px;color:var(--ink2);overflow-wrap:anywhere}
+.mt-error{color:var(--danger);font-weight:700}
+#toast.mt-notice{z-index:44;max-width:calc(100% - 24px);pointer-events:auto}
+.mt-name-label{font-size:15px;font-weight:700}
+#mt-name{width:100%;min-width:0;height:48px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:600 18px var(--ui);user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#sheet.mt-library .sb{min-height:0}
+@media(max-width:340px){.mt-open{gap:9px}.mt-open svg{width:86px;height:68px}.mt-copy b{font-size:16px;line-height:22px}}
+/* 數字窗：像量測儀器的液晶 */
+.readout{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;min-height:72px;padding:0 18px;border:2.5px solid var(--cut);border-radius:14px;background:linear-gradient(180deg,#d3dcc9,#e2ead9);box-shadow:inset 0 3px 8px rgba(42,38,34,.3);color:#1d2318;font-family:var(--num);font-size:48px;line-height:66px;font-weight:600;font-variant-numeric:tabular-nums}
+.readout .cut{margin-right:auto;align-self:center;font-family:var(--ui);font-size:14px;line-height:18px;font-weight:700;color:#4b5644;text-align:left}
+.readout .cut.over{color:var(--danger)}
+/* 數字窗：不行的原因（紅字）可以折兩三行；改長度時「動哪一頭」那一排 */
+.readout .cut.over{font-size:13px;line-height:16px}
+.readout.kp-shake,#pnote.kp-shake{animation:kpshake .12s linear 2}
+@keyframes kpshake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.kside{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.kside>span{flex:none;font-size:14px;font-weight:700;color:var(--ink3)}
+.kside .btn{flex:1 1 0;min-width:0;min-height:44px;padding:0 6px;font-size:15px}
+.kside .btn[aria-pressed="true"]{background:var(--select);color:#fff}
+/* 矮的手機（SE、LINE 裡）：多了「動哪一頭」那排，其他排收矮一點，確定才不會掉到螢幕外 */
+@media (max-height:740px){#app:not(.ls) #sheet.kp.kt .sb{gap:10px}#app:not(.ls) #sheet.kp.kt .kside{margin-bottom:0}#app:not(.ls) #sheet.kp.kt .readout{min-height:56px;font-size:40px;line-height:52px}#app:not(.ls) #sheet.kp.kt .keys{gap:8px 10px}#app:not(.ls) #sheet.kp.kt .keys .btn{min-height:46px}}
+@media (max-height:600px){#app:not(.ls) #sheet.kp.kt .sh{min-height:52px}#app:not(.ls) #sheet.kp.kt .sb{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}#app:not(.ls) #sheet.kp.kt .chips .btn{min-height:40px}#app:not(.ls) #sheet.kp.kt .keys .btn{min-height:42px}}
+.spec{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.spec>span{flex:none;font-size:14px;font-weight:700;color:var(--ink3)}
+.spec .btn{flex:1 1 0;min-height:38px;font-size:15px}
+.readout small{font-family:var(--ui);font-size:16px;font-weight:700;color:#4b5644}
+.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chips.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.chips .btn.kp-dv{font-family:var(--ui);font-size:24px;font-weight:700}
+.chips.two .btn{min-height:44px;font-size:18px}
+.chips.two .btn small{margin-right:6px;font-family:var(--ui);font-size:15px;font-weight:700}
+#app.ls #sheet.kp .chips.two{grid-template-columns:minmax(0,1fr)}
+#app.ls #sheet.kp .chips.two .btn{flex-direction:column;gap:0;line-height:17px;font-size:16px}
+#app.ls #sheet.kp .chips.two .btn small{display:block;margin:0;font-size:12px}
+.lentip{position:absolute;z-index:6;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;padding:6px 12px 7px;border-radius:12px;background:#1f5fe0;color:#fff;box-shadow:0 6px 14px -4px rgba(20,40,90,.5);pointer-events:none;white-space:nowrap}
+.lentip b{font-family:var(--num);font-size:24px;line-height:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.lentip span{font-size:13px;line-height:17px;font-weight:700;opacity:.92}
+.chips .btn{padding:0 2px;border-radius:12px;font-family:var(--num);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.keys .btn{min-height:54px;border-radius:16px;font-family:var(--num);font-size:27px;font-weight:600}
+.keys .btn.pri{font-family:var(--ui);font-size:18px;font-weight:700}
+.keys .btn svg{width:28px;height:28px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app.uN .row2{grid-template-columns:minmax(0,1fr)}
+.row2 .btn{min-height:52px;font-size:16px;white-space:normal;line-height:20px}
+.row2 .btn.dim{flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;padding:10px 14px;border-radius:16px;font-family:var(--num);font-size:30px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.btn.wide{width:100%;margin-top:4px;min-height:52px;font-size:16px}
+.btn.dim small{font-family:var(--ui);font-size:14px;line-height:18px;font-weight:700;color:var(--ink3)}
+.lab{font-size:14px;font-weight:700;color:var(--ink2)}
+.opts{display:flex;flex-direction:column;gap:12px}
+.btn.opt{justify-content:flex-start;gap:14px;min-height:64px;padding:8px 16px;border-radius:16px;text-align:left;white-space:normal}
+.btn.opt svg{flex:none;width:30px;height:30px}
+.btn.opt span{display:flex;flex-direction:column;gap:1px}
+.btn.opt b{font-size:17px;line-height:22px}
+.btn.opt small{font-size:13px;line-height:17px;font-weight:600;color:var(--ink3)}
+.btn.opt[aria-pressed="true"] small{color:var(--select)}
+#app.ls .opts{gap:10px}
+#app.ls .btn.opt{min-height:56px}
+#app .pl-kinds .btn.pl-kb{min-height:64px}
+/* ---------- 手機橫放 ---------- */
+/* 橫放時高度很少：抽屜改成從右邊出來的側欄，畫布留在左邊；選單攤成一排四格，開在懸浮鈕旁邊 */
+@keyframes slide{from{transform:translateX(40%);opacity:.4}to{transform:none;opacity:1}}
+#app.ls #sheet{left:auto;top:0;right:0;bottom:0;width:340px;max-height:none;border-radius:26px 0 0 26px;box-shadow:-6px 0 0 var(--tray-edge),-24px 0 40px -14px rgba(42,38,34,.5),inset 1px 0 0 #fff;animation:slide .2s cubic-bezier(.2,1.1,.4,1)}
+#app.ls #sheet .sh{min-height:52px;padding:4px 10px 0 18px}
+#app.ls #sheet .sh h2{font-size:18px;line-height:24px}
+#app.ls #sheet .sb{flex:1 1 auto;min-height:0;gap:10px;padding:4px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+#app.ls #sheet.compact{width:196px}
+#app.ls #sheet.compact .sh{min-height:46px}
+#app.ls #sheet.compact .sb{padding:2px 10px calc(10px + env(safe-area-inset-bottom,0px))}
+#app.ls .tile{display:grid;grid-template-columns:54px minmax(0,1fr);grid-template-rows:1fr 1fr;column-gap:9px;align-items:center;justify-items:start;padding:3px 6px 5px 4px;text-align:left}
+#app.ls .tile i{grid-row:1/3;align-self:stretch;justify-self:stretch;height:auto;margin:0;padding-bottom:5px}
+#app.ls .tile i svg{transform:scale(.68);transform-origin:50% 100%}
+#app.ls .tile b{align-self:end}
+#app.ls .tile em{align-self:start}
+#app.ls #sheet.wide{width:min(62%,540px)}
+#app.ls .tpls{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+#app.ls .tpl svg{height:96px}
+#app.ls .tpl b{font-size:15px;line-height:20px}
+#app.ls .tpl em{font-size:13px;line-height:17px}
+#app.ls #sheet.kp .sb{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px 12px}
+#app.ls #sheet.kp .spec{grid-column:1/3;margin:0}#app.ls #sheet.kp .spec .btn{min-height:32px}
+#app.ls #sheet.kp .kside{grid-column:1/3;margin:0}#app.ls #sheet.kp .kside .btn{min-height:40px}
+#app.ls #sheet.kp.kt .sb{grid-template-rows:auto auto minmax(0,1fr)}
+#app.ls #sheet.kp .readout{grid-column:1/3;min-height:50px;font-size:36px;line-height:46px}
+#app.ls #sheet.kp .chips{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:8px}
+#app.ls #sheet.kp .chips .btn{min-height:34px}
+#app.ls #sheet.kp .keys{grid-template-rows:repeat(4,minmax(0,1fr));gap:9px 10px}
+#app.ls #sheet.kp .keys .btn{min-height:40px;font-size:24px}
+#app.ls #sheet.kp .keys .btn.pri{font-size:17px}
+#app.ls #sheet.kp.kdir .sb{grid-template-columns:128px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}#app.ls #sheet.kp .el-dir{grid-column:1/3}
+#app.ls #sheet.kp .chips.six{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);align-content:stretch}
+#app.ls .row2 .btn.dim{min-height:68px}
+#app.ls #menu{flex-direction:column;align-self:stretch;order:2;padding:1px 2px 4px;overflow-x:hidden;overflow-y:auto;animation-name:mslideL}
+#app.ls #menu.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}
+#app.ls #menu button,#app.ls #menu a.mfull,#menu.col button,#menu.col a.mfull{width:56px;min-width:0;height:40px;padding:0;font-size:12px}
+/* 名稱一行最多四個字；長的分成兩行（樑柱磁磚／冷氣管線、從平面圖／切剖面、新牆厚／120），圖示縮小，仍放在原本的工具格內。 */
+#menu button.l2{min-width:56px;gap:0}
+#menu button.l2 svg{width:14px;height:14px}
+#app #menu button.l2 span{display:block;line-height:12px;text-align:center;white-space:nowrap;letter-spacing:0}
+/* 側邊單欄有高度：兩行的那一格高一點，行距鬆一點 */
+#menu.col:not(.two) button.l2,#app.ls #dock #menu button.l2{height:44px}
+#app #menu.col:not(.two) button.l2 span,#app.ls #dock #menu button.l2 span{line-height:13px}
+/* 橫放、工具盒放在畫面邊上：選單在工具盒旁邊從上排到下（上下各留 8），放不下就排兩欄 */
+#menu.col.side{flex-wrap:wrap;align-content:flex-start;overflow-y:hidden}
+#menu.col.side.two{width:124px}
+#menu.col.side.two.mats{width:132px}
+/* 工具選單：清空留在選單末端，只有操作內容捲動、淡出；材料盒沿用原版面。 */
+#app #dock.mopen #menu:not(.mats),#app #menu.col:not(.mats){min-height:0;padding:0;overflow:hidden;-webkit-mask-image:none;mask-image:none}
+#menu .menu-actions{display:flex;flex:1 1 auto;min-width:0;min-height:0;align-items:center;gap:4px;padding:3px 1px 5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x}
+#menu .menu-actions::-webkit-scrollbar{display:none}
+#menu .menu-actions.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent)}
+#menu .menu-clear{display:flex;flex:none;align-self:stretch;align-items:center;justify-content:center;padding:3px 1px 5px 7px;border-left:1.5px solid #d3cbbd}
+#menu .menu-clear button{min-width:56px}
+#app.ls #dock.mopen #menu:not(.mats),#app #menu.col:not(.mats){align-items:stretch;flex-wrap:nowrap}
+#app #menu.col:not(.mats){padding:4px}
+#app.ls #menu .menu-actions,#menu.col .menu-actions{flex-direction:column;align-items:center;padding:1px 0 5px;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
+#app.ls #menu .menu-actions.more,#menu.col .menu-actions.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}
+#app.ls #menu .menu-clear,#menu.col .menu-clear{padding:6px 0 4px;border-left:0;border-top:1.5px solid #d3cbbd}
+/* 浮動橫向仍按原順序由上往下、再排第二欄；剩餘高度不夠時內容可以捲動，清空不被裁掉。 */
+#app #menu.col.side.two:not(.mats) .menu-actions{display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,56px);grid-template-rows:repeat(var(--menu-rows),40px);align-content:start;justify-content:center;align-items:start}
+@keyframes mslideL{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+#app.ls #bar{left:calc(50% - 33px);right:auto;width:min(540px,calc(100% - 90px));transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+/* ---------- 平面圖 ---------- */
+/* 跟剖面不同的調子：冷灰的紙、白色的房間、深灰實心的牆，選到的東西是藍色 */
+#plan{position:absolute;left:0;top:0;display:none;overflow:hidden;background:#f3f4f5;touch-action:none}
+#app.pg-plan #plan{display:block}
+#app.pg-plan #cv,#app.pg-plan #ov{display:none}
+#app.pg-plan #hint{display:none!important}
+#pcv,#pgrid{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+#plan.pl-mv #pcv{transform-origin:0 0;overflow:visible;will-change:transform}  /* 平移、縮放中：整張圖當一張圖片移，不重新排版 */
+#pov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+#pov>*{pointer-events:auto}
+#pov>.pl-w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;transform-origin:0 0}
+#plan.pl-mv #pov>.pl-w{will-change:transform}  /* 跟著圖移的字：平移、縮放時整層一起移 */
+#pov>.pl-w>*{pointer-events:auto}
+#pov .pl-lab,#pov .pl-sum,#pov .pl-tip{pointer-events:none}
+.pl-dim{font-family:var(--num);font-size:12px;font-weight:600;fill:#3b4148;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums}
+.pl-dim.pl-bad{fill:#a35a00}
+.pl-pen-start{font:700 14px var(--ui);fill:#1f5fe0;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;dominant-baseline:central}
+.pl-lab{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;white-space:nowrap;text-align:center;text-shadow:0 0 2px #fff,0 0 4px #fff}
+.pl-lab b{font-size:15px;line-height:19px;font-weight:700;color:#23272b}
+.pl-lab span{font-family:var(--num);font-size:13px;line-height:16px;font-weight:500;color:#4f565c;font-variant-numeric:tabular-nums}
+.pl-lab.pl-sm b{font-size:12px;line-height:15px}
+/* 可以點的長度：黃底數字，順著牆寫；點的範圍上下各多 11px */
+.pl-num{position:absolute;display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 5px;border:2px solid var(--measure-edge);border-radius:4px;background:#ffe680;color:#1d1a12;font-family:var(--num);font-size:15px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;touch-action:none}
+.pl-num::after{content:"";position:absolute;top:-11px;right:-8px;bottom:-11px;left:-8px}
+.pl-num small{margin-right:4px;font-family:var(--ui);font-size:12px;font-weight:700;color:#4a3b00}
+.pl-num.pl-warn{background:#ffb020}
+/* 要重打哪一面：每顆長度都框起來 */
+.pl-num.pl-hot{outline:3px solid #1f5fe0;outline-offset:1px;animation:plhot .9s ease-in-out infinite alternate}
+@keyframes plhot{to{outline-color:rgba(31,95,224,.35)}}
+.pl-num:active{background:var(--ink);color:#ffe680}
+.pl-num:active small{color:#ffe680}
+/* 選中房間的牆長：字寫在尺寸線上；透明按鈕保留至少 40×40 的手指範圍。 */
+.pl-dim-lines{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.pl-dim-num{position:absolute;display:block;min-width:40px;min-height:40px;padding:0;border:0;background:none;transform:translate(-50%,-50%);touch-action:none;color:#39434d}
+.pl-dim-value{position:absolute;left:50%;top:50%;display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 3px;border-radius:2px;background:#fff;font-family:var(--num);font-size:15px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.pl-dim-value small{margin-right:4px;font-family:var(--ui);font-size:12px;font-weight:700;color:inherit}
+.pl-dim-num.pl-warn{color:#a35a00}
+.pl-dim-num.pl-measure-active{color:#1f5fe0}
+.pl-dim-num.pl-measure-active .pl-dim-value{background:#eef3fe}
+.pl-dim-num.pl-hot .pl-dim-value{outline:2px solid #1f5fe0;outline-offset:2px;animation:plhot .9s ease-in-out infinite alternate}
+.pl-dim-num:active .pl-dim-value{background:#dce8ff;color:#1f5fe0}
+.pl-tip{position:absolute;z-index:6;transform:translate(-50%,-50%);padding:6px 12px;border-radius:10px;background:var(--ink);color:#fff;font-family:var(--num);font-size:18px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 6px 14px -4px rgba(0,0,0,.4)}
+/* 合計：畫布左下角、工具列（橫放時右邊那一條）上面；上面的提示蓋不到。字放不下就折行 */
+.pl-sum{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:4px 8px;border-radius:10px;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.06);font-size:14px;line-height:19px;font-weight:700;color:var(--ink);text-shadow:0 0 2px #fff,0 0 4px #fff}
+#app.ls .pl-sum{bottom:calc(8px + env(safe-area-inset-bottom,0px));margin-left:env(safe-area-inset-left,0px)}
+#pov .pl-sum button{pointer-events:auto;min-height:40px;margin:0 -4px;padding:0 8px;border:0;border-radius:10px;background:#fff1cc;color:#6b4300;font-size:14px;line-height:18px;font-weight:700;text-align:left;text-shadow:none}
+#pov .pl-sum button:active{background:#ffd98a}
+.pl-lab .pl-x{color:#4a5157}
+.pl-sum i{font-style:normal;white-space:nowrap}
+/* 放剖面線時先讓出合計與比例尺，避免操作條遮住資訊；保留尺寸供比例尺量測。 */
+#app.sc-placing .pl-sum,#app.sc-placing .pl-scale{visibility:hidden}
+.pl-empty{position:absolute;transform:translate(-50%,-50%);width:min(280px,calc(100% - 32px));display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:18px;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.06),0 14px 30px -14px rgba(0,0,0,.35)}
+.pl-empty h3{margin:0;font-size:18px;line-height:24px;font-weight:800;color:#23272b}
+.pl-empty p{margin:0 0 4px;font-size:14px;line-height:21px;color:#5f666d}
+.pl-empty button{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border:0;border-radius:12px;background:#fff;color:var(--ink);font-size:15px;font-weight:700;box-shadow:0 0 0 1px #dfe3e7,0 3px 0 #d5dade;transition:transform .06s}
+.pl-empty button.pl-go{height:48px;background:var(--go);color:#fff;box-shadow:0 3px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
+.pl-empty button svg{width:20px;height:20px;stroke-width:2.4}
+.pl-empty button:active{transform:translateY(2px)}
+/* 畫牆鍵盤：左邊數字，右邊八個方向，中間「圍起來」；蓋住工具列（橫放時在右邊） */
+#ppad{position:absolute;z-index:40;left:0;right:0;bottom:0;display:none;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:46px repeat(4,46px);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));border-radius:20px 20px 0 0;background:#f2f3f4;box-shadow:0 -6px 0 #d9dde1,0 -18px 30px -16px rgba(0,0,0,.35);touch-action:none;animation:rise .2s cubic-bezier(.2,1.1,.4,1)}
+#app.pl-pad #ppad{display:grid}
+#app.pl-gapc:not(.ls) #ppad>button{display:none}
+#app.ls #ppad{left:auto;top:0;width:312px;grid-template-rows:46px repeat(4,minmax(40px,64px));align-content:center;border-radius:20px 0 0 20px;box-shadow:-6px 0 0 #d9dde1,-18px 0 30px -16px rgba(0,0,0,.35);animation-name:slide}
+#ppad button{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:0;padding:0;border:0;border-radius:12px;color:var(--ink);transition:transform .06s,box-shadow .06s}
+#ppad button:active{transform:translateY(3px)}
+#ppad button svg{width:22px;height:22px}
+#ppad .pl-dg{background:#fff;box-shadow:var(--key);font-family:var(--num);font-size:24px;font-weight:600}
+#ppad .pl-dg:active{box-shadow:var(--key-down)}
+#ppad .pl-ar{background:#2a2622;color:#fff;box-shadow:0 3px 0 #0f0d0b}
+#ppad .pl-ar.pl-wait{background:#e2e5e8;color:#6b737a;box-shadow:0 3px 0 #c9ced3}
+#ppad .pl-ar svg{stroke-width:2.6}
+#ppad .pl-ar:active,#ppad .pl-cl:active,#ppad .pl-bk:active,#ppad .pl-tb:active{box-shadow:none}
+#ppad .pl-cl{background:var(--go);color:#fff;box-shadow:0 3px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25);font-size:14px;font-weight:800;letter-spacing:0;white-space:nowrap}
+#ppad .pl-dn{font-size:15px;font-weight:700;white-space:nowrap}
+#ppad .pl-dn:active{box-shadow:none}
+#ppad .pl-bk,#ppad .pl-tb,#ppad .pl-dn{background:#e2e5e8;box-shadow:0 3px 0 #c9ced3}
+/* 斜：打直走多長、點方向，再打偏多少、點垂直的方向；按下去時深色 */
+#ppad .pl-sk{grid-column:span 2;background:#fff;box-shadow:var(--key);font-size:16px;font-weight:800}
+#ppad .pl-sk small{font-size:12px;font-weight:700;color:#5f666d}
+#ppad .pl-sk[aria-pressed="true"]{background:#2a2622;color:#fff;box-shadow:0 3px 0 #0f0d0b}
+#ppad .pl-sk[aria-pressed="true"] small{color:#ddd}
+#ppad .pl-sk:active{box-shadow:none}
+#ppad .pl-tb{flex-direction:column;gap:0;font-size:12px;line-height:13px;font-weight:700}
+#ppad .pl-tb svg{width:18px;height:18px}
+#ppad.pl-n{gap:2px;padding-left:4px;padding-right:4px}
+#ppad.pl-n .pl-cl{padding:0 2px;font-size:12px;line-height:13px;white-space:normal;word-break:break-all;text-align:center}
+#ppad.pl-n5{grid-template-columns:repeat(5,minmax(0,1fr))}
+#ppad.pl-n5 [data-qk="7"]{grid-area:2/1}#ppad.pl-n5 [data-qk="8"]{grid-area:2/2}#ppad.pl-n5 [data-qk="9"]{grid-area:2/3}#ppad.pl-n5 [data-qk="bk"]{grid-area:2/4}#ppad.pl-n5 [data-qk="back"]{grid-area:2/5}
+#ppad.pl-n5 [data-qk="4"]{grid-area:3/1}#ppad.pl-n5 [data-qk="5"]{grid-area:3/2}#ppad.pl-n5 [data-qk="6"]{grid-area:3/3}#ppad.pl-n5 [data-qk="0"]{grid-area:3/4}#ppad.pl-n5 [data-qk="done"]{grid-area:3/5}
+#ppad.pl-n5 [data-qk="1"]{grid-area:4/1}#ppad.pl-n5 [data-qk="2"]{grid-area:4/2}#ppad.pl-n5 [data-qk="3"]{grid-area:4/3}#ppad.pl-n5 [data-qk="sk"]{grid-area:4/4/5/6}
+#ppad.pl-n5 [data-qk="ul"]{grid-area:5/2}#ppad.pl-n5 [data-qk="u"]{grid-area:5/3}#ppad.pl-n5 [data-qk="ur"]{grid-area:5/4}
+#ppad.pl-n5 [data-qk="l"]{grid-area:6/2}#ppad.pl-n5 [data-qk="close"]{grid-area:6/3}#ppad.pl-n5 [data-qk="r"]{grid-area:6/4}
+#ppad.pl-n5 [data-qk="dl"]{grid-area:7/2}#ppad.pl-n5 [data-qk="d"]{grid-area:7/3}#ppad.pl-n5 [data-qk="dr"]{grid-area:7/4}
+.pl-ro{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-width:0;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:#fff}
+.pl-ro div{display:flex;flex-direction:column;min-width:0;margin-right:auto}
+.pl-ro b{font-size:14px;line-height:18px;font-weight:700}
+.pl-ro span{font-size:12px;line-height:15px;color:#5f666d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-ro span.pl-steps{font-size:16px;line-height:20px;font-weight:800;color:var(--ink)}
+.pl-ro span.pl-bad{color:var(--danger);font-weight:700}
+.pl-ro output{flex:none;font-family:var(--num);font-size:32px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl-ro output i{font-style:normal;opacity:.6}
+.pl-ro output small{margin-left:3px;font-family:var(--ui);font-size:15px;font-weight:700;color:#5f666d}
+.pl-ro.pl-shake{animation:plshake .12s linear 2}
+@keyframes plshake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#app.ls.pl-pad #toast{right:324px}
+/* 鍵盤開著時的條（量的尺寸對不起來、點要重打的牆）：放在鍵盤上面（橫放時在鍵盤左邊）；數字鍵盤抽屜蓋在畫牆鍵盤上面 */
+#app.pl-pad #bar{bottom:calc(var(--padh,284px) + 6px)}
+#app.ls.pl-pad #bar{left:8px;right:auto;width:calc(100% - 336px);transform:none;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+#app.pl-pad #sheet{z-index:41}
+/* 房間名稱：17px 的字，iPhone 不會自己放大頁面 */
+#pname{width:100%;height:48px;min-height:48px;flex:none;padding:0 14px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:600 17px var(--ui);user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.pl-names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pl-names .btn{min-height:44px;padding:2px 4px;white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+@media (max-width:299px){.pl-names{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pl-note{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:28px;height:28px;padding:0;border:2px solid #fff;border-radius:50%;background:#b4470d;color:#fff;font:800 14px/1 var(--num);box-shadow:0 2px 6px rgba(0,0,0,.35);touch-action:none}
+.pl-note::after{content:"";position:absolute;top:-8px;right:-8px;bottom:-8px;left:-8px;border-radius:50%}
+.pl-note.pl-on{outline:3px solid #1f5fe0;outline-offset:2px}
+#pov .pl-ntx,#pov .pl-scale{pointer-events:none}
+.pl-ntx{position:absolute;box-sizing:border-box;transform:translateY(-50%);max-width:220px;padding:6px 10px;border-radius:10px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 6px 14px -6px rgba(0,0,0,.35);font-size:14px;line-height:19px;font-weight:700;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
+.pl-scale{position:absolute;bottom:calc(8px + var(--sb,0px));display:flex;align-items:center;gap:6px;font-family:var(--num);font-size:12px;line-height:15px;font-weight:700;color:#3b4148;text-shadow:0 0 2px #fff,0 0 4px #fff}
+.pl-scale i{display:block;box-sizing:border-box;height:8px;border:1.5px solid #3b4148;background:linear-gradient(to right,#3b4148 50%,#fff 50%)}
+#app.ls .pl-scale{bottom:calc(8px + var(--sb,0px) + env(safe-area-inset-bottom,0px));margin-left:env(safe-area-inset-left,0px)}
+.pl-odim{font-family:var(--num);font-size:12px;font-weight:700;fill:#23272b;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums}
+#pnote{width:100%;min-height:84px;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:600 16px/1.4 var(--ui);resize:none;touch-action:pan-y;user-select:text;-webkit-user-select:text}
+.pl-kinds .pl-kb svg{width:40px;height:40px}
+.pl-shot{display:block;width:100%;height:auto;border-radius:8px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto;touch-action:pan-y;pointer-events:auto}
+a.btn.pl-dl{text-decoration:none;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){#ppad,.pl-ro.pl-shake,.pl-num.pl-hot{animation:none}}
+@media (prefers-reduced-motion:reduce){#menu,#sheet,#toast,.readout.kp-shake{animation:none}*{transition:none!important}}
+/* 程式還沒跑完（網路慢）：工具列、工具盒、提示先藏起來，只寫「載入中…」，不露出一排空白鍵 */
+#app:not(.ready) #dock,#app:not(.ready) #hint,#app:not(.ready) #ball{visibility:hidden}
+#app:not(.ready)::after{content:'載入中…';position:absolute;left:0;right:0;top:42%;text-align:center;font-size:17px;font-weight:600;color:#5d5548;pointer-events:none}
+/* 選單裡的連結（完整版）：長按不要跳出 iOS 的連結預覽 */
+#menu a,a.mfull{-webkit-touch-callout:none}
+/* 用鍵盤選材料、選房間：平常看不到，Tab 到的時候在左上角出現一排鍵 */
+#klist{position:absolute;z-index:31;left:8px;top:8px;display:flex;flex-direction:column;gap:6px;max-width:calc(100% - 16px);max-height:calc(100% - 90px);overflow:auto;padding:6px;border-radius:14px;background:var(--tray);box-shadow:var(--float);touch-action:pan-y}
+#klist:not(:focus-within){width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+#klist button{min-height:44px;padding:0 12px;border:0;border-radius:12px;background:#fff;box-shadow:var(--key);font-size:15px;font-weight:700;text-align:left;white-space:nowrap}
+#klist button[aria-pressed="true"]{background:var(--select-soft);color:var(--select)}
+/* 吐司：點一下就收；說明（只出現一次）的那種要點掉，右邊一個 ✕ */
+#toast{pointer-events:none}#toast button{pointer-events:auto}  /* 吐司的字不擋手指：點下去照樣點到底下的牆，吐司順便收起來 */
+#toast .tx{display:grid;place-items:center;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;font-size:18px}
+/* 剖面空白的時候：一張卡告訴他從哪裡開始（跟平面那張一樣） */
+#ov .sec-empty{z-index:1;pointer-events:none}  /* 手指從卡片上開始拖還是在拖畫布；只有兩個鍵接得到 */
+#ov .sec-empty button{pointer-events:auto}
+#ov .sec-empty h3{color:var(--ink)}
+#ov .sec-empty p{color:var(--ink2)}
+#ov .sec-empty button{box-shadow:var(--key);color:var(--ink)}
+#ov .sec-empty button.pl-go{color:#fff;box-shadow:0 3px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
+/* 畫牆鍵盤打開時焦點在數字窗上 */
+.pl-ro:focus{outline:none}
+.pl-ro:focus-visible{outline:3px solid var(--select);outline-offset:2px}
+
+/* 先畫形狀：提示留在上緣，文字不攔手指；模式工具沿用底部／右側工具列。 */
+.pl-empty.pl-shape{top:28px;transform:translateX(-50%);width:min(360px,calc(100% - 32px));padding:14px;gap:6px;background:rgba(255,255,255,.92);pointer-events:none}
+.pl-empty.pl-shape h3{font-size:17px;line-height:23px}
+.pl-empty.pl-shape p{font-size:14px;line-height:20px;margin:0}
+.pl-empty-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.pl-empty-actions button{pointer-events:auto;font-size:13px;height:40px}
+.pl-empty-actions button.pl-go{grid-column:1/-1;height:42px}
+.pl-trace-help{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;text-align:center;text-shadow:0 0 3px #fff,0 0 6px #fff}
+.pl-trace-help b{font-size:14px;line-height:20px;color:#1f5fe0}.pl-trace-help span{font-size:12px;line-height:17px;color:#4f565c}
+.pl-num.pl-measure-active{background:#1f5fe0;border-color:#1648aa;color:#fff;outline:3px solid rgba(31,95,224,.22);outline-offset:2px}.pl-num.pl-measure-active small{color:#fff}
+#ppad.pl-measure{grid-template-columns:repeat(4,minmax(0,1fr))}
+#ppad.pl-measure .pl-ro{grid-area:1/1/2/5;padding:0 10px}
+#ppad.pl-measure .pl-ro output{font-size:28px}
+#ppad.pl-measure .pl-ro b{font-size:14px}
+#ppad.pl-measure .pl-ro span{font-size:12px}
+.pl-measure-note{grid-area:2/1/3/5;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:18px;font-weight:700;color:#3b4148}
+#ppad.pl-measure [data-qk="7"]{grid-area:3/1}#ppad.pl-measure [data-qk="8"]{grid-area:3/2}#ppad.pl-measure [data-qk="9"]{grid-area:3/3}#ppad.pl-measure [data-qk="prev"]{grid-area:3/4;font-size:14px;font-weight:700}
+#ppad.pl-measure [data-qk="4"]{grid-area:4/1}#ppad.pl-measure [data-qk="5"]{grid-area:4/2}#ppad.pl-measure [data-qk="6"]{grid-area:4/3}#ppad.pl-measure [data-qk="next"]{grid-area:4/4;font-size:16px}
+#ppad.pl-measure [data-qk="1"]{grid-area:5/1}#ppad.pl-measure [data-qk="2"]{grid-area:5/2}#ppad.pl-measure [data-qk="3"]{grid-area:5/3}#ppad.pl-measure [data-qk="undo"]{grid-area:5/4;font-size:14px}
+#ppad.pl-measure [data-qk="undo"]:disabled{opacity:.4;box-shadow:none;transform:none}
+#ppad.pl-measure [data-qk="bk"]{grid-area:6/1}#ppad.pl-measure [data-qk="0"]{grid-area:6/2/7/4}#ppad.pl-measure [data-qk="done"]{grid-area:6/4;font-size:14px}
+#app.pl-gapc:not(.ls) #ppad.pl-measure .pl-measure-note{display:none}
+
+/* 剖面線：操作沿既有工具列捲動，畫布只留線與尺寸。 */
+#app.pg-plan #pkeys.sc-actions{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;padding-bottom:4px;scrollbar-width:thin}
+#app.pg-plan:not(.ls) #pkeys.sc-actions{flex:3 1 0;max-width:calc(100vw - 180px)}
+#app.pg-plan #pkeys.sc-actions button{flex:0 0 46px;min-width:46px}
+#app.pg-plan.ls #pkeys.sc-actions{min-height:86px;max-height:calc(100% - 186px);overflow-x:hidden;overflow-y:auto;flex:1 1 auto;padding-bottom:3px}
+.sc-letter{font:800 15px var(--num);paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.sc-number{position:absolute;transform:translate(-50%,-50%);min-height:40px;min-width:76px;padding:6px 8px;border:1px solid #b9cdf7;border-radius:8px;background:rgba(255,255,255,.94);font:700 13px var(--num);color:#174fbf;white-space:nowrap;pointer-events:auto;touch-action:none}
+#section-head{position:absolute;z-index:17;left:8px;right:8px;top:calc(4px + var(--nh,0px));display:flex;gap:6px;height:44px;pointer-events:none}
+#section-head[hidden],#app.pg-plan #section-head{display:none}
+#section-head button{pointer-events:auto;min-height:40px;min-width:0;border:1px solid #c8c2b8;border-radius:9px;background:#fbfaf6;color:var(--ink);padding:3px 9px;font:700 12px var(--ui);box-shadow:0 2px 0 #d2cbc0}
+#section-head button:first-child{flex:1;text-align:left;overflow:hidden}
+#section-head b,#section-head small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#section-head b{font-size:13px}#section-head small{font-size:11px;font-weight:600;color:var(--ink2)}#section-head em{color:#b1251b;font-style:normal}
+#app.ls #section-head{right:74px}
+#app.linked-head:not(.pg-plan) #toast{top:calc(56px + var(--nh,0px))}
+.sc-over{font:700 12px var(--ui);paint-order:stroke;stroke:#fff;stroke-width:4px;fill:#b1251b}
+
+
+#sheet.sc-kp .sh{min-height:46px;padding:2px 10px 0 14px}
+#sheet.sc-kp .sh h2{font-size:17px;line-height:22px}
+#sheet.sc-kp .sh button{height:40px;width:40px}
+#sheet.sc-kp .sb{gap:7px;padding:5px 10px calc(10px + env(safe-area-inset-bottom,0px))}
+#sheet.sc-kp .readout{min-height:46px;line-height:44px;font-size:36px;padding:0 12px}
+#sheet.sc-kp .keys{gap:7px}
+#sheet.sc-kp .keys .btn{min-height:42px;height:42px;font-size:24px;border-radius:12px}
+#sheet.sc-kp .keys .btn.pri{font-size:17px}
+#sheet.sc-kp .chips{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#sheet.sc-kp .chips .btn{min-height:40px;font-size:16px}
+#sheet.sc-kp .sc-kp-info{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--ink2)}
+#sheet.sc-kp .sc-kp-info span{flex:1;min-width:0}
+#sheet.sc-kp .sc-kp-info .btn{min-height:40px;font-size:12px;padding:3px 8px;white-space:nowrap}
+#app.ls #sheet.sc-kp .sb{grid-template-columns:70px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:6px}
+#app.ls #sheet.sc-kp .sc-kp-info{grid-column:1/3}
+#app.ls #sheet.sc-kp .readout{grid-column:1/3}
+#app.ls #sheet.sc-kp .chips{grid-template-columns:minmax(0,1fr)}
+#app.ls #sheet.sc-kp .keys{gap:6px}
+#app.ls #sheet.sc-kp .keys .btn{min-height:40px;height:40px}
+
+
+/* 材料深度與用料：沿用底部／側邊抽屜，數字留在同一套鍵盤。 */
+.sd-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.sd-modes .btn{min-width:0;min-height:46px;padding:6px 4px;font-size:14px;white-space:normal;line-height:1.4}
+.sd-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sd-fields .dim{min-width:0;min-height:68px;flex-direction:column;align-items:flex-start;gap:2px;font-family:var(--num);font-size:clamp(20px,5.8vw,25px);font-variant-numeric:tabular-nums;line-height:1.2;padding:7px}
+.sd-fields small{display:block;font:600 12px var(--ui);line-height:1.5}
+.sd-item-name,.sd-bill-head{font:700 15px var(--ui);line-height:1.5}
+.sd-help{margin:0;font:500 13px var(--ui);line-height:1.5;color:var(--ink2)}
+.sd-help.kp-help{margin:0 4px 10px;font-size:14px}
+#app.ls #sheet.kp .kp-help{grid-column:1/3;margin:0;font-size:12.5px;line-height:1.35}
+.sd-summary{padding:10px 12px;background:#e5eee8;border:1px solid #c4d6ca;border-radius:10px;font:650 14px var(--ui);line-height:1.5;overflow-wrap:anywhere}
+.sd-summary b,.sd-summary small,.sd-group small,.sd-bill-head span{display:block}
+.sd-summary small,.sd-group small{font:500 12px var(--ui);line-height:1.5;margin-top:4px}
+.sd-error{color:#a7241c}.sd-summary.sd-error{background:#fff1ec;border-color:#ddb8ac}
+.sd-source{min-height:42px;font-size:13px}
+.sd-marker text{font:700 10px var(--ui)}
+.sd-group{padding:12px;border:1px solid #c9c2b7;border-radius:10px;background:#fffdfa}
+.sd-group h3{margin:0 0 7px;font-size:15px;line-height:1.5}.sd-group p{font-size:13px;line-height:1.6;margin:5px 0;overflow-wrap:anywhere}
+#sheet.sd-item .sb,#sheet.sd-bill .sb{gap:9px;padding-top:8px}
+#sheet.sd-item .row2 .btn{min-height:44px}
+#app.ls #sheet.sd-item .sb{padding-bottom:12px}

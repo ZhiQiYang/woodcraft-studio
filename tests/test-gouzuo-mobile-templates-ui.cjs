@@ -86,7 +86,7 @@ function fixture(storage = new Map()) {
     openMaterials() {}, startLine() {}, openRoom() {}, openSite() {}, sdOpenBill() {}, awOpen() {}, elOpen() {}, openOrient() {}, secClear() {}, switchPage() {},
     slLinked: () => null, scOverflow: () => false, pUndo() { effects.push('planUndo'); },
   });
-  const declarations = ['slState', 'esc', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext',
+  const declarations = ['SECTION_ITEM_LIMIT', 'slState', 'esc', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext',
     'mtCanSave', 'mtSourceEntry', 'mtCapture', 'mtAdapt', 'mtApply', 'mtThumb', 'mtNameDialog', 'mtSaved', 'mtSaveDialog', 'mtUpdateCurrent',
     'mtOpenEntry', 'mtRenameDialog', 'mtDeleteEntry', 'stud', 'TPLS', 'thumb', 'openTemplates', 'openSheet', 'closeSheet', 'openMenu', 'openGlobalTools',
     'toast', 'toastOff', 'toastAside', 'scEligible', 'pMeasurePending', 'sdRangeError', 'sdRepeatError',

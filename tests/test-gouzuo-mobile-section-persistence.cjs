@@ -29,12 +29,12 @@ function fixture(storage = new Map()) {
     hideBar() { ctx.bar.style.display = 'none'; }, toast: text => toasts.push(text), note: (id, value) => value ? notes.set(id, value) : notes.delete(id),
     syncBall() {}, syncViews() {}, psync() {}, prender() {}, pbarOff() {}, pquiet() {}, closePad() {}, pPadDraw() {}, pfitAll() {},
     povNew: () => '', pMeasureAfterEdit() {}, bootMsg: text => toasts.push(text), svBadge() {},
-    pconflict: () => notes.set('tab-p', true), sconflict: () => notes.set('tab-s', true), pnoteRO() {},
+    pconflict: () => notes.set('tab-p', true), sconflict: () => notes.set('tab-s', true),
     pprev: () => null, pbak: () => true, pnRooms: p => String(p.rooms.length), pping: () => '3.63',
-    pcheck: o => ({ plan: o, bad: 0 }),
+    pcheck: o => o.v > 1 ? { newer: true } : { plan: o, bad: 0 },
     showBar(text, actions) { ctx.confirmation = { text, actions }; ctx.bar.style.display = 'flex'; },
   });
-  const declarations = ['proom', 'MT_KEY', 'mtFail', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'sclean', 'pclean', 'sEmpty', 'pkeepPrev', 'mtCopy'];
+  const declarations = ['SECTION_ITEM_LIMIT', 'proom', 'MT_KEY', 'mtFail', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'sclean', 'pclean', 'sEmpty', 'pkeepPrev', 'mtCopy'];
   const functions = ['pMeasurePending', 'scEligible', 'scSyncPlan', 'mtReadRaw', 'mtRead', 'mtIOCurrent', 'pload', 'pbakMigrate', 'scheck', 'sapply', 'sload', 'ssave', 'ssaveNow', 'sput', 'sext', 'stheirs', 'sforce', 'ppush', 'punpush', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pput', 'pextSaved', 'pkeepThen', 'pClear', 'papply', 'gPush', 'gBack', 'flushAll'];
   vm.runInContext(`
     const SKEY='gz-sec',PKEY='gz-plan',PREV='gz-plan-prev',BAKS='gz-plan-baks';
@@ -131,6 +131,75 @@ test('plan sync treats active linked edits, gestures and drawers as conflicts', 
   assert.equal(f.notes.has('tab-p'), true); assert.equal(f.run('items[0].x'), 900);
 });
 
+function conflicted(kind) {
+  const f = fixture(), key = kind === 'p' ? 'gz-plan' : 'gz-sec', id = 'tab-' + kind;
+  f.run(`${constant('sconflict')}\n${constant('pconflict')}\n${['pforce', 'ptheirs', 'stCheckOverwrite', 'stReadOnly'].map(shipped).join('\n')}`);
+  const remote = kind === 'p' ? f.get('plan') : scene(33);
+  const update = (rev, v = 1) => f.storage.set(key, JSON.stringify({ ...remote, v, rev }));
+  update(5);
+  f.run(kind === 'p' ? 'pdirty=true;psaveNow()' : 'items[0].x=600;ssaveNow()');
+  const confirm = () => f.notes.get(id).btns[1][1]();
+  return { ...f, key, id, update, confirm };
+}
+
+for (const kind of ['p', 's']) {
+  const title = kind === 'p' ? '平面' : '剖面';
+  test(title + '跨分頁覆寫：提示之後另一頁又存檔，要再確認；成功才更新版次', () => {
+    const f = conflicted(kind);
+    f.update(7); const newer = f.storage.get(f.key);
+    f.confirm();
+    assert.equal(f.storage.get(f.key), newer);
+    assert.ok(f.notes.has(f.id));
+    f.confirm();
+    assert.equal(JSON.parse(f.storage.get(f.key)).rev, 8);
+    assert.ok(!f.notes.has(f.id));
+    if (kind === 'p') assert.equal(JSON.parse(f.storage.get('gz-plan-prev')).plan.rev, 7);
+  });
+  test(title + '跨分頁覆寫：確認前資料升級成不支援的格式，切成唯讀', () => {
+    const f = conflicted(kind);
+    f.update(7, 2); const newer = f.storage.get(f.key);
+    f.confirm(); f.run('flushAll()');
+    assert.equal(f.storage.get(f.key), newer);
+    assert.ok(f.run(kind + 'RO'));
+    assert.ok(!f.notes.has(f.id));
+    assert.equal(f.writes.length, 0);
+  });
+  test(title + '跨分頁覆寫：寫入失敗不宣稱成功，不更新已存的版次，可以重試', () => {
+    const f = conflicted(kind), before = f.storage.get(f.key), put = f.ctx.stPut;
+    f.ctx.stPut = (key, value) => key === f.key ? false : put(key, value);
+    f.confirm();
+    assert.equal(f.storage.get(f.key), before);
+    assert.ok(!f.toasts.some(t => t.includes('蓋過去了')));
+    assert.deepEqual(f.get(kind === 'p' ? '[pLastRaw,pRevN]' : '[sRaw,sRev]'), [null, 0]);
+    assert.ok(f.notes.has(f.id));
+    f.ctx.stPut = put; f.confirm();
+    assert.equal(JSON.parse(f.storage.get(f.key)).rev, 6);
+    assert.ok(!f.notes.has(f.id));
+  });
+  test(title + '跨分頁覆寫：先收到新版存檔事件或點載入，移除舊提示並保留唯讀提醒', () => {
+    for (const action of ['storage', 'load']) {
+      const f = conflicted(kind);
+      f.update(8, 2);
+      if (action === 'load') f.notes.get(f.id).btns[0][1]();
+      else f.run(kind === 'p' ? 'pextSaved()' : 'sext()');
+      assert.ok(f.run(kind + 'RO'));
+      assert.ok(!f.notes.has(f.id));
+      assert.ok(f.notes.has(kind === 'p' ? 'ro' : 'sro'));
+      assert.equal(f.writes.length, 0);
+    }
+  });
+}
+
+test('平面跨分頁覆寫：備份失敗的詢問期間若有新版本，舊按鈕不生效', () => {
+  const f = conflicted('p'), put = f.ctx.stPut;
+  f.ctx.stPut = (key, value) => key === 'gz-plan-prev' ? false : put(key, value);
+  f.confirm();
+  f.update(6, 2); const newer = f.storage.get(f.key);
+  f.ctx.confirmation.actions[1][1]();
+  assert.equal(f.storage.get(f.key), newer);
+  assert.ok(f.run('pRO'));
+});
+
 test('loading a remote plan refreshes the active drawing without committing stale runtime back', () => {
   const f = fixture(); f.run('slSelect(1)'); f.ctx.remote = f.get('plan');
   f.ctx.remote.rooms[0].pts[1][0] = f.ctx.remote.rooms[0].pts[2][0] = 2400; f.ctx.remote.sections[0].section.items[0].x = 2100;
@@ -177,8 +246,14 @@ test('linked save loading preserves positive cuts shorter than 10 mm without cha
 });
 
 test('pagehide flush commits pending linked data to plan without replacing legacy storage', () => {
-  const f = fixture(); f.run('slSelect(1);items[0].x=2020;flushAll()');
+  const f = fixture(); f.run(`slSelect(1);items[0].x=2020;
+    const originalCommit = slCommit; let commits = 0;
+    slCommit = () => { commits++; return originalCommit(); };
+    flushAll()`);
   assert.equal(JSON.parse(f.storage.get('gz-plan')).sections[0].section.items[0].x, 2020); assert.equal(f.storage.has('gz-sec'), false);
+  assert.equal(f.run('commits'), 1);
+  f.run('flushAll()');
+  assert.equal(f.run('commits'), 2, '即使未修改也只比對一次');
 });
 
 test('real create, move and depth commands each create one reversible transaction', () => {

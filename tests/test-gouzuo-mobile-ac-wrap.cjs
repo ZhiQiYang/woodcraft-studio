@@ -4,18 +4,12 @@
 // 立柱的位置有根據：先定冷氣那一格（洞口兩邊立柱＋木心板），再照板寬排接縫和板中間，只補冷氣那一格沒托到的地方。
 // 角材看受力擺：正面那一片 33 朝前後、底面那一片 33 朝上下；貼天花、貼牆的兩支因此都是 33 貼 RC。
 // 這裡跑的是出貨的排骨架、料單、畫圖與開頁程式；只有抽屜、鍵盤、提示與儲存是替身。
-const fs = require('node:fs');
-const path = require('node:path');
+const { section } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-const from = script.indexOf('/* ---------- 冷氣包樑 ----------'), to = script.indexOf('/* ---------- 冷氣包樑結束 ---------- */', from);
-assert(from >= 0 && to > from, 'shipped 冷氣包樑 section must exist');
-const shipped = script.slice(from, to);
+const shipped = section('/* ---------- 冷氣包樑 ----------', '/* ---------- 冷氣包樑結束 ---------- */');
 const plain = value => JSON.parse(JSON.stringify(value));
 // 測試用的固定樣本（洞在中間，上下都有橫角材）；App 的預設值另外測。
 const DEF = { L: 2400, D: 700, Hd: 700, rw: 700, rh: 80, rl: 600, rt: 340, bw: 915, rs: 0, stock: 2400 };
@@ -285,6 +279,62 @@ test('存的數字：壞的、超出範圍的不收，其他照存的來', () =>
   assert.deepEqual(plain(fixture({ bw: 200, rs: 'x', sp: 360 }).api.awLoad()), APP_DEF, '舊版存的間距不理它；亂的起點當成左邊');
   const c = fixture(); c.api.awSave({ ...DEF, bw: 1220, rs: 1 });
   assert.equal(plain(c.api.awLoad()).bw, 1220); assert.equal(plain(c.api.awLoad()).rs, 1);
+});
+
+test('寫入失敗保留工作中的尺寸與封板方向，重開、料單和帶入立面都讀同一份，重試成功才解除警告', () => {
+  const c = fixture(APP_DEF), set = c.localStorage.setItem;
+  c.api.awOpen();
+  c.localStorage.setItem = () => { throw Error('quota'); };
+  click(c, { '[data-aw]': { dataset: { aw: 'L' } } });
+  c.dialog.onOK(3000);
+  assert.match(c.drawer.body, /沒存到/);
+  assert.match(c.drawer.body, /這一段多長<\/small>3,000/);
+  click(c, { '[data-aw-from]': {} });
+  c.api.awOpen();
+  assert.deepEqual(plain(c.api.awLoad()), { ...APP_DEF, L: 3000, rs: 1 });
+  assert.deepEqual(JSON.parse(c.store.get('gz-acwrap')), APP_DEF);
+  click(c, { '[data-aw-copy]': {} });
+  assert.match(c.copied, /這一段長 3,000/);
+  c.localStorage.setItem = set;
+  click(c, { '[data-aw-retry]': {} });
+  assert.doesNotMatch(c.drawer.body, /沒存到/);
+  assert.deepEqual(JSON.parse(c.store.get('gz-acwrap')), { ...APP_DEF, L: 3000, rs: 1 });
+});
+
+test('包樑尚未存入時其他分頁已更新，重試不會覆寫那份', () => {
+  const c = fixture(APP_DEF);
+  c.api.awOpen();
+  c.store.set('gz-acwrap', JSON.stringify({ ...APP_DEF, L: 3600 }));
+  click(c, { '[data-aw-from]': {} });
+  assert.match(c.drawer.body, /另一個分頁/);
+  assert.equal(c.api.awLoad().rs, 1);
+  assert.equal(JSON.parse(c.store.get('gz-acwrap')).L, 3600);
+  c.confirm = () => false;
+  click(c, { '[data-aw-reload]': {} });
+  assert.equal(c.api.awLoad().L, 2400);
+  c.confirm = () => true;
+  click(c, { '[data-aw-reload]': {} });
+  assert.equal(c.api.awLoad().L, 3600);
+});
+
+test('確認載入另一份後讀取失敗、遺失或內容不完整，保留原草稿和警告，直到重試成功', () => {
+  const c = fixture(APP_DEF), get = c.localStorage.getItem;
+  c.api.awOpen();
+  c.store.set('gz-acwrap', JSON.stringify({ ...APP_DEF, L: 3600 }));
+  click(c, { '[data-aw]': { dataset: { aw: 'L' } } });
+  c.dialog.onOK(3000);
+  c.confirm = () => true;
+  for (const raw of [undefined, null, '{壞掉', '{}', JSON.stringify({ ...APP_DEF, rs: 2 }), JSON.stringify({ ...APP_DEF, L: -1 })]) {
+    c.localStorage.getItem = () => { if (raw === undefined) throw Error('denied'); return raw; };
+    click(c, { '[data-aw-reload]': {} });
+    assert.equal(c.api.awLoad().L, 3000);
+    assert.match(c.drawer.body, /data-aw-reload/);
+    assert.match(c.events.pop(), /已保留/);
+  }
+  c.localStorage.getItem = get;
+  click(c, { '[data-aw-reload]': {} });
+  assert.equal(c.api.awLoad().L, 3600);
+  assert.doesNotMatch(c.drawer.body, /沒存到/);
 });
 
 test('開頁：九個數字都能點、從哪邊開始封可以切；改了就存、重排；排不出來只給原因，不給圖和料單', () => {

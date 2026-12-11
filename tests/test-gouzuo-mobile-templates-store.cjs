@@ -5,7 +5,7 @@
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { namedSection, shipped } = require('./gouzuo-mobile-source.cjs');
+const { namedSection, declaration } = require('./gouzuo-mobile-source.cjs');
 
 const block = namedSection('我的範本資料');
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -41,7 +41,7 @@ function fixture(storage = new Map()) {
     matOf: key => ['cal', 'studV', 'studH', 'ply'].includes(key) ? { key } : null,
     SPECS: { '48': { long: 2440, short: 1220 }, '36': { long: 1830, short: 915 } },
   });
-  vm.runInContext(['sdRangeError', 'sdRepeatError', 'sdStoredSetting', 'scheck'].map(shipped).join('\n') + '\n' + block, context);
+  vm.runInContext(['SECTION_ITEM_LIMIT', 'sdRangeError', 'sdRepeatError', 'sdStoredSetting', 'scheck'].map(declaration).join('\n') + '\n' + block, context);
   const call = (name, ...args) => {
     context.inputArgs = args;
     return plain(vm.runInContext(`${name}(...inputArgs)`, context));

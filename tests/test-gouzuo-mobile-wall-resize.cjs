@@ -2,51 +2,18 @@
 
 // Execute the shipped mobile geometry. Only the persistence boundary is observed;
 // the test does not substitute wall movement, opening placement or collision rules.
-const fs = require('node:fs');
-const path = require('node:path');
+const { script, shipped, constant, planGeometry } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = process.env.GOUZUO_MOBILE_TEST_HTML ||
-  path.join(__dirname, '../public/apps/gouzuo/mobile/index.html');
-const html = fs.readFileSync(sourcePath, 'utf8');
-const source = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .map(match => match[1]).find(script => script.includes('function plenTry('));
-assert(source, 'the shipped mobile wall-length editor must be present');
-
-function sourceLine(name) {
-  const match = new RegExp('^const ' + name + '\\b[^\\n]*', 'm').exec(source);
-  assert(match, 'shipped declaration must exist: ' + name);
-  return match[0];
-}
-
-function shippedFunction(name) {
-  const match = new RegExp('^function ' + name + '\\(', 'm').exec(source);
-  assert(match, 'shipped function must exist: ' + name);
-  let end = source.indexOf('\n', match.index);
-  while (end >= 0) {
-    const candidate = source.slice(match.index, end);
-    try {
-      new vm.Script('(' + candidate + ')');
-      return candidate;
-    } catch (_) {
-      end = source.indexOf('\n', end + 1);
-    }
-  }
-  throw new Error('Cannot extract shipped function: ' + name);
-}
-
-const geometryStart = source.indexOf('/* ---------- 幾何 ---------- */');
-const geometryEnd = source.indexOf('function pbox(', geometryStart);
-assert(geometryStart >= 0 && geometryEnd > geometryStart, 'the mobile geometry block must exist');
-const geometry = source.slice(geometryStart, geometryEnd);
+assert(script.includes('function plenTry('), 'the shipped mobile wall-length editor must be present');
 const candidateScript = new vm.Script([
   "'use strict';",
-  sourceLine('NF'), sourceLine('clampN'), sourceLine('PLIM'), sourceLine('pnum'), sourceLine('pcopy'),
-  geometry,
-  shippedFunction('pcross'),
-  shippedFunction('proomOK'), shippedFunction('pnotesOK'), shippedFunction('slPlanOK'), shippedFunction('pcheck'),
+  constant('NF'), constant('clampN'), constant('PLIM'), constant('pnum'), constant('pcopy'),
+  planGeometry(),
+  shipped('pcross'),
+  shipped('proomOK'), shipped('pnotesOK'), shipped('slPlanOK'), shipped('pcheck'),
   '({ resize: plenTry, readPlan: pcheck });'
 ].join('\n'), { filename: 'gouzuo-mobile-wall-resize.js' });
 

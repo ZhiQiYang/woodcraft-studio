@@ -243,9 +243,8 @@ test('異常原檔不被覆寫，超量整批拒絕，空間不足時提示並�
   assert.deepEqual(JSON.parse(c.store.get('gz-elev')).segs, []);
 });
 
-test('這一頁接在手機版上：工具盒有入口、網址 #elev 直接開、開著的時候底下的工具列和鍵盤不搶', () => {
+test('這一頁接在手機版上：工具盒有入口、開著的時候底下的工具列和鍵盤不搶', () => {
   assert.match(script, /\['elev', '立面圖', elOpen\]/);
-  assert.match(script, /location\.hash === '#elev'\) try \{ elOpen\(\); \}/);
   assert.match(script, /if \(app\.classList\.contains\('pg-elev'\)\) return elKey\(e\);/);
   assert.match(script, /dock\.inert = sh \|\| pd \|\| ev;/);
   assert.equal(typeof api.IC.elev, 'string');
