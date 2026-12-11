@@ -24,7 +24,7 @@ function fixture(stored) {
     const esc = s => String(s); var el = null;
     ${wrap}
     ${calc}
-    globalThis.api = { EL_DEF, EL_EDGE, EL_JOINT, IC, elN, elBox, elInfo, elMembers, elBill, elText, elAdd, elNear, elMove, elLen, elArray, elFromWrap, elLoad,
+    globalThis.api = { EL_DEF, EL_EDGE, EL_JOINT, IC, elN, elBox, elInfo, elMembers, elBill, elText, elAdd, elNear, elMove, elLen, elArray, elDivide, elFromWrap, elLoad,
       save: st => { el = st; elSave(); }, awPlan, AW_DEF };`, c);
   return c;
 }
@@ -151,6 +151,30 @@ test('等距排：排到它頂著的那兩條線的盡頭，會跟現有角材�
   const loose = plain(api.elArray([[0, 0, 1000, 0], [0, 0, 0, 500], [1000, 0, 1000, 500], [300, 100, 300, 400]], 3, 1, 300, O()));
   assert.deepEqual(loose.segs.slice(4).map(s => s[0]), [600, 900], '沒頂著別的線：排在整張圖的範圍裡');
   assert.equal(api.elArray(segs, 4, 1, 0, O()).n, 0);
+});
+
+test('平分（打 916 ÷ 3）：在那段裡平分，不會排過頭；盡頭沒有線就補一條', () => {
+  const segs = frame(2400, 600).concat([[916, 0, 916, 600]]);
+  const r = plain(api.elDivide(segs, 2, 1, 916, 3, O()));
+  assert.equal(r.n, 2, '916 那裡已經有立柱：只放中間兩支'); assert.deepEqual(r.segs.slice(5).map(s => s[0]), [305.5, 610.5]);
+  assert.deepEqual(r.segs.slice(5).map(s => [s[1], s[3]]), [[0, 600], [0, 600]]);
+  assert.equal(segs.length, 5, '原來的線不動');
+  const end = plain(api.elDivide(frame(2400, 600), 2, 1, 1200, 4, O()));
+  assert.deepEqual(end.segs.slice(4).map(s => s[0]), [300, 600, 900, 1200], '盡頭 1,200 沒有線：補一條');
+  const back = plain(api.elDivide(segs, 4, -1, 916, 2, O()));
+  assert.deepEqual(back.segs.slice(5).map(s => s[0]), [458], '從 916 往左平分到外框');
+  const all = plain(api.elDivide(frame(2400, 600), 2, 1, 2400, 5, O()));
+  assert.deepEqual(all.segs.slice(4).map(s => s[0]), [480, 960, 1440, 1920], '整段平分：盡頭就是外框，不重複');
+  const seven = plain(api.elDivide(frame(2400, 600), 2, 1, 2400, 7, O()));
+  assert.deepEqual(seven.segs.slice(4).map(s => s[0]), [343, 685.5, 1028.5, 1371.5, 1714.5, 2057], '除不盡：每支各自取到 0.5，誤差不會累積到最後一格');
+  const rows = plain(api.elDivide(frame(2400, 1200), 0, 1, 1200, 3, O()));
+  assert.deepEqual(rows.segs.slice(4).map(s => s[1]), [400, 800], '橫料往上平分');
+  const skip = plain(api.elDivide(segs.concat([[300, 0, 300, 600]]), 2, 1, 916, 3, O()));
+  assert.deepEqual(skip.segs.slice(6).map(s => s[0]), [610.5], '305.5 會跟 300 那支疊到，跳過');
+  assert.match(api.elDivide(segs, 2, 1, 3000, 3, O()), /只到 2,400/, '超出外框');
+  assert.match(api.elDivide(segs, 2, -1, 300, 2, O()), /只到 0/, '左邊沒有地方');
+  assert.match(api.elDivide(segs, 2, 1, 60, 3, O()), /比角材的寬/, '每格比角材窄');
+  assert.match(api.elDivide(segs, 2, 1, 916, 1, O()), /最少分 2 格/);
 });
 
 test('帶入冷氣包樑：線套上角材，裁出來的跟冷氣包樑那一頁正面骨架的料單一樣', () => {
