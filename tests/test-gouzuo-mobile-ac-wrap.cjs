@@ -317,6 +317,26 @@ test('包樑尚未存入時其他分頁已更新，重試不會覆寫那份', ()
   assert.equal(c.api.awLoad().L, 3600);
 });
 
+test('確認載入另一份後讀取失敗、遺失或內容不完整，保留原草稿和警告，直到重試成功', () => {
+  const c = fixture(APP_DEF), get = c.localStorage.getItem;
+  c.api.awOpen();
+  c.store.set('gz-acwrap', JSON.stringify({ ...APP_DEF, L: 3600 }));
+  click(c, { '[data-aw]': { dataset: { aw: 'L' } } });
+  c.dialog.onOK(3000);
+  c.confirm = () => true;
+  for (const raw of [undefined, null, '{壞掉', '{}', JSON.stringify({ ...APP_DEF, rs: 2 }), JSON.stringify({ ...APP_DEF, L: -1 })]) {
+    c.localStorage.getItem = () => { if (raw === undefined) throw Error('denied'); return raw; };
+    click(c, { '[data-aw-reload]': {} });
+    assert.equal(c.api.awLoad().L, 3000);
+    assert.match(c.drawer.body, /data-aw-reload/);
+    assert.match(c.events.pop(), /已保留/);
+  }
+  c.localStorage.getItem = get;
+  click(c, { '[data-aw-reload]': {} });
+  assert.equal(c.api.awLoad().L, 3600);
+  assert.doesNotMatch(c.drawer.body, /沒存到/);
+});
+
 test('開頁：九個數字都能點、從哪邊開始封可以切；改了就存、重排；排不出來只給原因，不給圖和料單', () => {
   const c = fixture(); c.api.awOpen();
   assert.equal(c.drawer.title, '冷氣包樑'); assert.equal(c.sheet.className, 'full aw');

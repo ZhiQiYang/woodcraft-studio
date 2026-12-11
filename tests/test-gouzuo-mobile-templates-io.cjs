@@ -73,6 +73,28 @@ function fixture() {
   return { ctx, storage, writes, messages, failures, run, get, click, setLibrary, readLibrary, importFile, state };
 }
 
+test('剖面超過上限時整份拒絕，不截斷材料或先改動專案、範本及歷史', () => {
+  for (const kind of ['獨立', '連動', '純平面檔']) {
+    const f = fixture(), before = f.state(), data = file(bundle(entry()));
+    const section = kind === '獨立' ? data.sec : data.plan.sections[0].section;
+    section.items = Array.from({ length: 2001 }, (_, i) => ({ ...section.items[0], id: i + 1 }));
+    f.importFile(kind === '純平面檔' ? data.plan : data);
+    assert.match(f.messages.at(-1) || '', /2000.*未匯入/, kind);
+    assert.equal(f.ctx.confirmation, undefined);
+    assert.deepEqual(f.state(), before);
+    assert.deepEqual(f.writes, []);
+  }
+});
+
+test('剛好 2000 件仍可匯入，不截斷最後一件', () => {
+  const f = fixture(), data = file();
+  data.sec.items = Array.from({ length: 2000 }, (_, i) => ({ ...data.sec.items[0], id: i + 100 }));
+  f.importFile(data);
+  f.click('平面和剖面都換');
+  assert.equal(f.run('items.length'), 2000);
+  assert.equal(f.run('items.at(-1).id'), 2099);
+});
+
 function inputEntrypoints(f) {
   const handlers = {}, input = { style: {}, files: [], value: '', setAttribute() {}, addEventListener(name, callback) { handlers[name] = callback; } }, textarea = { value: '', focus() {} };
   Object.assign(f.ctx, {
