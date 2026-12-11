@@ -833,6 +833,21 @@ const scenarios = {
     await phone.tap('#sheet [data-x]', undefined, 500); await phone.tap('.el-top .btn', '料單', 700); k = await page();
     ok('料單跟著變：左右兩支 600 通長，上下兩支 2,346 夾中間', /・2,346 × 2 支/.test(k.bill) && /・600 × 2 支/.test(k.bill), k.bill);
     await phone.tap('#sheet [data-x]', undefined, 500);
+    /* 換圖：立面圖頂上的「換圖」、工具列的換圖鍵（窄的手機收在工具盒選單裡）都能在剖面、平面、立面之間換 */
+    const where = () => phone.eval(() => ({ page: window.__gz.page, elev: document.getElementById('app').classList.contains('pg-elev'),
+      title: (document.querySelector('#sheet #sheetT') || {}).innerText || '', open: document.getElementById('sheet').style.display === 'flex',
+      picks: [...document.querySelectorAll('#sheet [data-pg]')].map(b => b.innerText.split('\n')[0]), key: document.getElementById('vPage').offsetParent ? document.getElementById('vPage').innerText.replace(/\s+/g, '') : '' }));
+    await phone.tap('.el-top [data-el="page"]', undefined, 600); let w = await where();
+    ok('立面圖頂上點「換圖」：三張圖選一張，現在這張有標出來', w.open && w.title === '要看哪一張圖？' && w.picks.join() === '剖面圖,平面圖,立面圖（現在這張）', w);
+    await phone.tap('#sheet [data-pg="plan"]', undefined, 800); w = await where();
+    ok('選平面圖：立面圖收起來，換到平面', !w.open && !w.elev && w.page === 'plan', w);
+    if (w.key) { await phone.tap('#vPage', undefined, 600); w = await where();
+      ok('工具列的換圖鍵寫「平面 換圖›」，點了一樣三張選一張', w.open && w.picks.join() === '剖面圖,平面圖（現在這張）,立面圖', w);
+      await phone.tap('#sheet [data-pg="elev"]', undefined, 800); }
+    else { await phone.tap('#ball', undefined, 600); await phone.tap('#menu [data-qa="elev"]', undefined, 800); }
+    w = await where(); ok('從平面換到立面圖：上次畫的線還在', w.elev && !w.open && (await page()).segs.length === 4, w);
+    await phone.tap('.el-top [data-el="page"]', undefined, 600); await phone.tap('#sheet [data-pg="sec"]', undefined, 800); w = await where();
+    ok('再換回剖面圖：剖面圖原封不動', !w.elev && w.page === 'sec' && (await page()).sec === sec, w);
   }
 };
 
