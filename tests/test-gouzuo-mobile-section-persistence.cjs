@@ -2,27 +2,13 @@
 
 // Exercise the shipped linked-document controller, history and storage. Geometry
 // and browser drawing have their own tests; these fixtures only adapt the DOM.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function shipped(name, kind = 'function') {
-  const m = new RegExp('^' + kind + ' ' + name + '\\b', 'm').exec(script);
-  assert(m, 'shipped declaration ' + name);
-  for (let end = script.indexOf('\n', m.index); end >= 0; end = script.indexOf('\n', end + 1)) {
-    const s = script.slice(m.index, end); try { new vm.Script(s); return s; } catch (_) {}
-  }
-  throw Error('cannot extract ' + name);
-}
-const begin = script.indexOf('/* ---------- 剖面連動存檔 ---------- */');
-const end = script.indexOf('/* ---------- 剖面連動存檔結束 ---------- */', begin);
-assert(begin > 0 && end > begin);
-const block = script.slice(begin, end);
-const geometry = script.slice(script.indexOf('/* ---------- 剖面線幾何 ---------- */'),
-  script.indexOf('/* ---------- 剖面線幾何結束 ---------- */'));
+const { namedSection, shipped, constant } = require('./gouzuo-mobile-source.cjs');
+
+const block = namedSection('剖面連動存檔');
+const geometry = namedSection('剖面線幾何');
 const plain = o => JSON.parse(JSON.stringify(o));
 const scene = (id = 1, RW = 4000) => ({ H: 2800, RW, nextId: id + 1, items: [{ id, k: 'cal', x: 100, y: 100, w: 600, h: 9, fixed: false, stud: false }], lines: [] });
 const cut = (id = 1, extra = {}) => ({ id, label: String.fromCharCode(64 + id), rid: 1, axis: 'h', side: 1, at: [2000, 1200], section: scene(10 + id), ...extra });
@@ -62,8 +48,8 @@ function fixture(storage = new Map()) {
     const switchPage=to=>{page=to;};
     ${geometry}
     ${block}
-    ${declarations.map(n => shipped(n, 'const')).join('\n')}
-    ${functions.map(n => shipped(n)).join('\n')}
+    ${declarations.map(constant).join('\n')}
+    ${functions.map(shipped).join('\n')}
     scSyncPlan();sLast=sCore();
   `, ctx);
   const run = s => vm.runInContext(s, ctx);
@@ -76,7 +62,7 @@ function integrated() {
   const f = fixture();
   Object.assign(f.ctx, { scFit() {}, pask() {}, fmt: n => String(Math.round(n)) });
   f.run(`let scPlacing=null,scAxis='h',pview={s:1,ox:0,oy:0};
-    ${['scGet', 'scName', 'scPlace', 'scChanged', 'scAssign', 'scChange', 'scFlip', 'scRotate', 'scDelete', 'scOverflow', 'scDragBegin', 'scDrag'].map(n => shipped(n)).join('\n')}`);
+    ${['scGet', 'scName', 'scPlace', 'scChanged', 'scAssign', 'scChange', 'scFlip', 'scRotate', 'scDelete', 'scOverflow', 'scDragBegin', 'scDrag'].map(shipped).join('\n')}`);
   return f;
 }
 
@@ -257,7 +243,7 @@ test('real export/import roundtrip carries every linked drawing and the independ
   const f = integrated(); Object.assign(f.ctx, {
     HTMLAnchorElement: { prototype: {} }, navigator: {}, pfname: () => 'drawing.json', ptext: text => { f.ctx.exported = text; }
   });
-  f.run(`${shipped('PLIM', 'const')}\n${['proomOK', 'pnotesOK', 'pfixOps', 'pcheck', 'pexport', 'pimport'].map(n => shipped(n)).join('\n')}`);
+  f.run(`${constant('PLIM')}\n${['proomOK', 'pnotesOK', 'pfixOps', 'pcheck', 'pexport', 'pimport'].map(shipped).join('\n')}`);
   f.run('slSelect(1);items[0].x=1111;pexport()'); const exported = JSON.parse(f.ctx.exported);
   assert.equal(exported.v, 1); assert.equal(exported.sec.items[0].id, 1); assert.equal(exported.plan.sections[0].section.items[0].x, 1111);
   assert.equal(exported.plan.sections[1].section.items[0].id, 12);
@@ -269,7 +255,7 @@ test('real export/import roundtrip carries every linked drawing and the independ
 });
 
 test('cancelled section drag refreshes active RW before flush and reverses any intermediate save', () => {
-  const f = integrated(); f.run(`const ppts=new Map();${shipped('pupH', 'const')}
+  const f = integrated(); f.run(`const ppts=new Map();${constant('pupH')}
     plan.rooms[0].pts=[[0,0],[6000,0],[6000,2000],[3000,2000],[3000,5000],[0,5000]];
     plan.rooms[0].t=[120,120,120,120,120,120];plan.sections=[{id:1,label:'A',rid:1,...scCreate(proom(1),[1500,1000],'h',1),section:mtCopy(plan.sections[0].section)}];scSyncPlan();
     slSelect(1);page='plan';pdirty=true;psaveNow();PG={};scDragBegin(PG,{sid:1,part:'line'});ppts.set(7,{x:1500,y:3500});scDrag(PG,0,2500);`);

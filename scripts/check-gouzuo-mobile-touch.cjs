@@ -866,6 +866,20 @@ const scenarios = {
     w = await where(); ok('從平面換到立面圖：上次畫的線還在', w.elev && !w.open && (await page()).segs.length === 4, w);
     await phone.tap('.el-top [data-el="page"]', undefined, 600); await phone.tap('#sheet [data-pg="sec"]', undefined, 800); w = await where();
     ok('再換回剖面圖：剖面圖原封不動', !w.elev && w.page === 'sec' && (await page()).sec === sec, w);
+
+    const segs = [[0, 0, 20000, 0], [0, 6000, 20000, 6000], [0, 0, 0, 6000], [20000, 0, 20000, 6000]];
+    for (let i = 1; i <= 663; i++) segs.push([i * 30, 0, i * 30, 6000]);
+    const saved = JSON.stringify({ v: 1, segs, o: { w: 27, stock: 2400, edge: 'outer', joint: 'long' } });
+    await phone.fresh({ 'gz-elev': saved });
+    for (let i = 1; i <= 2; i++) {
+      await phone.reload();
+      await phone.tap('#ball', undefined, 600); await phone.tap('#menu button', '全部工具', 700); await phone.tap('#sheet button', '立面圖', 700);
+      await phone.tap('.el-dock .btn', '看全部', 600);
+      const big = await page(), { s: scale, ox, oy } = big.view;
+      ok(`第 ${i} 次重開，667 條線、順序和原檔都完整`, big.lines === 667 && big.saved === saved &&
+        JSON.stringify(big.segs) === JSON.stringify(segs), big.lines);
+      ok('看全部保留四邊', ox > 0 && ox + 20000 * scale < big.cv.w && oy < big.cv.h && oy - 6000 * scale > 0, big.view);
+    }
   }
 };
 

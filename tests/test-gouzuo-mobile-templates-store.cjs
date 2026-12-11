@@ -2,25 +2,12 @@
 
 // Execute the actual mobile library and section validators. Storage is the only
 // adapter: no DOM, drawing history, or in-memory template cache is involved.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const begin = script.indexOf('/* ---------- 我的範本資料 ---------- */');
-const end = script.indexOf('/* ---------- 我的範本資料結束 ---------- */', begin);
-assert(begin > 0 && end > begin, 'mobile template library block exists');
-const block = script.slice(begin, end);
-function shipped(name) {
-  const match = new RegExp('^function ' + name + '\\b', 'm').exec(script);
-  assert(match, 'shipped function ' + name);
-  for (let end = script.indexOf('\n', match.index); end >= 0; end = script.indexOf('\n', end + 1)) {
-    const source = script.slice(match.index, end); try { new vm.Script(source); return source; } catch (_) {}
-  }
-  throw Error('cannot extract ' + name);
-}
+const { namedSection, shipped } = require('./gouzuo-mobile-source.cjs');
+
+const block = namedSection('我的範本資料');
 const plain = value => JSON.parse(JSON.stringify(value));
 function section(extra = {}) {
   return {

@@ -2,31 +2,14 @@
 
 // Exercise the shipped depth schema, setters, history, import/export and tab sync.
 // The adapters replace only DOM drawing and storage, never the state transitions.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function shipped(name, kind = 'function') {
-  const m = new RegExp('^' + kind + ' ' + name + '\\b', 'm').exec(script);
-  assert(m, 'shipped declaration ' + name);
-  for (let end = script.indexOf('\n', m.index); end >= 0; end = script.indexOf('\n', end + 1)) {
-    const s = script.slice(m.index, end); try { new vm.Script(s); return s; } catch (_) {}
-  }
-  throw Error('cannot extract ' + name);
-}
-const begin = script.indexOf('/* ---------- 剖面連動存檔 ---------- */');
-const end = script.indexOf('/* ---------- 剖面連動存檔結束 ---------- */', begin);
-assert(begin > 0 && end > begin);
-const block = script.slice(begin, end);
-const depthBegin = script.indexOf('/* ---------- 材料深度存檔 ---------- */');
-const depthEnd = script.indexOf('/* ---------- 材料深度存檔結束 ---------- */', depthBegin);
-assert(depthBegin > 0 && depthEnd > depthBegin);
-const depthBlock = ['sdRangeError', 'sdRepeatError'].map(n => shipped(n)).join('\n') + '\n' + script.slice(depthBegin, depthEnd);
-const geometry = script.slice(script.indexOf('/* ---------- 剖面線幾何 ---------- */'),
-  script.indexOf('/* ---------- 剖面線幾何結束 ---------- */'));
+const { namedSection, shipped, constant } = require('./gouzuo-mobile-source.cjs');
+
+const block = namedSection('剖面連動存檔');
+const depthBlock = ['sdRangeError', 'sdRepeatError'].map(shipped).join('\n') + '\n' + namedSection('材料深度存檔');
+const geometry = namedSection('剖面線幾何');
 const plain = o => JSON.parse(JSON.stringify(o));
 const scene = (id = 1, RW = 4000) => ({ H: 2800, RW, nextId: id + 1, items: [{ id, k: 'cal', x: 100, y: 100, w: 600, h: 9, fixed: false, stud: false }], lines: [] });
 const cut = (id = 1, extra = {}) => ({ id, label: String.fromCharCode(64 + id), rid: 1, axis: 'h', side: 1, at: [2000, 1200], section: scene(10 + id), ...extra });
@@ -67,8 +50,8 @@ function fixture() {
     ${geometry}
     ${block}
     ${depthBlock}
-    ${declarations.map(n => shipped(n, 'const')).join('\n')}
-    ${functions.map(n => shipped(n)).join('\n')}
+    ${declarations.map(constant).join('\n')}
+    ${functions.map(shipped).join('\n')}
     scSyncPlan();sLast=sCore();
   `, ctx);
   const run = s => vm.runInContext(s, ctx);
@@ -91,7 +74,7 @@ function drawerFixture() {
   });
   f.run(`let sheetClose=null,sheetOpener=null,kpKey=null,orientTmp=null,lsOn=false,view={s:1,ox:0,oy:3000};
     const W=()=>390,go=v=>{view={...v};};
-    ${['openSheet', 'closeSheet', 'keypad', 'sdContext', 'sdOpenItem', 'sdSectionDepth'].map(n => shipped(n)).join('\n')}`);
+    ${['openSheet', 'closeSheet', 'keypad', 'sdContext', 'sdOpenItem', 'sdSectionDepth'].map(shipped).join('\n')}`);
   f.click = (selector, dataset = {}) => {
     const handler = f.ctx.sheet.onclick; if (!handler) return false;
     handler({ target: { closest: target => target === selector ? { dataset } : null } }); return true;
@@ -237,7 +220,7 @@ test('remote plan sync preserves linked settings and leaves the legacy manual de
 
 test('real export/import roundtrip retains manual depth, material ranges and linked repetition settings', () => {
   const f = fixture(); Object.assign(f.ctx, { HTMLAnchorElement: { prototype: {} }, navigator: {}, pfname: () => 'drawing.json', ptext: text => { f.ctx.exported = text; } });
-  f.run(`${shipped('PLIM', 'const')}\n${['proomOK', 'pnotesOK', 'pfixOps', 'pcheck', 'pexport', 'pimport'].map(n => shipped(n)).join('\n')}`);
+  f.run(`${constant('PLIM')}\n${['proomOK', 'pnotesOK', 'pfixOps', 'pcheck', 'pexport', 'pimport'].map(shipped).join('\n')}`);
   f.run('sdSetDepth(4200);sdSetItemDepth(1,{mode:"range",start:0,end:3500});slSelect(1);sdSetItemDepth(11,{mode:"repeat",start:50,end:1700,spacing:400,size:27});pexport()');
   const exported = JSON.parse(f.ctx.exported); assert.equal(exported.sec.depth, 4200); assert.equal(exported.sec.items[0].depth.end, 3500);
   assert.equal(exported.plan.sections[0].section.items[0].depth.spacing, 400); assert.equal('depth' in exported.plan.sections[0].section, false);

@@ -2,37 +2,16 @@
 // 壁掛冷氣和管線：包樑時要先留給冷氣師傅的條件。資料上是 RC 塊加記號，不進用料。
 // 全部只提醒、不擋：上方／前方留空被擋到、背後鎖不住、管線遠端放不下。
 // 這裡跑的是出貨的檢查、放置、改數字與讀檔程式；只有畫面、提示與鏡頭是替身。
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-
-function section(from, to) {
-  const start = script.indexOf(from), end = script.indexOf(to, start);
-  assert(start >= 0 && end > start, 'shipped section must exist: ' + from);
-  return script.slice(start, end);
-}
-function shippedFunction(name) {
-  const match = new RegExp('^function ' + name + '\\(', 'm').exec(script);
-  assert(match, 'shipped function must exist: ' + name);
-  let end = script.indexOf('\n', match.index);
-  while (end >= 0) {
-    const candidate = script.slice(match.index, end);
-    try { new vm.Script('(' + candidate + ')'); return candidate; }
-    catch (_) { end = script.indexOf('\n', end + 1); }
-  }
-  throw new Error('cannot extract shipped function: ' + name);
-}
+const { section, shipped } = require('./gouzuo-mobile-source.cjs');
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
 const equipment = section('/* ---------- 冷氣、管線（壁掛式）', '/* 改房間只移動原本貼右牆');
-const commands = ['slState', 'editField', 'snapPos', 'sdStoredSetting', 'scheck', 'roomTry', 'setRoom'].map(shippedFunction).join('\n');
+const commands = ['slState', 'editField', 'snapPos', 'sdStoredSetting', 'scheck', 'roomTry', 'setRoom'].map(shipped).join('\n');
 const plain = value => JSON.parse(JSON.stringify(value));
 const RW = 3600, H = 2800;
 const ac = (id, x, y, side = 'l', more = {}) => ({ id, k: 'rc', rc: true, ac: side, stud: false, w: 230, h: 300, x, y, fixed: false, ct: 100, cf: 300, ...more });

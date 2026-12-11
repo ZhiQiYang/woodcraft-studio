@@ -2,30 +2,13 @@
 
 // Exercise the shipped depth drawers, numeric keypad, placement and text-share
 // callbacks. The adapters provide only DOM, viewport, storage and share surfaces.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const { script, section, namedSection, shipped, constant } = require('./gouzuo-mobile-source.cjs');
+
 const plain = value => JSON.parse(JSON.stringify(value));
 
-function shipped(name, kind = 'function') {
-  const match = new RegExp('^' + kind + ' ' + name + '\\b', 'm').exec(script);
-  assert(match, 'missing shipped implementation: ' + name);
-  for (let end = script.indexOf('\n', match.index); end >= 0; end = script.indexOf('\n', end + 1)) {
-    const candidate = script.slice(match.index, end);
-    try { new vm.Script(candidate); return candidate; } catch (_) {}
-  }
-  throw Error('cannot extract ' + name);
-}
-function block(from, to) {
-  const start = script.indexOf(from), end = script.indexOf(to, start);
-  assert(start >= 0 && end > start, 'missing shipped block: ' + from);
-  return script.slice(start, end);
-}
 const material = changes => ({ id: 1, k: 'cal', stud: false, x: 500, y: 500, w: 600, h: 9, fixed: false, spec: '36', edge: 'long', ...changes });
 const room = changes => ({ id: 11, name: '客廳', closed: true, pts: [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], ...changes });
 const cut = changes => ({ id: 1, label: 'A', rid: 11, roomName: '客廳', axis: 'h', side: 1, at: [3000, 1000], resolvedDepth: 3000, ...changes });
@@ -87,13 +70,13 @@ function fixture(options = {}) {
     const zoomTo=()=>render(),fitItems=()=>render(),fitWork=()=>{},scFit=()=>{};
     const ppush=()=>{undoStack.push(JSON.stringify(plan));redoStack=[];};
     const scChange=(id,fn)=>{const c=plan.sections.find(q=>q.id===id);if(!c)return false;const before=JSON.stringify(plan);fn(c);if(JSON.stringify(plan)!==before){undoStack.push(before);redoStack=[];return true;}return false;};
-    ${block('const MATS = [', '/* ---------- 狀態')}
-    ${block('/* ---------- 剖面線幾何 ---------- */', '/* ---------- 剖面線幾何結束 ---------- */')}
-    ${block('/* ---------- 材料深度與用料：純計算 ---------- */', '/* ---------- 材料深度與用料：純計算結束 ---------- */')}
-    ${block('/* ---------- 材料深度存檔 ---------- */', '/* ---------- 材料深度存檔結束 ---------- */')}
-    ${block('/* ---------- 材料深度操作 ---------- */', '/* ---------- 材料深度操作結束 ---------- */')}
-    ${declarations.map(n => shipped(n, 'const')).join('\n')}
-    ${['slState','keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scChanged','scAssign','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(n => shipped(n)).join('\n')}
+    ${section('const MATS = [', '/* ---------- 狀態')}
+    ${namedSection('剖面線幾何')}
+    ${namedSection('材料深度與用料：純計算')}
+    ${namedSection('材料深度存檔')}
+    ${namedSection('材料深度操作')}
+    ${declarations.map(constant).join('\n')}
+    ${['slState','keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scChanged','scAssign','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(shipped).join('\n')}
   `, ctx);
   const run = source => vm.runInContext(source, ctx);
   const get = source => plain(run(source));

@@ -2,25 +2,13 @@
 // 剖面：手指放開後「快出畫面的牆自動收回來」。2026-12 實機回報：工具盒放在畫面右下角（房間下方的空白處），
 // 稍微放大、平移後一放開，右牆被推出工具盒那一整條，左牆反而被擠出畫面。
 // 這裡跑出貨的 fit／clampView／tidy／go；畫面大小、工具盒位置由測試給。
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-function shippedFunction(name) {
-  const match = new RegExp('^function ' + name + '\\(', 'm').exec(script);
-  assert(match, 'shipped function must exist: ' + name);
-  let end = script.indexOf('\n', match.index);
-  while (end >= 0) { const candidate = script.slice(match.index, end);
-    try { new vm.Script('(' + candidate + ')'); return candidate; } catch (_) { end = script.indexOf('\n', end + 1); } }
-  throw new Error('cannot extract shipped function: ' + name);
-}
-const line = start => { const at = script.indexOf(start); assert(at >= 0, 'shipped line must exist: ' + start); return script.slice(at, script.indexOf('\n', at)); };
-const camera = ['fit', 'clampView', 'tidy', 'go', 'fitAll'].map(shippedFunction).join('\n');
+const { shipped, constant } = require('./gouzuo-mobile-source.cjs');
+
+const camera = ['fit', 'clampView', 'tidy', 'go', 'fitAll'].map(shipped).join('\n');
 
 /* 390 × 600 的畫布，房間 3600 × 2800。ballTop：工具盒浮在右邊（或左邊）時它的上緣；null＝收在工具列裡 */
 function fixture({ ballTop = null, side = 'r', width = 390, height = 600 } = {}) {
@@ -30,8 +18,8 @@ function fixture({ ballTop = null, side = 'r', width = 390, height = 600 } = {})
     let ballPos = input.ballTop == null ? null : { side: input.side, y: 0 }, view = { s: 0.1, ox: 28, oy: 400 }, anim = 0, slActiveId = null;
     const plan = { sections: [] }, ball = { style: { top: input.ballTop == null ? '' : input.ballTop + 'px' } };
     const W = () => input.width, VH = () => input.height, LS = () => false, render = () => {}, cancelAnimationFrame = () => {};
-    ${line('const gutL = ')}
-    ${line('const OUT_X = ')}
+    ${constant('gutL')}
+    ${constant('OUT_X')}
     ${camera}
     function release(v) { const t = Object.assign({}, v); if (tidy(t)) go(t, false); else view = t; return view; }
   `, c);

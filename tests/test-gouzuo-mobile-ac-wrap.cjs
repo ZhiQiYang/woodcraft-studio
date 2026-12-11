@@ -209,6 +209,7 @@ test('算幾支角材；照板寬排支撐位置', () => {
   assert.equal(awSticks([{ len: 1300, n: 4 }], 2400), 4);
   assert.equal(awSticks([{ len: 3600, n: 2 }], 2400), 3, '3,600 切成 2,400＋1,200，兩段 1,200 併一支');
   assert.equal(awSticks([{ len: 628, n: 7 }], 2400), 3);
+  assert.equal(awSticks([{ len: 20000, n: 4000 }], 900), 89000, '每支用 22 整支，剩餘的 200 四段共用一支');
   assert.deepEqual(plain(awGrid(2400, 915, 27, null)), [{ c: 457.5, joint: false, x: 444 }, { c: 915, joint: true, x: 902 }, { c: 1372.5, joint: false, x: 1359 },
     { c: 1830, joint: true, x: 1817 }, { c: 2287.5, joint: false, x: 2274 }]);
   assert.deepEqual(plain(awGrid(1830, 915, 27, null)).map(g => g.x), [444, 902, 1359], '剛好兩片：尾端就是端柱，不再多一條接縫');

@@ -2,23 +2,11 @@
 
 // Exercise the shipped confirmation, history and storage callbacks. Rendering
 // and the small confirmation DOM are boundaries, not substitute clear logic.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-
-function shipped(name, declaration = false) {
-  const start = new RegExp('^' + (declaration ? 'const ' : 'function ') + name + '\\b', 'm').exec(html);
-  assert(start, 'missing shipped implementation: ' + name);
-  for (let end = html.indexOf('\n', start.index); end >= 0; end = html.indexOf('\n', end + 1)) {
-    const source = html.slice(start.index, end);
-    try { new vm.Script(declaration ? source : '(' + source + ')'); return source; } catch (_) {}
-  }
-  throw new Error('cannot extract shipped implementation: ' + name);
-}
+const { shipped, constant } = require('./gouzuo-mobile-source.cjs');
 
 function element() {
   const classes = new Set();
@@ -86,7 +74,7 @@ function fixture(page = 'sec') {
   const declarations = ['MT_KEY', 'mtFail', 'PKEY', 'PREV', 'SKEY', 'sCore', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'pkeepPrev'];
   const functions = ['slState', 'slLinked', 'slCommit', 'mtReadRaw', 'mtRead', 'mtIOCurrent', 'clearCanvas', 'secClear', 'showBar', 'hideBar', 'closeSheet', 'syncBall', 'syncViews', 'syncInert', 'psync', 'ssave', 'ssaveNow',
     'pClear', 'pkeepThen', 'pprev', 'ppush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow'];
-  vm.runInContext(declarations.map(name => shipped(name, true)).join('\n') + '\n' + functions.map(name => shipped(name)).join('\n') + `
+  vm.runInContext(declarations.map(constant).join('\n') + '\n' + functions.map(shipped).join('\n') + `
     function render() { ssave(); syncViews(); }
     function fitAll() { render(); }
     sLast = sCore();

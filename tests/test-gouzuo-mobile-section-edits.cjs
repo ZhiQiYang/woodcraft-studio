@@ -1,39 +1,16 @@
 'use strict';
 // Exercise the shipped mobile section commands. Only rendering and the keypad
 // are seams; geometry, anchors, collision decisions and undo/redo are real code.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
-const html = fs.readFileSync(sourcePath, 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-
-function section(from, to) {
-  const start = script.indexOf(from), end = script.indexOf(to, start);
-  assert(start >= 0 && end > start, 'shipped section must exist: ' + from);
-  return script.slice(start, end);
-}
-
-function shippedFunction(name, optional = false) {
-  const match = new RegExp('^function ' + name + '\\(', 'm').exec(script);
-  if (!match && optional) return '';
-  assert(match, 'shipped function must exist: ' + name);
-  let end = script.indexOf('\n', match.index);
-  while (end >= 0) {
-    const candidate = script.slice(match.index, end);
-    try { new vm.Script('(' + candidate + ')'); return candidate; }
-    catch (_) { end = script.indexOf('\n', end + 1); }
-  }
-  throw new Error('cannot extract shipped function: ' + name);
-}
+const { section, shipped, optionalFunction } = require('./gouzuo-mobile-source.cjs');
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
 const commands = ['slState', 'roomTry', 'segTry', 'rotate', 'setRoom', 'editSeg']
-  .map(name => shippedFunction(name, name === 'roomTry' || name === 'segTry')).join('\n');
+  .map(name => name === 'roomTry' || name === 'segTry' ? optionalFunction(name) : shipped(name)).join('\n');
 const run = (c, code) => vm.runInContext(code, c);
 const plain = value => JSON.parse(JSON.stringify(value));
 const stud = (id, x, y, w = 27, h = 33) => ({ id, k: 'studV', stud: true, x, y, w, h, fixed: false });

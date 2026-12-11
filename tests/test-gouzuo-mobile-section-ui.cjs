@@ -3,24 +3,14 @@
 // Exercise the shipped mobile commands. Rendering and drawer surfaces are
 // boundaries; eligibility, command selection, width guards and overflow checks
 // come from the actual single-file application.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
+const { namedSection, shipped } = require('./gouzuo-mobile-source.cjs');
+
 const plain = value => JSON.parse(JSON.stringify(value));
 
-function shipped(name) {
-  const match = new RegExp('^function ' + name + '\\(', 'm').exec(html);
-  assert(match, 'missing shipped function: ' + name);
-  for (let end = html.indexOf('\n', match.index); end >= 0; end = html.indexOf('\n', end + 1)) {
-    const candidate = html.slice(match.index, end);
-    try { new vm.Script('(' + candidate + ')'); return candidate; } catch (_) {}
-  }
-  throw new Error('cannot extract shipped function: ' + name);
-}
 
 const room = changes => ({
   id: 11, name: '客廳', closed: true,
@@ -60,7 +50,7 @@ function fixture(names, overrides = {}) {
     const slLinked = slCurrent;
     const slGet = id => (plan.sections || []).find(c => c.id === id) || null;
     ${shipped('pMeasurePending')}
-    ${names.includes('scDraw') ? html.slice(html.indexOf('/* ---------- 剖面線幾何 ---------- */'), html.indexOf('/* ---------- 剖面線幾何結束 ---------- */')) : ''}
+    ${names.includes('scDraw') ? namedSection('剖面線幾何') : ''}
     ${[...new Set(['scGet', 'scName', ...names])].map(shipped).join('\n')}
   `, context);
   return { context, run: source => vm.runInContext(source, context) };

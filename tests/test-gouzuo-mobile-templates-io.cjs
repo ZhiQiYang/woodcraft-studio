@@ -3,28 +3,12 @@
 // Run the shipped library, IO, backup, section schema and history functions.
 // Browser sharing/rendering and the already-tested plan geometry validator are
 // the fixture boundaries; import choices and storage transactions are real.
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const { Blob } = require('node:buffer');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function shipped(name, kind = 'function') {
-  const m = new RegExp('^' + kind + ' ' + name + '\\b', 'm').exec(script);
-  assert(m, 'shipped declaration ' + name);
-  for (let end = script.indexOf('\n', m.index); end >= 0; end = script.indexOf('\n', end + 1)) {
-    const s = script.slice(m.index, end); try { new vm.Script(s); return s; } catch (_) {}
-  }
-  throw Error('cannot extract ' + name);
-}
-function block(name) {
-  const start = script.indexOf('/* ---------- ' + name + ' ---------- */');
-  const end = script.indexOf('/* ---------- ' + name + '結束 ---------- */', start);
-  assert(start >= 0 && end > start, 'shipped block ' + name);
-  return script.slice(start, end);
-}
+const { section, namedSection, shipped, constant } = require('./gouzuo-mobile-source.cjs');
+
 const plain = value => JSON.parse(JSON.stringify(value));
 const scene = (id = 1, RW = 4000) => ({
   H: 2800, RW, depth: 3600, nextId: id + 3,
@@ -73,12 +57,12 @@ function fixture() {
     let mtSourceId=null,sel=null,selL=null,mode=null,g=null,undoStack=[],redoStack=[],page='sec',psel={rid:1},pdraw=null,ppad=null,pU=[],pR=[],pK=null;
     const pts=new Map(),svFail={p:'',s:''};
     const switchPage=to=>{page=to;},pdone=message=>toast(message);
-    ${block('剖面連動存檔')}
-    ${block('材料深度存檔')}
-    ${block('我的範本資料')}
-    ${block('我的範本：存檔合併')}
-    ${declarations.map(name => shipped(name, 'const')).join('\n')}
-    ${functions.map(name => shipped(name)).join('\n')}
+    ${namedSection('剖面連動存檔')}
+    ${namedSection('材料深度存檔')}
+    ${namedSection('我的範本資料')}
+    ${namedSection('我的範本：存檔合併')}
+    ${declarations.map(constant).join('\n')}
+    ${functions.map(shipped).join('\n')}
   `, ctx);
   const run = code => vm.runInContext(code, ctx), get = code => plain(run(code));
   const click = label => { const action = ctx.confirmation && ctx.confirmation.actions.find(a => a[0] === label); assert(action, 'visible action: ' + label); action[1](); };
@@ -95,9 +79,8 @@ function inputEntrypoints(f) {
     document: { createElement: () => input }, app: { appendChild() {} }, $: () => textarea,
     FileReader: class { readAsText(file) { this.result = file.text; this.onload(); } },
   });
-  const start = script.indexOf('const fileIn ='), end = script.indexOf('\nfunction pimport(', start);
-  assert(start >= 0 && end > start, 'shipped file input callback');
-  f.run(script.slice(start, end) + '\n' + shipped('ppaste'));
+  const fileInput = section('const fileIn =', '\nfunction pimport(');
+  f.run(fileInput + '\n' + shipped('ppaste'));
   return {
     fromFile(text, size = Buffer.byteLength(text, 'utf8')) { input.value = 'selected.json'; input.files = [{ size, text }]; handlers.change(); },
     fromPaste(text) { f.run('ppaste()'); textarea.value = text; f.ctx.sheet.onclick({ target: { closest: selector => selector === '[data-imp]' ? {} : null } }); },
