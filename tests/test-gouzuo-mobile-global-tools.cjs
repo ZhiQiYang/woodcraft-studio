@@ -438,6 +438,16 @@ test('narrow-screen page switching stays in the scrollable actions beside the fi
   assert(!f.dock.classList.contains('mopen'));
 });
 
+test('narrow-screen menu also opens the elevation page in one tap', () => {
+  const f = fixture(null); f.app.classList.add('pgN');
+  f.api.toggleMenu();
+  const elev = f.menu.querySelector('[data-qa="elev"]');
+  assert(elev && elev.closest('.menu-actions'));
+  f.click(f.menu, '立面圖');
+  assert.deepEqual(f.effects, [['elevation']]);
+  assert(!f.dock.classList.contains('mopen'));
+});
+
 for (const selection of ['board', 'stud', 'rc', 'line', null]) {
   test(`material depth: ${selection || 'empty'} selection keeps takeoff reachable in both tool menus`, () => {
     const f = fixture(selection), before = f.api.state();
