@@ -1,0 +1,201 @@
+'use strict';
+// 立面圖：先畫線（線只管哪一支頂到哪一支），再照慣例把角材套到線上。
+// 最外圈的線是角材外緣、裡面的線是角材中心；頂到別支中段的那支被夾住；轉角和交叉照「誰通長」。
+// 這裡跑的是出貨的計算（線 → 角材 → 料單、加線、移線、改線長、等距排、帶入冷氣包樑、存檔檢查）；畫面和手勢在觸控檢查裡跑。
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const sourcePath = path.resolve(process.env.GOUZUO_MOBILE_TEST_HTML || path.join(__dirname, '../public/apps/gouzuo/mobile/index.html'));
+const html = fs.readFileSync(sourcePath, 'utf8');
+const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+const cut = (a, b) => { const from = script.indexOf(a), to = script.indexOf(b, from); assert(from >= 0 && to > from, 'shipped section must exist: ' + a); return script.slice(from, to); };
+const wrap = cut('/* ---------- 冷氣包樑 ----------', '/* ---------- 冷氣包樑結束 ---------- */');
+const calc = cut('/* ---------- 立面圖 ----------', '/* ---------- 立面圖：畫面 ---------- */');
+const plain = value => JSON.parse(JSON.stringify(value));
+
+function fixture(stored) {
+  const store = new Map(stored === undefined ? [] : [['gz-elev', typeof stored === 'string' ? stored : JSON.stringify(stored)]]);
+  const c = vm.createContext({ console, store });
+  c.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, String(v)); } };
+  vm.runInContext(`const NF = new Intl.NumberFormat('en-US'), fmt = n => NF.format(Math.round(n)), IC = {};
+    const esc = s => String(s); var el = null;
+    ${wrap}
+    ${calc}
+    globalThis.api = { EL_DEF, EL_EDGE, EL_JOINT, IC, elN, elBox, elInfo, elMembers, elBill, elText, elAdd, elNear, elMove, elLen, elArray, elFromWrap, elLoad,
+      save: st => { el = st; elSave(); }, awPlan, AW_DEF };`, c);
+  return c;
+}
+const api = fixture().api;
+const O = more => ({ ...plain(api.EL_DEF), ...more });
+const frame = (w, h) => [[0, 0, w, 0], [0, h, w, h], [0, 0, 0, h], [w, 0, w, h]];
+const lens = (segs, o) => plain(api.elBill(segs, o).cuts);
+const pieces = (segs, o, i) => plain(api.elMembers(segs, o)).filter(m => m.i === i).map(m => [m.lo, m.hi, m.len]);
+
+test('外框 2,400 × 600：最外圈的線是角材外緣，長的通長、短的夾在中間', () => {
+  const segs = frame(2400, 600);
+  assert.deepEqual(lens(segs, O()), [{ len: 2400, n: 2 }, { len: 546, n: 2 }], '上下兩支 2,400 通長，左右兩支 600 − 27 × 2');
+  const mem = plain(api.elMembers(segs, O()));
+  assert.deepEqual(mem.map(m => m.c), [13.5, 586.5, 13.5, 2386.5], '角材往裡面長：中心離線半支');
+  assert.deepEqual(pieces(segs, O(), 2), [[27, 573, 546]]);
+  const bill = plain(api.elBill(segs, O()));
+  assert.equal(bill.n, 4); assert.equal(bill.bad, 0); assert.equal(bill.total, 2400 * 2 + 546 * 2); assert.equal(bill.sticks, 3);
+});
+
+test('誰通長可以改：直的通長時左右兩支整支、上下夾中間；一樣長時直的通長', () => {
+  assert.deepEqual(lens(frame(2400, 600), O({ joint: 'v' })), [{ len: 2346, n: 2 }, { len: 600, n: 2 }]);
+  assert.deepEqual(lens(frame(2400, 600), O({ joint: 'h' })), [{ len: 2400, n: 2 }, { len: 546, n: 2 }]);
+  assert.deepEqual(lens(frame(600, 2400), O()), [{ len: 2400, n: 2 }, { len: 546, n: 2 }], '長的通長：高的框是直的通長');
+  assert.deepEqual(lens(frame(600, 2400), O({ joint: 'h' })), [{ len: 2346, n: 2 }, { len: 600, n: 2 }], '橫的通長：上下檻整支，立柱夾中間');
+  assert.deepEqual(lens(frame(900, 900), O()), [{ len: 900, n: 2 }, { len: 846, n: 2 }]);
+  assert.deepEqual(pieces(frame(900, 900), O(), 2), [[0, 900, 900]], '一樣長：直的通長');
+});
+
+test('線代表角材的哪裡：外緣、中心、內緣，量出來的外圍和淨內尺寸對得上', () => {
+  const segs = frame(2400, 600);
+  assert.deepEqual(lens(segs, O({ edge: 'center', joint: 'h' })), [{ len: 2427, n: 2 }, { len: 573, n: 2 }], '中心線：通長的那支兩頭各多半支');
+  assert.deepEqual(lens(segs, O({ edge: 'inner', joint: 'h' })), [{ len: 2454, n: 2 }, { len: 600, n: 2 }], '內緣：畫的是淨內尺寸，立柱就是 600');
+  assert.deepEqual(plain(api.elMembers(segs, O({ edge: 'inner' }))).map(m => m.c), [-13.5, 613.5, -13.5, 2413.5]);
+  assert.deepEqual(lens([[0, 0, 1200, 0]], O()), [{ len: 1200, n: 1 }], '只有一條線：線就是中心，角材和線一樣長');
+});
+
+test('頂到別支中段的那支被夾住：立柱夾在上下角材中間，橫料夾在兩支立柱中間', () => {
+  const segs = frame(2400, 600).concat([[444, 0, 444, 600], [902, 0, 902, 600], [444, 300, 902, 300]]);
+  assert.deepEqual(pieces(segs, O(), 4), [[27, 573, 546]], '裡面的線是角材中心，兩端切到上下角材的內面');
+  assert.deepEqual(pieces(segs, O(), 6), [[457.5, 888.5, 431]], '橫料 458 − 27');
+  assert.deepEqual(pieces(segs, O({ joint: 'v' }), 6), [[457.5, 888.5, 431]], '頂到中段：不看誰通長，一律被夾住');
+  assert.deepEqual(lens(segs, O()), [{ len: 2400, n: 2 }, { len: 546, n: 4 }, { len: 431, n: 1 }]);
+  assert.deepEqual(pieces(frame(2400, 600).concat([[0, 300, 500, 300]]), O(), 4), [[27, 500, 473]], '一端頂著、一端沒頂：沒頂的那端就是線的端點');
+});
+
+test('兩條線互相穿過：輸的那支在交叉的地方斷成兩段', () => {
+  const segs = frame(2400, 600).concat([[0, 300, 2400, 300], [444, 0, 444, 600], [902, 0, 902, 600]]);
+  assert.deepEqual(pieces(segs, O(), 4), [[27, 2373, 2346]], '長的通長：整條橫料不斷');
+  assert.deepEqual(pieces(segs, O(), 5), [[27, 286.5, 259.5], [313.5, 573, 259.5]], '立柱在橫料上下各一段');
+  assert.deepEqual(pieces(segs, O({ joint: 'v' }), 5), [[27, 573, 546]], '直的通長：立柱不斷');
+  assert.deepEqual(pieces(segs, O({ joint: 'v' }), 4), [[27, 430.5, 403.5], [457.5, 888.5, 431], [915.5, 2373, 1457.5]], '橫料斷成三段');
+  assert.equal(api.elBill(segs, O({ joint: 'v' })).n, 9);
+});
+
+test('太短的段留在圖上、不算進料單', () => {
+  const segs = frame(2400, 600).concat([[20, 300, 60, 300]]);
+  const bill = plain(api.elBill(segs, O()));
+  assert.equal(bill.bad, 0, '40 長的線，一端沒頂到別的線：算一支 40');
+  const tight = frame(2400, 600).concat([[444, 0, 444, 600], [475, 0, 475, 600], [444, 300, 475, 300]]);
+  const b2 = plain(api.elBill(tight, O()));
+  assert.equal(b2.bad, 1, '兩支立柱中心只差 31：中間的橫料剩 4，不算'); assert.equal(b2.n, 6);
+  assert.match(api.elText(tight, O()), /有 1 段不到 10，沒有算進來/);
+});
+
+test('加線：整理成左到右、下到上；斜的和太短的不收；同一直線上疊到的併成一條，只是頭尾相接的不併', () => {
+  assert.deepEqual(plain(api.elAdd([], [500, 600, 500, 0])), [[500, 0, 500, 600]]);
+  assert.deepEqual(plain(api.elAdd([], [900.2, 0, 0, 0])), [[0, 0, 900, 0]], '取到 0.5');
+  assert.equal(api.elAdd([], [0, 0, 300, 200]), null); assert.equal(api.elAdd([], [5, 5, 5, 5.2]), null);
+  assert.deepEqual(plain(api.elAdd([[0, 0, 1000, 0], [0, 600, 500, 600]], [800, 0, 1500, 0])), [[0, 600, 500, 600], [0, 0, 1500, 0]]);
+  assert.deepEqual(plain(api.elAdd([[0, 0, 1000, 0]], [1000, 0, 1500, 0])), [[0, 0, 1000, 0], [1000, 0, 1500, 0]], '頭尾相接＝兩支對接');
+  assert.deepEqual(plain(api.elAdd([[0, 0, 400, 0], [600, 0, 1000, 0]], [300, 0, 700, 0])), [[0, 0, 1000, 0]], '一次把兩條接起來');
+  const before = [[0, 0, 1000, 0]]; api.elAdd(before, [0, 0, 0, 500]); assert.deepEqual(before, [[0, 0, 1000, 0]], '不改原來那一份');
+});
+
+test('選到的線旁邊：只看同方向、範圍有疊到的線，量線到線', () => {
+  const segs = frame(2400, 600).concat([[444, 0, 444, 600], [902, 0, 902, 600], [444, 300, 902, 300], [1500, 700, 1500, 900]]);
+  const near = plain(api.elNear(segs, 4));
+  assert.equal(near.lo.d, 444); assert.equal(near.lo.j, 2); assert.equal(near.hi.d, 458); assert.equal(near.hi.j, 5);
+  const mid = plain(api.elNear(segs, 6)); assert.equal(mid.lo.d, 300); assert.equal(mid.hi.d, 300);
+  const left = plain(api.elNear(segs, 2)); assert.equal(left.lo, null); assert.equal(left.hi.d, 444);
+  const far = plain(api.elNear(segs, 7)); assert.equal(far.lo, null); assert.equal(far.hi, null, '高度沒疊到的線不算旁邊');
+});
+
+test('移線：頂在它上面的線跟著伸縮；會離開它頂著的線、會疊到別條線、會把別條線壓沒就不移', () => {
+  const segs = frame(2400, 600).concat([[444, 0, 444, 600], [902, 0, 902, 600], [444, 300, 902, 300]]);
+  const moved = plain(api.elMove(segs, 4, 56));
+  assert.deepEqual(moved[4], [500, 0, 500, 600]); assert.deepEqual(moved[6], [500, 300, 902, 300], '橫料跟著縮短');
+  assert.deepEqual(moved.slice(0, 4), frame(2400, 600), '外框不動');
+  assert.deepEqual(plain(segs[4]), [444, 0, 444, 600], '不改原來那一份');
+  assert.match(api.elMove(frame(2400, 600).concat([[444, 0, 444, 600]]), 4, 2500), /離開它頂著的那條線/);
+  assert.match(api.elMove(segs, 4, 458), /頂著它的線就沒有長度/);
+  assert.match(api.elMove(frame(2400, 600).concat([[444, 0, 444, 600], [902, 0, 902, 600]]), 4, 458), /已經有一條線/);
+  const wide = plain(api.elMove(segs, 3, 600));
+  assert.deepEqual(wide[3], [3000, 0, 3000, 600]); assert.deepEqual(wide[0], [0, 0, 3000, 0]); assert.deepEqual(wide[1], [0, 600, 3000, 600], '移外框右邊：上下兩條跟著變長');
+  const high = plain(api.elMove(segs, 1, 300));
+  assert.deepEqual([high[2], high[4], high[5]], [[0, 0, 0, 900], [444, 0, 444, 900], [902, 0, 902, 900]], '移上面那條：立柱都跟著變長');
+  assert.deepEqual(high[6], [444, 300, 902, 300], '中間的橫料不動');
+});
+
+test('改線長：一端頂著別的線就動另一端；兩端都頂著，就是把右邊（上面）那條線移開', () => {
+  const segs = frame(2400, 600).concat([[444, 0, 444, 600], [0, 300, 300, 300], [1000, 1000, 1400, 1000]]);
+  assert.deepEqual(plain(api.elLen(segs, 5, 444))[5], [0, 300, 444, 300], '左端頂著外框：右端伸出去');
+  assert.deepEqual(plain(api.elLen(segs, 6, 600))[6], [1000, 1000, 1600, 1000], '兩端都沒頂：動右端');
+  const tall = plain(api.elLen(segs, 4, 900));
+  assert.deepEqual(tall[1], [0, 900, 2400, 900]); assert.deepEqual(tall[4], [444, 0, 444, 900]); assert.deepEqual(tall[2], [0, 0, 0, 900]);
+  const wide = plain(api.elLen(segs, 0, 3000)); assert.deepEqual(wide[3], [3000, 0, 3000, 600]); assert.deepEqual(wide[1], [0, 600, 3000, 600]);
+  assert.match(api.elLen(segs, 6, 0), /至少 1/);
+  const right = frame(2400, 600).concat([[2000, 300, 2400, 300]]);
+  assert.deepEqual(plain(api.elLen(right, 4, 900))[4], [1500, 300, 2400, 300], '右端頂著：動左端');
+});
+
+test('等距排：排到它頂著的那兩條線的盡頭，會跟現有角材疊到的位置跳過，原來的線不動', () => {
+  const segs = frame(2400, 600).concat([[444, 0, 444, 600]]);
+  const r = plain(api.elArray(segs, 4, 1, 458, O()));
+  assert.equal(r.n, 4); assert.deepEqual(r.segs.slice(5).map(s => s[0]), [902, 1360, 1818, 2276]);
+  assert.deepEqual(r.segs.slice(5).map(s => [s[1], s[3]]), [[0, 600], [0, 600], [0, 600], [0, 600]]);
+  assert.equal(segs.length, 5);
+  const l = plain(api.elArray(segs, 4, -1, 200, O())); assert.deepEqual(l.segs.slice(5).map(s => s[0]), [244, 44], '往左排到外框的角材前面');
+  const tight = plain(api.elArray(segs, 4, -1, 420, O())); assert.equal(tight.n, 0, '離外框那支角材太近：不排');
+  const skip = plain(api.elArray(segs.concat([[910, 0, 910, 600]]), 4, 1, 458, O()));
+  assert.deepEqual(skip.segs.slice(6).map(s => s[0]), [1360, 1818, 2276], '902 會跟 910 那支疊到，跳過');
+  const rows = plain(api.elArray(frame(2400, 1200).concat([[0, 300, 2400, 300]]), 4, 1, 300, O()));
+  assert.deepEqual(rows.segs.slice(5).map(s => s[1]), [600, 900], '橫料往上排');
+  const loose = plain(api.elArray([[0, 0, 1000, 0], [0, 0, 0, 500], [1000, 0, 1000, 500], [300, 100, 300, 400]], 3, 1, 300, O()));
+  assert.deepEqual(loose.segs.slice(4).map(s => s[0]), [600, 900], '沒頂著別的線：排在整張圖的範圍裡');
+  assert.equal(api.elArray(segs, 4, 1, 0, O()).n, 0);
+});
+
+test('帶入冷氣包樑：線套上角材，裁出來的跟冷氣包樑那一頁正面骨架的料單一樣', () => {
+  const cases = [{}, { rs: 1 }, { bw: 1220 }, { Hd: 700, rt: 340 }, { rl: 27 }, { L: 3600 }, { L: 3000, rl: 2000, rw: 900 }, { rl: 1673 }];
+  for (const more of cases) {
+    const p = { ...plain(api.AW_DEF), ...more }, pl = api.awPlan(p); assert.deepEqual(plain(pl.err), [], JSON.stringify(more));
+    const w = plain(api.elFromWrap(pl, p)), got = new Map(lens(w.segs, w.o).map(q => [q.len, q.n])), want = new Map();
+    for (const [len, n] of [[p.L, 2], [pl.studLen, pl.studs.length], [p.rw, pl.low ? 2 : 1]]) want.set(len, (want.get(len) || 0) + n);
+    assert.deepEqual([...got].sort((a, b) => a[0] - b[0]), [...want].sort((a, b) => a[0] - b[0]), JSON.stringify(more));
+    assert.deepEqual(w.o, { w: 27, stock: p.stock, edge: 'outer', joint: 'h' });
+    const mem = plain(api.elMembers(w.segs, w.o)).filter(m => m.ax === 1).map(m => m.c - 13.5).sort((a, b) => a - b);
+    assert.deepEqual(mem, plain(pl.studs).map(s => s.x), '每一支立柱的左邊都在同一個位置：' + JSON.stringify(more));
+    assert.equal(api.elBill(w.segs, w.o).bad, 0);
+  }
+});
+
+test('料單的字：一樣長的算在一起、長的排前面，比一支長的寫要接，講清楚這張圖怎麼算', () => {
+  const text = api.elText(frame(3600, 600).concat([[444, 0, 444, 600], [902.5, 0, 902.5, 600], [444, 300, 902.5, 300]]), O());
+  assert.deepEqual(text.split('\n'), ['立面骨架料單', '■ 角材（正面看到 27）', '・3,600 × 2 支（比一支長，要接）', '・546 × 4 支', '・431.5 × 1 支',
+    '合計 9.8 m，約 5 支（一支 2,400，沒算鋸路和損耗）', '■ 這張圖怎麼算的', '・線的範圍 3,600 × 600（寬 × 高）',
+    '・最外圈的線＝角材外緣，裡面的線是角材中心', '・轉角、交叉：長的通長；頂到別支中段的那支被夾住']);
+  assert.equal(api.elText([], O()), '');
+  assert.match(api.elText(frame(900, 900), O({ edge: 'center', joint: 'v', w: 33, stock: 3600 })), /正面看到 33[\s\S]*一支 3,600[\s\S]*・每條線都是角材中心\n・轉角、交叉：直的通長/);
+  assert.equal(api.elN(1234.5), '1,234.5'); assert.equal(api.elN(580.96), '581'); assert.equal(api.elN(580.04), '580'); assert.equal(api.elN(0.5), '0.5');
+});
+
+test('存檔：沒存過用預設；壞掉的、不認得的設定、斜線和離譜的數字都不收；存了讀得回來', () => {
+  assert.deepEqual(plain(fixture().api.elLoad()), { segs: [], o: { w: 27, stock: 2400, edge: 'outer', joint: 'long' } });
+  assert.deepEqual(plain(fixture('{oops').api.elLoad()).segs, []);
+  assert.deepEqual(plain(fixture('[1,2]').api.elLoad()).o, plain(api.EL_DEF));
+  const dirty = plain(fixture({ v: 1, o: { w: '27', stock: 99999, edge: 'constructor', joint: 'h' }, segs: [[0, 0, 900, 0], [0, 0, 300, 300], [0, 0, 0, 1e9],
+    'x', [1, 2, 3], [0, 0, 0, NaN], [900, 500, 900, 0], [100, 0, 500, 0]] }).api.elLoad());
+  assert.deepEqual(dirty.o, { w: 27, stock: 2400, edge: 'outer', joint: 'h' });
+  assert.deepEqual(dirty.segs, [[900, 0, 900, 500], [0, 0, 900, 0]], '斜線、太大、不是四個數字的丟掉；疊到的併起來');
+  const c = fixture(), st = { segs: frame(1200, 600).concat([[444.5, 0, 444.5, 600]]), o: O({ w: 33, stock: 3600, edge: 'inner', joint: 'v' }) };
+  c.api.save(st); assert.deepEqual(JSON.parse(c.store.get('gz-elev')).v, 1);
+  assert.deepEqual(plain(c.api.elLoad()), plain(st));
+});
+
+test('這一頁接在手機版上：工具盒有入口、網址 #elev 直接開、開著的時候底下的工具列和鍵盤不搶', () => {
+  assert.match(script, /\['elev', '立面圖', elOpen\]/);
+  assert.match(script, /location\.hash === '#elev'\) try \{ elOpen\(\); \}/);
+  assert.match(script, /if \(app\.classList\.contains\('pg-elev'\)\) return elKey\(e\);/);
+  assert.match(script, /dock\.inert = sh \|\| pd \|\| ev;/);
+  assert.equal(typeof api.IC.elev, 'string');
+  assert.match(html, /#app\.pg-elev #elv\{display:flex\}/);
+  assert.match(html, /#app\.pg-elev #toast\{z-index:38\}/);
+});
