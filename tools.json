@@ -33,5 +33,12 @@
     "url": "/apps/ceiling-layout/",
     "stage": "trial",
     "description": "畫出房間凹凸、指定不鋪區域，選起點鋪板並查看裁切形狀"
+  },
+  {
+    "id": "work-item-editor",
+    "name": "3D 工項流程編輯器",
+    "url": "/apps/work-item-editor/",
+    "stage": "trial",
+    "description": "角材與板材的施工步驟、裁切排料與結構健檢，可複製給 AI 產生施工劇本 · v4"
   }
 ]
