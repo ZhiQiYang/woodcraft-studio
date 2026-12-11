@@ -124,7 +124,7 @@ function fixture(room) {
   const geoStart = html.indexOf('/* ---------- 幾何 ---------- */'), geoEnd = html.indexOf('function pbox(', geoStart);
   assert(geoStart >= 0 && geoEnd > geoStart);
   const declarations = ['PKEY', 'proom', 'clampN', 'pnew', 'pbb', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'r2', 'pperimT', 'pgapRoom'];
-  const functions = ['slLinked', 'slCommit', 'slRefresh', 'pOutlinePoints', 'padHTML', 'padRows', 'openPad', 'closePad', 'padInfo', 'padLength', 'padPreview', 'pPadDraw', 'shake', 'padKey', 'padDir', 'padSkew',
+  const functions = ['slLinked', 'slCommit', 'slRefresh', 'pOutlinePoints', 'padHTML', 'padRows', 'openPad', 'closePad', 'padInfo', 'padLength', 'padPreview', 'pPadDraw', 'shake', 'padDigits', 'padKey', 'padDir', 'padSkew',
     'padWall', 'padBack', 'padClose', 'padBad', 'padNo', 'padDone', 'pfinish', 'pminW', 'pcross', 'pputR', 'pmergeClose',
     'pcloseB', 'pshouldLand', 'pRev', 'pCont', 'pfollow', 'pgapCalc', 'pgapSq', 'pgapCol', 'pgapShow', 'pgapSquare', 'pgapSlant', 'pgapAfter', 'pgapRedo', 'pgapOff', 'pgapKb', 'pgapFit', 'pwallName', 'pslant', 'ppush', 'punpush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pbox', 'pvis', 'pscale', 'pouter', 'playout', 'prot', 'pperim', 'pask', 'pflush'];
   if (/^function padStore\(/m.test(html)) functions.push('padStore');

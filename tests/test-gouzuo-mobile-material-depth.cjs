@@ -104,6 +104,23 @@ test('materials flush to either section side have real depth, while overflow sta
   }
 });
 
+test('同一張料單只算一次剖面幾何，房間修改後重新計算', () => {
+  const measured = vm.runInNewContext(numbers + '\n' + geometry + '\n' + source + `
+    const compute = scGeometry; let n = 0;
+    scGeometry = (...args) => { n++; return compute(...args); };
+    ({ sdBill, count: () => n })`);
+  const r = rect(), ctx = { room: r, cut: cut(r, [1000, 1500]) };
+  const pieces = Array.from({ length: 100 }, (_, i) => timber({ id: i + 1, x: i * 30,
+    ...(i % 2 ? { depth: { mode: 'range', start: 100, end: 1600 } } : {}) }));
+  const first = plain(measured.sdBill(pieces, ctx));
+  assert.equal(measured.count(), 1);
+  assert.equal(first.totals.lengthM, 250);
+  r.pts[2][1] = r.pts[3][1] = 6000;
+  const second = plain(measured.sdBill(pieces, ctx));
+  assert.equal(measured.count(), 2);
+  assert.equal(second.totals.lengthM, 300);
+});
+
 test('custom range preserves explicit start and end, using only their difference as material length', () => {
   const it = timber({ depth: { mode: 'range', start: 500, end: 2000 } }), q = resolve(it, { depth: 4000 });
   assert.deepEqual(q, { mode: 'range', start: 500, end: 2000, length: 1500, count: 1, known: true, varies: false, min: 1500, max: 1500 });

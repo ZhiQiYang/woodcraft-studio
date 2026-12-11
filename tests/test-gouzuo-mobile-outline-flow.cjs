@@ -154,7 +154,7 @@ function fixture(seed) {
   assert(statsStart >= 0 && statsEnd > statsStart);
   const stats = html.slice(statsStart, statsEnd);
   const declarations = ['PKEY', 'proom', 'plive', 'clampN', 'pnew', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'PLIM', 'pnum', 'pbusy'];
-  const functions = ['slLinked', 'slCommit', 'slRefresh', 'slSelect', 'slPlanOK', 'scEligible', 'padRows', 'closePad', 'pPadDraw', 'padKey', 'shake', 'padDone', 'padBad', 'pfinish', 'pkeyList', 'psync', 'pKey',
+  const functions = ['slLinked', 'slCommit', 'slRefresh', 'slSelect', 'slPlanOK', 'scEligible', 'padRows', 'closePad', 'pPadDraw', 'padDigits', 'padKey', 'shake', 'padDone', 'padBad', 'pfinish', 'pkeyList', 'psync', 'pKey',
     'pminW', 'pcross', 'pputR', 'ppush', 'punpush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone',
     'psave', 'psaveNow', 'pload', 'proomOK', 'pnotesOK', 'pcheck', 'pbox', 'pvis', 'pDimViewport', 'pinB', 'pclamp', 'pask', 'pflush',
     'pcvDown', 'pPinch', 'pHand', 'phit', 'pwallAt', 'pChip'];
@@ -268,6 +268,21 @@ test('the close-outline command adds right-angle connectors then opens measureme
   assert.deepEqual(f.state().plan.rooms[0].pts, rectangle);
   assert.equal(f.state().pU.length, 1);
   assert.equal(f.state().ppad.mode, 'measure');
+});
+
+test('量測按下一面和直接換面都只取景一次，保留單步復原', () => {
+  for (const move of [f => f.key('next'), f => f.choose(1)]) {
+    const f = fixture(); outline(f);
+    f.type('0300078'); assert.equal(f.state().ppad.v, '30007');
+    f.key('bk'); assert.equal(f.state().ppad.v, '3000');
+    const count = f.views.length, undo = f.state().pU.length;
+    move(f);
+    assert.equal(f.views.length, count + 1);
+    assert.equal(f.state().ppad.index, 1);
+    assert.equal(f.snapshot().rooms[0].measure.values[0], 3000);
+    assert.equal(f.state().pU.length, undo + 1);
+    f.key('undo'); assert.equal(f.snapshot().rooms[0].measure.values[0], null);
+  }
 });
 
 test('measurement uses only digit and navigation keys, keeping unknown walls out of totals', () => {

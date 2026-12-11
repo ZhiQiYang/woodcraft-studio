@@ -412,6 +412,21 @@ test('revealing a selected room includes dimension ticks, leaders and touch area
   assert.deepEqual(f.snapshot(), before);
 });
 
+test('320 × 568 量測警告時讓出尺寸位置，恢復空間後再顯示房間狀態', () => {
+  const pts = [[0, 0], [3000, 0], [3000, 1000], [1000, 1000], [1000, 3000], [0, 3000]];
+  const r = room({ pts, measured: 'empty', name: '' }); r.measure.values[0] = 3000;
+  const f = fixture({ width: 320, height: 568, rooms: [r], fontWidths: rubikWidths }), before = f.snapshot();
+  f.bar.offsetTop = 172; f.bar.style.display = 'flex';
+  f.run("ppad.index=psel.i=1;ppad.v='30';ppad.warn={index:1,value:'30'}");
+  assert.equal(f.fit().chips.length, 6);
+  assert.match(f.pov.innerHTML, /3,000/);
+  assert.doesNotMatch(f.pov.innerHTML, /尺寸未填完/);
+  f.bar.style.display = 'none'; f.run("ppad.warn=null;ppad.v=''");
+  f.resize(390, 844, false); f.fit();
+  assert.match(f.pov.innerHTML, /尺寸未填完/);
+  assert.deepEqual(f.snapshot(), before); assert.deepEqual(f.writes, []);
+});
+
 test('mismatch fitting stays above the action bar and rotation keeps dimensions outside the side keypad', () => {
   const r = room({ measured: 'mixed' }), f = fixture({ width: 320, height: 568, rooms: [r] });
   f.bar.offsetTop = 240; f.bar.style.display = 'flex'; f.run('ppad.gap={wall:0}');

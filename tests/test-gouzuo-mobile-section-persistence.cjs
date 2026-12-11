@@ -246,8 +246,14 @@ test('linked save loading preserves positive cuts shorter than 10 mm without cha
 });
 
 test('pagehide flush commits pending linked data to plan without replacing legacy storage', () => {
-  const f = fixture(); f.run('slSelect(1);items[0].x=2020;flushAll()');
+  const f = fixture(); f.run(`slSelect(1);items[0].x=2020;
+    const originalCommit = slCommit; let commits = 0;
+    slCommit = () => { commits++; return originalCommit(); };
+    flushAll()`);
   assert.equal(JSON.parse(f.storage.get('gz-plan')).sections[0].section.items[0].x, 2020); assert.equal(f.storage.has('gz-sec'), false);
+  assert.equal(f.run('commits'), 1);
+  f.run('flushAll()');
+  assert.equal(f.run('commits'), 2, '即使未修改也只比對一次');
 });
 
 test('real create, move and depth commands each create one reversible transaction', () => {

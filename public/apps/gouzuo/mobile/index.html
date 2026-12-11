@@ -3174,17 +3174,18 @@ function sdRepeatError(value) {
   if (!Number.isFinite(value.spacing) || !(value.spacing > 0) || value.spacing > 2e6) return '間隔必須大於 0，且不能超過 2,000,000 mm。';
   if (!Number.isFinite(value.size) || !(value.size > 0) || value.size > 2e6) return '每支深度必須大於 0，且不能超過 2,000,000 mm。';
   return value.size > value.end - value.start ? '起訖範圍放不下一支材料，請加長範圍或縮小每支深度。' : ''; }
-function sdValidate(value, context) { if (value == null || value && value.mode === 'full') return '';
+function sdValidate(value, context, info) { if (value == null || value && value.mode === 'full') return '';
   const why = sdRangeError(value); if (why) return why;
-  const c = sdContextInfo(context); if (!c.known) return c.error || '請先設定剖面深度。';
+  const c = info || sdContextInfo(context); if (!c.known) return c.error || '請先設定剖面深度。';
   if (value.end > c.depth) return `終點超過剖面深度 ${Math.round(c.depth)} mm，請調整起訖。`;
   if (value.mode !== 'repeat') return '';
   return sdRepeatError(value) || (Number.isSafeInteger(sdRepeatCount(value)) ? '' : '間隔太小，支數超過可計算範圍。'); }
-function sdResolve(it, context) { const value = it && it.depth, mode = value == null || value && value.mode === 'full' ? 'full' : value.mode,
-    c = sdContextInfo(context), base = { mode, start: 0, end: null, length: null, count: 1, known: c.known, varies: false, min: null, max: null };
+function sdResolve(it, context, c = sdContextInfo(context)) {
+  const value = it && it.depth, mode = value == null || value && value.mode === 'full' ? 'full' : value.mode,
+    base = { mode, start: 0, end: null, length: null, count: 1, known: c.known, varies: false, min: null, max: null };
   const fail = error => Object.assign({}, base, { error });
   if (!c.known) return c.error ? fail(c.error) : base;
-  const why = sdValidate(value, context); if (why) return fail(why);
+  const why = sdValidate(value, context, c); if (why) return fail(why);
   if (mode === 'full') { const profile = context && context.cut ? sdProfile(context.room, context.cut, it, c.geometry) : {
     min: c.depth, max: c.depth, varies: false };
     if (profile.error) return fail(profile.error);
@@ -3196,6 +3197,8 @@ function sdResolve(it, context) { const value = it && it.depth, mode = value == 
    variants.length 是每件深度長度，width 是板片在剖面上的長邊（角材為 null）。
    未設定或錯誤的材料仍列 1 件，但不計入總長／面積；unknownCount / errorCount 可明示原因。 */
 function sdBill(items, context) {
+  /* 只在這次產生料單時共用剖面幾何。每件材料仍依各自的位置算可用深度。 */
+  const info = sdContextInfo(context);
   const SD_MM_PER_M = 1000;
   const SD_MM2_PER_M2 = 1e6;
   const SD_CAI_SIDE_MM = 303;
@@ -3207,7 +3210,7 @@ function sdBill(items, context) {
       w, h), key = [kind, stud ? 'timber' : 'board', ...(stud ? [sdKey(sectionWidth), sdKey(sectionHeight)] : [sdKey(thickness)])].join('|');
     let group = lookup.get(key); if (!group) { group = { key, k: kind, stud, type: stud ? 'timber' : 'board', w: sectionWidth, h: sectionHeight, thickness, count: 0,
       variants: [], lengthM: 0, areaM2: 0, areaCai: 0, unknownCount: 0, errorCount: 0 }; lookup.set(key, group); groups.push(group); }
-    const resolved = sdResolve(it, context); if (!pnum(w) || !pnum(h) || !(w > 0) || !(h > 0)) resolved.error = '材料剖面尺寸無法計算。';
+    const resolved = sdResolve(it, context, info); if (!pnum(w) || !pnum(h) || !(w > 0) || !(h > 0)) resolved.error = '材料剖面尺寸無法計算。';
     const known = resolved.known && !resolved.error, count = known ? resolved.count : 1, variantKey = [sdKey(width), known ? sdKey(resolved.length) : resolved.error ?
       'error:' + resolved.error : 'unknown'].join('|');
     let variant = group.variants.find(q => q.key === variantKey); if (!variant) { variant = { key: variantKey, width, length: known ? resolved.length : null, count: 0,
@@ -3291,7 +3294,7 @@ function sdOpenItem(id) {
             `請輸入 ${key === 'start' ? 0 : 1}～2,000,000 mm` : '' }); sdFocus(it); return; }
       if (e.target.closest('[data-sd-source]')) { sdSectionDepth(draw); sdFocus(it); return; }
       if (e.target.closest('[data-sd-apply]')) { const now = items.find(q => q.id === id); if (!now || now.rc) return closeSheet(true);
-        const value = draft.mode === 'full' ? null : draft, why = value ? sdValidate(value, sdContext(), now) : '';
+        const value = draft.mode === 'full' ? null : draft, why = value ? sdValidate(value, sdContext()) : '';
         if (why) return toast(why); closeSheet(true); const changed = sdSetItemDepth(id, value); finish(); if (changed) toast('材料深度改好了。', true); }
     };
   }; draw();
@@ -5253,8 +5256,8 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
     /* 房名、坪數放得下才寫：先收掉左右兩面牆的尺寸，再收坪數，最後只剩房名（再不行就寫小字或不寫）。選到的房間：名字、坪數都寫 */
     let sideD = lvl === 3 && !isSel, tbD = sideD, LL = null;
     /* 操作剖面線時，這間的中央資訊暫時讓開切線；回選房間即恢復。牆、門窗與其他房間照常畫。 */
-    if (!(isSel && psel.k === 'section') && r.closed && lvl && (r.name || lvl >= 2)) { const c = plabel(r), ar = r.measure &&
-      pMeasurePending(r) ? '尺寸未填完' : pArea(Math.abs(A)), nmW = r.name ? ptw(r.name, 'b') : 0, arW = ptw(ar, 'span');
+    if (!(isSel && psel.k === 'section') && r.closed && lvl && (r.name || lvl >= 2)) { const c = plabel(r), pending = r.measure && pMeasurePending(r),
+      ar = pending ? '尺寸未填完' : pArea(Math.abs(A)), nmW = r.name ? ptw(r.name, 'b') : 0, arW = ptw(ar, 'span');
       let showA = lvl >= 2, sm = lvl === 1;
       const lh = () => (r.name ? 19 : 0) + (showA ? 16 : 0), need = () => Math.max(nmW, showA ? arW : 0);
       if (sideD) { if (need() > iw - 52) sideD = false;
@@ -5263,7 +5266,7 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
       const side = isSel ? (lay.inV ? 36 : 4) : sideD ? 26 : 4, top = isSel ? (lay.inH ? 36 : 4) : tbD ? 26 : 4;
       if (showA && !isSel && (arW > iw - 2 * side || lh() > ih - 2 * top)) showA = false;
       let nm = !!r.name; if (nm && nmW > iw - 2 * side) { sm = true; if (!isSel && nmW * 12 / 15 > iw - 2 * side) nm = false; }
-      LL = { c, ar, nmW, arW, showA, sm, nm }; }
+      LL = { c, ar, nmW, arW, showA, sm, nm, pending }; }
     /* 沒選到的房間：每面牆的尺寸（寫在牆裡面） */
     const dm0 = DM.length;
     if (!isSel) O.G.forEach((g, i) => { if (!g.L) return; const k = pskew(g), sd = Math.abs(g.uy) > Math.abs(g.ux);
@@ -5279,7 +5282,7 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
         const cx = f1(q[0]), cy = f1(q[1]);
         DM.push({ x: cx, y: cy, wx: (q[0] - ox) / s, wy: (q[1] - oy) / s, L: g.L, hw, hh, h: `<text class="pl-dim${k ? ' pl-bad' :
           ''}" x="${cx}" y="${cy}" transform="rotate(${a} ${cx} ${cy})">${t}</text>` }); } });
-    if (LL) { let { c, showA, sm, nm } = LL; const { ar, nmW, arW } = LL;
+    if (LL) { let { c, showA, sm, nm } = LL; const { ar, nmW, arW, pending } = LL;
       /* L 形、凹字形：房名坪數放在最寬敞的地方，整塊不碰到牆（也盡量不蓋到尺寸、選到時的黃色數字）；放不下先收坪數，再寫小字 */
       /* 房間裡有隔間牆：房名坪數也躲開它 */
       /* 備註的圓點也躲開（28px 再留一點） */
@@ -5311,16 +5314,19 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
       /* 整間在這間裡面的（衣櫃）：寫「（含衣櫃 0.36）」；選到的房間多一行外面量的大小（含牆） */
       const inn = showA && ST.inside.get(r.id), xtra = [];
       if (inn) xtra.push(`（含${inn.map(q => `${q.name || '一間'} ${ST.ping(q).toFixed(2)}`).join('、')}）`);
-      if (isSel && !pisW(r) && !(r.measure && pMeasurePending(r))) xtra.push(pperimT(r));  /* 周長（扣門）：踢腳板、線板照長度算 */
-      if (isSel && showA && !(r.measure && pMeasurePending(r))) { const bb = pbb(O.S.concat(O.E, r.pts));
+      if (isSel && !pisW(r) && !pending) xtra.push(pperimT(r));  /* 周長（扣門）：踢腳板、線板照長度算 */
+      if (isSel && showA && !pending) { const bb = pbb(O.S.concat(O.E, r.pts));
         xtra.push(`外 ${fmt(bb[2] - bb[0])} × ${fmt(bb[3] - bb[1])}`); }
       /* 多寫的那幾行會壓到黃色數字（小房間）：先拿掉「外」那一行，再拿掉「周長」，最後拿掉「含」 */
       const lbx = () => ({ x: X(c[0]), y: Y(c[1]), hw: Math.max(nm ? nmW * (sm ? 12 / 15 : 1) : 0, showA ? arW : 0, ...xtra.map(t => ptw(
         t, 'span'))) / 2 + 6, hh: ((nm ? sm ? 15 : 19 : 0) + (showA ? 16 : 0) + (nm && showA ? 1 : 0) + 17 * xtra.length) / 2 + 2 });
-      const lhit = b => CH.some(ch => { const [aw, ah] = pext(ch); return Math.abs(ch.x - b.x) < aw + b.hw && Math.abs(ch.y - b.y) < ah +
-        b.hh; }) || (plan.notes || []).some(n => Math.abs(X(n.x) - b.x) < 15 + b.hw && Math.abs(Y(n.y) - b.y) < 15 + b.hh);
+      const hitsChip = b => CH.some(ch => { const [aw, ah] = pext(ch); return Math.abs(ch.x - b.x) < aw + b.hw && Math.abs(ch.y - b.y) < ah +
+        b.hh; });
+      const lhit = b => hitsChip(b) || (plan.notes || []).some(n => Math.abs(X(n.x) - b.x) < 15 + b.hw && Math.abs(Y(n.y) - b.y) < 15 + b.hh);
       while (isSel && xtra.length && lhit(lbx())) { const k = xtra.length - 1;  /* 周長那一行太寬：先拆成兩行（周長／扣門），還是壓到才拿掉 */
         if (/^周長 .*（扣門/.test(xtra[k])) { const m = xtra[k].match(/^(周長 \S+ m)(（.*）)$/); xtra.splice(k, 1, m[1], m[2]); continue; } xtra.pop(); }
+      /* 凹房或警告條讓位置不夠時，保留可點的尺寸，依序讓出狀態和房名。 */
+      if (isSel && pending && hitsChip(lbx())) { showA = false; if (nm && hitsChip(lbx())) nm = false; }
       if (nm || showA) { o += `<div class="pl-lab${sm ? ' pl-sm' : ''}" style="left:${f1(X(c[0]))}px;top:${f1(Y(c[1]))}px">${nm ? `<b>${
         esc(r.name)}</b>` : ''}${showA ? `<span>${ar}</span>` : ''}${xtra.map(t => `<span class="pl-x">${esc(t)}</span>`).join('')}</div>`;
         /* 房名坪數佔的地方（L 形房間凹進來那兩面的尺寸會落在這裡面） */
@@ -5724,6 +5730,12 @@ function shake(msg) { const ro = padEl.querySelector('.pl-ro'); pPadDraw(msg); r
 /* 只有「手指按下去就在這顆鍵上」才算：點空白處開始畫的那一下，放開後鍵盤才滑上來，瀏覽器補發的 click 會落在鍵上 */
 padEl.addEventListener('pointerdown', e => { ppadDown = e.target.closest('[data-qk]'); });
 padEl.addEventListener('click', e => { const b = e.target.closest('[data-qk]'), d = ppadDown; ppadDown = null; if (!b || !ppad || e.detail !== 0 && b !== d) return; padKey(b.dataset.qk); });
+/* 畫牆、逐面量測共用輸入規則。空字串是刪完，null 表示這顆鍵要交給各自的動作。 */
+function padDigits(value, q) {
+  if (q === 'bk') return value.slice(0, -1);
+  if (/^\d$/.test(q)) return value.length < 5 ? String(+(value + q)) : value;
+  return null;
+}
 function padKey(q) { if (!ppad) return; if (ppad.mode === 'measure') return pMeasureKey(q);
   /* 條開著時按「圍起來」：不自己決定怎麼圍（會把打的數字改掉），條留著，要人先選條上的 */
   if (pgap && q === 'close' && ppad.kind !== 'wall') { const o = [...bar.querySelectorAll('button')].map(x => x.textContent.trim(
@@ -5733,8 +5745,8 @@ function padKey(q) { if (!ppad) return; if (ppad.mode === 'measure') return pMea
     return; }
   if (pgap) pgapOff(q !== 'back');  /* 條開著時按鍵盤：條收起來，照常打（疊到第一面的那一面先拿掉） */
   if (ppad.sk && (q === 'back' || q === 'close')) { ppad.sk = null; ppad.v = ''; if (q === 'back') return pPadDraw(); }
-  if (/^\d$/.test(q)) { if (ppad.v.length < 5) ppad.v = String(+(ppad.v + q)); }
-  else if (q === 'bk') ppad.v = ppad.v.slice(0, -1);
+  const v = padDigits(ppad.v, q);
+  if (v != null) ppad.v = v;
   else if (q === 'back') return padBack();
   else if (q === 'done') return padDone();
   else if (q === 'close') return ppad.kind === 'wall' ? padDone() : padClose();
@@ -6316,22 +6328,23 @@ function pMeasureApply(finish, retry) { const r = pMeasureRoom(); if (!r) return
   if (!v) { if (r.measure.values[i] == null) { shake('先打這面牆的長度'); return false; } return true; }
   if (!(+v >= 10 && +v <= 99999)) { shake('尺寸需為 10～99,999 mm'); return false; }
   const approved = ppad.approved === v; ppad.approved = null;
-  if (!approved && pMeasureSuspect(r, i, +v)) { pMeasureConfirmLength(retry || (() => pMeasureApply(finish))); return false; }
+  if (!approved && pMeasureSuspect(r, i, +v)) { pMeasureConfirmLength(retry); return false; }
   const result = pMeasureCandidate(r, i, +v); if (result.err) { if (result.mismatch) pMeasureShowMismatch(result.mismatch);
     else shake(result.err); return false; }
   if (result.changed) { ppush({ rid: r.id, index: i }); Object.assign(r, result.room); psave(); }
   ppad.v = ''; ppad.gap = null; if (bar.style.display === 'flex') hideBar(); psync();
   if (finish && !pMeasurePending(r)) { const auto = r.measure.auto.map(j => j + 1), ov = povNew(); pMeasureDone();
     toast(`圍好了 · ${proomPing(r)} 坪${auto.length ? `。第 ${auto.join('、')} 面是算出來的，量一下對不對。` : ''}${ov ? `。${ov}。` : ''}`, true); return true; }
-  pMeasureDraw(); pMeasureFit(true); return true; }
+  return true;  /* 成功後由換面或結束量測的呼叫端取景一次。 */
+}
 /* 還沒填尺寸就按鍵盤的復原，收回的是輪廓本身：照樣讓人一鍵重畫，但講明拿掉了什麼、怎麼拿回來。 */
 function pMeasureKey(q) { const r = pMeasureRoom(); if (!r) return; if (q === 'done') return pMeasureDone(true);
   if (q === 'undo') { pUndo(); if (!proom(r.id)) toast('輪廓拿掉了。按「重做」可以拿回來。'); return; }
-  if (ppad.warn && (/^\d$/.test(q) || q === 'bk')) { ppad.warn = null; ppad.approved = null; hideBar(); pMeasureFit(true); }
+  const v = padDigits(ppad.v, q);
+  if (ppad.warn && v != null) { ppad.warn = null; ppad.approved = null; hideBar(); pMeasureFit(true); }
   if (ppad.gap) { if (q === 'next') return shake('先選「拉成方正」或「重打一面」'); ppad.gap = null; if (bar.style.display === 'flex') hideBar();
     pMeasureFit(true); }
-  if (/^\d$/.test(q)) { if (ppad.v.length < 5) ppad.v = String(+(ppad.v + q)); }
-  else if (q === 'bk') ppad.v = ppad.v.slice(0, -1);
+  if (v != null) ppad.v = v;
   else if (q === 'prev') return pMeasureSelect(ppad.index - 1);
   else if (q === 'next') { const old = ppad.index; if (!pMeasureApply(true, () => pMeasureKey('next')) || !ppad) return; const R = pMeasureRoom(), n = nW(R);
     let next = (old + 1) % n;
@@ -7063,8 +7076,10 @@ function sload() { const raw = lsGet(SKEY); sRaw = raw;
     else bootMsg('剖面的存檔讀不出來，從空白開始。'); }
   sLast = sCore(); }
 function ssave() { if (slActiveId != null) { if (slCommit()) psave(); return; } clearTimeout(sT); sT = setTimeout(ssaveNow, 400); }
-function ssaveNow(expected) { clearTimeout(sT); sT = 0; if (slActiveId != null) {
-  if (slCommit()) pdirty = true; psaveNow(); } if (sRO || sLast == null) return; const c = sCore();
+function ssaveNow(expected, planFlushed = false) {
+  clearTimeout(sT); sT = 0;
+  if (!planFlushed && slActiveId != null) psaveNow();
+  if (sRO || sLast == null) return; const c = sCore();
   if (c === sLast && expected === undefined) { if (svFail.s) { svFail.s = ''; svBadge(); } return; }
   const cur = lsGet(SKEY); let rev = sRev + 1;
   if (expected !== undefined) {
@@ -7580,7 +7595,11 @@ function pcopyText(t, subject = '房間和坪數') { const show = () => { openSh
 /* ---------- 別的分頁、離開頁面 ---------- */
 function onStorage(e) { try { if (e.storageArea && e.storageArea !== localStorage) return; } catch (er) { return; }
   if (e.key === PKEY || e.key === null) pextSaved(); if (e.key === SKEY || e.key === null) sext(); }
-function flushAll() { try { if (slCommit()) pdirty = true; psaveNow(); } catch (e) {} try { ssaveNow(); } catch (e) {} }
+function flushAll() {
+  /* 連動剖面由 psaveNow 一次提交。即使平面圖存不進去，獨立剖面仍可保存。 */
+  try { psaveNow(); } catch (e) {}
+  try { ssaveNow(undefined, true); } catch (e) {}
+}
 
 /* GZ-MOBILE:END page-lifecycle */
 

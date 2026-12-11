@@ -120,7 +120,7 @@ function fixture({ kind = null, width = 390, height = 700, landscape = false } =
   const geoStart = html.indexOf('/* ---------- 幾何 ---------- */'), geoEnd = html.indexOf('function pbox(', geoStart);
   assert(geoStart >= 0 && geoEnd > geoStart);
   const declarations = ['PKEY', 'proom', 'clampN', 'pnew', 'pbb', 'ppen', 'PDIR', 'PANG', 'pcopy', 'pdegen', 'proomPing', 'r2', 'pperimT'];
-  const functions = ['slLinked', 'slCommit', 'pOutlinePoints', 'padHTML', 'padRows', 'openPad', 'closePad', 'padInfo', 'padLength', 'padPreview', 'pPadDraw', 'shake', 'padKey', 'padDir', 'padSkew',
+  const functions = ['slLinked', 'slCommit', 'pOutlinePoints', 'padHTML', 'padRows', 'openPad', 'closePad', 'padInfo', 'padLength', 'padPreview', 'pPadDraw', 'shake', 'padDigits', 'padKey', 'padDir', 'padSkew',
     'padWall', 'padStore', 'pRev', 'padBack', 'padClose', 'padBad', 'padNo', 'padDone', 'pfinish', 'pminW', 'pcross', 'pputR', 'pmergeClose',
     'pcloseB', 'pshouldLand', 'ppush', 'pquiet', 'prestore', 'pUndo', 'pRedo', 'pdone', 'psave', 'psaveNow', 'pbox', 'pvis', 'prender', 'pscale', 'pouter', 'playout', 'prot', 'pperim', 'pask', 'pflush'];
   vm.runInContext(html.slice(geoStart, geoEnd) + '\n' + declarations.map(name => shipped(name, true)).join('\n') + '\n' + functions.map(name => shipped(name)).join('\n'), context);
