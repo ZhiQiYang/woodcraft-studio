@@ -1,9 +1,9 @@
 {
-  "version": "1.17.35",
-  "updatedAt": "2026-12-05T10:50:58+08:00",
+  "version": "1.17.36",
+  "updatedAt": "2026-12-11T18:03:38+08:00",
   "timezone": "Asia/Taipei",
   "agentGuide": "./agent-guide.md",
   "agentContract": "./agent-contract.json",
-  "previousVersion": "1.17.34",
+  "previousVersion": "1.17.35",
   "mobile": "./mobile/"
 }

@@ -1,8 +1,8 @@
 # 構作 Agent 操作說明
 
-本文件隨 v1.17.35 發布。版本與固定更新時間見 [release.json](./release.json)，機器可讀的已宣告命令見 [agent-contract.json](./agent-contract.json)。
+本文件隨 v1.17.36 發布。版本與固定更新時間見 [release.json](./release.json)，機器可讀的已宣告命令見 [agent-contract.json](./agent-contract.json)。
 
-手機（觸控、螢幕短邊小於 600px）開這一頁會自動轉到精簡的[手機介面](./mobile/)，那裡沒有本文件的命令介面。Agent 若以手機模擬開啟，請改用 `./?classic=1`，同一分頁之後都會留在完整版。
+手機（觸控、螢幕短邊小於 600px）開這一頁會自動轉到精簡的[手機介面](./mobile/)，那裡沒有本文件的命令介面。Agent 若以手機模擬開啟，請改用 `./?classic=1`，同一分頁之後都會留在完整版。這時頁首會多一個「手機版」連結（`#toMobile`），點了會清掉這個選擇並回到手機介面。
 
 ## 先確認你能使用哪一種操作方式
 
