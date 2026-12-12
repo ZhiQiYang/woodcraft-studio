@@ -71,7 +71,7 @@ function fixture() {
     const pts=new Map();let page='sec',plan=seed.plan,pU=[],pR=[],pK=null,psel=null,povSeen=null,ptrace=null,pdraw=null,ppad=null;
     const proom=id=>plan.rooms.find(r=>r.id===id);
     const render=()=>slCommit(),prender=()=>{},psave=()=>slCommit();
-    const fitItems=(...args)=>{fits.push(args);render();},fitAll=fitItems,fitHome=fitItems;
+    const fitItems=(...args)=>{fits.push(args);render();},fitAll=fitItems,fitHome=fitItems,zoomTo=fitItems;
     ${namedSection('剖面線幾何')}
     ${namedSection('我的範本資料')}
     ${namedSection('剖面連動存檔')}

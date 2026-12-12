@@ -39,7 +39,7 @@ function fixture() {
     matOf: k => k === 'cal' || k === 'studH' ? { name: k } : null, SPECS: {},
     navigator: { userAgent: 'test Line/1' }, HTMLAnchorElement: function () {}, Blob,
     setTimeout: () => 1, clearTimeout() {},
-    ptext(txt, name) { ctx.exported = { txt, name }; }, toast: text => messages.push(text),
+    ptext(txt, name) { ctx.exported = { txt, name }; }, toast: text => messages.push(text), toastOff() {},
     showBar(text, actions) { ctx.confirmation = { text, actions }; ctx.bar.style.display = 'flex'; }, hideBar() { ctx.bar.style.display = 'none'; },
     sheet: { style: { display: 'none' } }, bar: { style: { display: 'none' } },
     menuOpen: () => false, closeMenu() {}, closeSheet() { ctx.sheet.style.display = 'none'; },
@@ -96,17 +96,20 @@ test('剛好 2000 件仍可匯入，不截斷最後一件', () => {
 });
 
 function inputEntrypoints(f) {
-  const handlers = {}, input = { style: {}, files: [], value: '', setAttribute() {}, addEventListener(name, callback) { handlers[name] = callback; } }, textarea = { value: '', focus() {} };
+  const handlers = {}, input = { style: {}, files: [], value: '', setAttribute() {}, addEventListener(name, callback) { handlers[name] = callback; } };
+  const textarea = { value: '', focus() {}, setAttribute(name, value) { this[name] = value; }, select() {}, setSelectionRange() {} };
+  const note = { textContent: '說明', scrollIntoView() {}, classList: { toggle(name, visible) { note.error = visible; } } };
   Object.assign(f.ctx, {
-    document: { createElement: () => input }, app: { appendChild() {} }, $: () => textarea,
+    document: { createElement: () => input }, app: { appendChild() {} }, $: selector => selector === '#svtx' ? textarea : note,
     FileReader: class { readAsText(file) { this.result = file.text; this.onload(); } },
   });
   const fileInput = section('const fileIn =', '\nfunction pimport(');
-  f.run(fileInput + '\n' + shipped('ppaste'));
+  f.run(fileInput + '\n' + shipped('ppaste') + '\n' + shipped('ptext'));
+  const click = action => f.ctx.sheet.onclick({ target: { closest: selector => selector === '[data-' + action + ']' ? {} : null } });
   return {
     fromFile(text, size = Buffer.byteLength(text, 'utf8')) { input.value = 'selected.json'; input.files = [{ size, text }]; handlers.change(); },
-    fromPaste(text) { f.run('ppaste()'); textarea.value = text; f.ctx.sheet.onclick({ target: { closest: selector => selector === '[data-imp]' ? {} : null } }); },
-    input,
+    fromPaste(text) { f.run('ppaste()'); textarea.value = text; return click('imp'); },
+    input, textarea, note, click,
   };
 }
 
@@ -135,6 +138,18 @@ test('unique template import backs up the previous library and both drawings bef
   assert.deepEqual(f.readLibrary().entries, [local, incoming]);
   assert.deepEqual(f.get('plan'), file(bundle(incoming)).plan); assert.deepEqual(f.get('JSON.parse(sCore())'), file(bundle(incoming)).sec);
   assert.equal(f.run('pU.length'), 1); assert.equal(f.run('undoStack.length'), 1);
+  assert.match(f.ctx.confirmation.text, /範本會合併，復原圖面時保留/);
+  assert.match(f.messages.at(-1), /範本已合併，復原時保留/);
+  f.run(`
+    const SKEY='gz-sec', sRO=false, sRaw=null, ptrace=null;
+    let povSeen=null;
+    function pbarOff() {} function scSyncPlan() {} function syncBall() {} function prender() {} function psync() {}
+    ${['pUndo', 'pRedo', 'prestore'].map(shipped).join('\n')}
+    pUndo();`);
+  assert.deepEqual(f.get('plan'), before.plan); assert.deepEqual(f.get('JSON.parse(sCore())'), before.sec);
+  assert.deepEqual(f.readLibrary().entries, [local, incoming]); assert.match(f.messages.at(-1), /範本保留/);
+  f.run('pRedo()'); assert.deepEqual(f.readLibrary().entries, [local, incoming]);
+  assert.deepEqual(f.get('plan'), file(bundle(incoming)).plan); assert.equal(f.run('items[0].id'), 32);
 });
 
 test('cancel at replacement or same-name choice changes neither library, drawings nor undo history', () => {
@@ -283,9 +298,40 @@ test('exported template libraries above the previous 4 MB cap can return through
   }
 });
 
-test('file and paste reject more than 32 MB before parsing; Chinese text uses its UTF-8 byte size', () => {
+test('file and paste reject more than 32 MB before parsing; Chinese text uses its UTF-8 byte size', async () => {
   const f = fixture(), input = inputEntrypoints(f), before = f.state();
   input.fromFile('{}', 32e6 + 1); assert.match(f.messages.at(-1), /32 MB/); assert.equal(input.input.value, '');
-  input.fromPaste('中'.repeat(10666667)); assert.match(f.messages.at(-1), /32 MB/);
+  await input.fromPaste('中'.repeat(10666667)); assert.match(input.note.textContent, /32 MB/);
   assert.deepEqual(f.state(), before); assert.deepEqual(f.writes, []); assert.equal(f.ctx.confirmation, undefined);
+});
+
+test('貼上失敗在全螢幕內顯示，修改立即清除，成功後不殘留舊錯誤', async () => {
+  const f = fixture(), { textarea, note, click } = inputEntrypoints(f), before = f.state();
+  f.ctx.navigator.clipboard = { readText: async () => { throw Error('拒絕'); } };
+  f.run('ppaste()');
+  assert.match(f.ctx.sheet.markup, /aria-describedby="sv-status"/);
+  await click('pa'); assert.match(note.textContent, /剪貼簿/);
+  for (const [text, reason] of [['', /先貼上/], ['{', /不完整/], ['{}', /不是構作/], ['{"app":"gouzuo","kind":"plan","v":2}', /較新的版本/]]) {
+    textarea.value = text; textarea.oninput();
+    assert.equal(note.error, false); assert.equal(textarea['aria-invalid'], 'false');
+    await click('imp');
+    assert.match(note.textContent, reason); assert.equal(note.error, true); assert.equal(textarea['aria-invalid'], 'true');
+    assert.equal(f.ctx.sheet.style.display, 'flex'); assert.equal(textarea.value, text); assert.deepEqual(f.state(), before);
+  }
+  f.ctx.navigator.clipboard.readText = async () => JSON.stringify(file());
+  await click('pa'); assert.equal(note.error, false);
+  await click('imp'); assert.equal(f.ctx.sheet.style.display, 'none'); assert.deepEqual(f.messages, []);
+  f.click('平面和剖面都換'); assert.equal(f.run('plan.rooms[0].id'), 2);
+});
+
+test('剪貼簿回覆較慢時保留使用者剛輸入的內容，複製成功與手動拷貝也在面板中提示', async () => {
+  const f = fixture(), { textarea, note, click } = inputEntrypoints(f);
+  let resolve;
+  f.ctx.navigator.clipboard = { readText: () => new Promise(done => { resolve = done; }) };
+  f.run('ppaste()'); const pending = click('pa');
+  textarea.value = '我的內容'; textarea.oninput(); resolve('剪貼簿舊內容'); await pending;
+  assert.equal(textarea.value, '我的內容');
+  f.run('ptext("內容", "圖.json")'); await click('cp'); assert.match(note.textContent, /拷貝/);
+  f.ctx.navigator.clipboard.writeText = async () => {};
+  await click('cp'); assert.match(note.textContent, /複製好了/); assert.deepEqual(f.messages, []);
 });

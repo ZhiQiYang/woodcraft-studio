@@ -1,11 +1,11 @@
 'use strict';
 
-const { calculation, constant } = require('./gouzuo-mobile-source.cjs');
+const { calculation, constant, section } = require('./gouzuo-mobile-source.cjs');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const geometry = calculation('剖面線幾何');
-const numbers = constant('pnum');
+const numbers = constant('pnum') + '\n' + section('const MATS = [', '/* ---------- 狀態');
 const source = calculation('材料深度與用料：純計算', process.env.GOUZUO_MATERIAL_DEPTH_SNIPPET);
 const api = vm.runInNewContext(numbers + '\n' + geometry + '\n' + source + '\n({ scCreate, scGeometry, sdProfile, sdResolve, sdValidate, sdDefaultSize, sdBill });');
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -178,6 +178,7 @@ test('repeat settings reject invalid intervals, nonpositive sizes and impossible
 test('default piece depth comes from the other current cross-section dimension', () => {
   assert.equal(api.sdDefaultSize(timber()), 33); assert.equal(api.sdDefaultSize(timber({ w: 33, h: 27 })), 27);
   assert.equal(api.sdDefaultSize(board({ h: 12 })), 12);
+  assert.equal(api.sdDefaultSize(board({ w: 9, h: 2440 })), 9);
 });
 
 test('same timber rotated flat or upright merges into one cross-section group with correct length variants', () => {

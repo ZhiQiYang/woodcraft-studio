@@ -392,7 +392,11 @@ function startTile() { sel = null; selL = null; mode = { t: 'tile' }; showBar('�
 function placeTile(p) {
   const right = sx(env.RW) - p.x < p.x - sx(0), w = 20, h = Math.min(1200, H), x = right ? env.RW - w : 0, side = right ? '右牆' : '左牆';
   const b = items.find(i => hit2(i, x, 0, w, h));
-  if (b) return toast(b.tile ? `${side}已經有磁磚了。點它，可以改凸出多少和高度。` : `${side}下面貼著「${label(b)}」，磁磚會壓到它，沒有加。先把它移開，再加磁磚。`);
+  if (b?.tile) {
+    mode = null; sel = b.id; selL = null; hideBar(); zoomTo(b, true);
+    return toast(`${side}已經有磁磚了，已選取。點黃色數字改凸出或高度。`);
+  }
+  if (b) return toast(`${side}下面貼著「${label(b)}」，磁磚會壓到它，沒有加。先把它移開，再加磁磚。`);
   const it = addSiteItem(x, 0, w, h, { tile: true }); if (!it) return;
   toast('磁磚加上去了。點黃色數字，改凸出多少和貼到多高。', true);
   /* 等畫面對準磁磚、這一下點擊也結束了再問（太早開，點擊落在鍵盤外緣會把它關掉）；這段時間他做了別的事就不問 */

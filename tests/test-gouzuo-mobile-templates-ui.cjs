@@ -83,6 +83,7 @@ function fixture(storage = new Map()) {
     showPanel() { nodes.menu.style.display = 'flex'; }, menuFocus() {},
     syncBall() {}, syncViews() {}, syncInert() {}, autoMenu() {}, relayout() { effects.push('relayout'); }, focusBack() { nodes.ball.focus(); },
     hideBar() {}, render() { effects.push('render'); }, fitItems() { effects.push('fitItems'); }, fitAll() { effects.push('fitAll'); },
+    zoomTo(it) { effects.push('zoom:' + it.id); },
     openMaterials() {}, startLine() {}, openRoom() {}, openSite() {}, sdOpenBill() {}, awOpen() {}, elOpen() {}, openOrient() {}, secClear() {}, switchPage() {},
     slLinked: () => null, scOverflow: () => false, pUndo() { effects.push('planUndo'); },
   });

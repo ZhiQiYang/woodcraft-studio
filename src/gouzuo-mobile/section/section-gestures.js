@@ -166,7 +166,7 @@ function relayout() { applyLayout(); if (page === 'plan') return pRelayout(); co
   if (open && sheet.firstElementChild && sheet.firstElementChild._sdid != null) sdFocus(items.find(i => i.id === sheet.firstElementChild._sdid));
   else if (open && sheet.classList.contains('compact')) fitWork(false, sheetInset(sheet.offsetHeight + 34));       /* 材料列開著：整面牆重新放到它旁邊 */
   else if (it && !mode) { zoomTo(it, false); if (open) liftAbove(sx(it.x + it.w / 2), sy(it.y + it.h / 2)); }  /* 選著一個材料：重新對準它，不被抽屜蓋住 */
-  else if (home && !mode && !open) fitHome(false);
+  else if (home && !mode && !open) fitHome(false, homeV.restored);
   else if (whole && !mode && !open) fitAll(false);
   else go({ s: view.s, ox: w / 2 - cx * view.s, oy: h / 2 + cy * view.s }, false); }
 addEventListener('orientationchange', () => setTimeout(relayout, 60));

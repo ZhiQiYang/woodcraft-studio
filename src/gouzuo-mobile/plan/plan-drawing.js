@@ -306,12 +306,17 @@ function pfast() { const R = pvR, v = pview, k = v.s / R.s, tx = v.ox - k * R.ox
   if (!planEl.classList.contains('pl-mv')) planEl.classList.add('pl-mv');
   pcv.style.transform = `translate(${tx}px,${ty}px) scale(${k})`; for (const q of pPat) q.setAttribute('patternTransform', t);
   if (pWL) pWL.style.transform = `translate(${tx}px,${ty}px) scale(${k})`; }
-/* 選到的備註旁邊的字：先估多寬（中文一個字 14px），右邊放不下就放到圓點左邊，兩邊都放不下就放到圓點下面；不會被擠成一兩個字寬的一條 */
-function pntx(t, x, y, w) { const f1 = v => Math.round(v * 10) / 10; let e = 0; for (const c of t) e += /[\x20-\x7e]/.test(c) ? 8 : 14;
-  const W = Math.round(Math.min(220, w - 16, e + 22)), R = x + 22, L = x - 22 - W;
-  const st = R + W <= w - 8 ? `left:${f1(R)}px;top:${f1(y)}px` : L >= 8 ? `left:${f1(L)}px;top:${f1(y)}px` : `left:${f1(clampN(x - W / 2,
-    8, w - 8 - W))}px;top:${f1(y + 20)}px;transform:none`;
-  return `<div class="pl-ntx" style="${st};width:${W}px">${esc(t)}</div>`; }
+/* 選到的備註先試圓點四周，再往上下找空位，避開房名、面積、尺寸和其他備註。 */
+function pntx(t, x, y, w, h, obstacles) {
+  let e = 0; for (const c of t) e += /[\x20-\x7e]/.test(c) ? 9 : 14;
+  const width = Math.min(220, w - 16, e + 22), height = 12 + 19 * Math.ceil(e / Math.max(1, width - 22));
+  const left = clampN(x - width / 2, 8, w - 8 - width), top = 72, bottom = h - 40 - height;
+  const free = ([l, u]) => l >= 8 && l + width <= w - 8 && u >= top && u <= bottom &&
+    !obstacles.some(b => Math.abs(l + width / 2 - b.x) < width / 2 + b.hw + 3 && Math.abs(u + height / 2 - b.y) < height / 2 + b.hh + 3);
+  const candidates = [[x + 23, y - height / 2], [x - 23 - width, y - height / 2]];
+  for (let d = 23; d < h; d += 8) candidates.push([left, y + d], [left, y - d - height]);
+  const [l, u] = candidates.find(free) || [left, Math.max(8, y < h / 2 ? bottom : top)];
+  return `<div class="pl-ntx" style="left:${Math.round(l)}px;top:${Math.round(u)}px;transform:none;width:${width}px">${esc(t)}</div>`; }
 function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = false;
   if (pBoot) return;  /* 剛打開：等數字的字型好了才畫第一次（不然畫完字型一到又要重畫） */
   pN++; pQuick = !!PG && (PG.t === 'pinch' || PG.t === 'pan') && ppts.size > 0;
@@ -380,7 +385,9 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
       sv += `<path d="${poly(q, 1)}" fill="rgba(255,176,32,.3)"/>${d ? `<path d="${d}" stroke="#d98200" stroke-width="2.5" fill="none"/>` : ''}`; }
     sv += '</g>'; }
   /* 尺寸、房名：拉遠就一層一層收起來；選到的房間尺寸變成可以點的黃色數字 */
-  const lay = sr ? playout(sr, s) : null, LB = [], DM = [], CH = pchips(pview), PWS = [];
+  const kx = pkx && sheet.style.display === 'flex' && pkx.el === sheet.firstElementChild ? pkx : null;
+  const pair = kx && kx.el._ring;
+  const lay = sr ? playout(sr, s) : null, LB = [], DM = [], CH = pair ? [] : pchips(pview), PWS = [];
   for (const { r, O } of RS) if (pisW(r)) O.G.forEach((g, i) => { if (g.L) PWS.push(...psegs([O.IA[i], O.IB[i], O.E[i], O.S[i]])); });
   /* 牆的尺寸要躲：隔間牆、隔間牆上的門 */
   const POB = []; for (const { r, O } of RV) if (pisW(r)) { O.G.forEach((g, i) => { if (g.L) for (const b of pquadBoxes([O.IA[i], O.IB[i],
@@ -394,7 +401,7 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
     /* 房名、坪數放得下才寫：先收掉左右兩面牆的尺寸，再收坪數，最後只剩房名（再不行就寫小字或不寫）。選到的房間：名字、坪數都寫 */
     let sideD = lvl === 3 && !isSel, tbD = sideD, LL = null;
     /* 操作剖面線時，這間的中央資訊暫時讓開切線；回選房間即恢復。牆、門窗與其他房間照常畫。 */
-    if (!(isSel && psel.k === 'section') && r.closed && lvl && (r.name || lvl >= 2)) { const c = plabel(r), pending = r.measure && pMeasurePending(r),
+    if (!(isSel && (psel.k === 'section' || pair)) && r.closed && lvl && (r.name || lvl >= 2)) { const c = plabel(r), pending = r.measure && pMeasurePending(r),
       ar = pending ? '尺寸未填完' : pArea(Math.abs(A)), nmW = r.name ? ptw(r.name, 'b') : 0, arW = ptw(ar, 'span');
       let showA = lvl >= 2, sm = lvl === 1;
       const lh = () => (r.name ? 19 : 0) + (showA ? 16 : 0), need = () => Math.max(nmW, showA ? arW : 0);
@@ -477,6 +484,9 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
   if (!sr && !ppad && !pstart && !pnotePick && !ptrace && !plan.rooms.some(r => r.measure && pMeasurePending(r))) { const ob = pouter(plan.rooms);
     if (ob && plan.rooms.some(r => r.closed)) { const x0 = f1(X(ob[0])), x1 = f1(X(ob[2])), y0 = f1(Y(ob[1])), y1 = f1(Y(ob[3])), ly = f1(
       y0 - 18), lx = f1(x0 - 18), tw = fmt(ob[2] - ob[0]), th = fmt(ob[3] - ob[1]);
+      if (psel && psel.k === 'note') {
+        DW.push({ x: (x0 + x1) / 2, y: ly - 9, hw: tw.length * 5, hh: 10 }, { x: lx - 9, y: (y0 + y1) / 2, hw: 10, hh: th.length * 5 });
+      }
       let d = ''; if (x1 - x0 >= 40) d += `M${x0} ${f1(y0 - 6)}V${f1(ly - 6)}M${x1} ${f1(y0 - 6)}V${f1(ly - 6)}M${x0} ${ly}H${x1}M${f1(
         x0 - 4)} ${f1(ly + 4)}L${f1(x0 + 4)} ${f1(ly - 4)}M${f1(x1 - 4)} ${f1(ly + 4)}L${f1(x1 + 4)} ${f1(ly - 4)}`;
       if (y1 - y0 >= 40) d += `M${f1(x0 - 6)} ${y0}H${f1(lx - 6)}M${f1(x0 - 6)} ${y1}H${f1(lx - 6)}M${lx} ${y0}V${y1}M${f1(lx - 4)} ${f1(
@@ -502,7 +512,8 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
     NB.push([mx, my]);
     o += `<button type="button" class="pl-note${on ? ' pl-on' : ''}" data-nid="${n.id}" aria-label="備註 ${k + 1}：${esc(
       n.text)}" style="left:${f1(mx)}px;top:${f1(my)}px">${k + 1}</button>`;
-    if (on) ntx = pntx(n.text, mx, my, w); }); o += ntx;
+    if (on) ntx = [n.text, mx, my]; });
+  if (ntx) o += pntx(...ntx, w, h, LB.concat(DW, NB.map(([x, y]) => ({ x, y, hw: 18, hh: 18 }))));
   /* 牆長寫在固定的尺寸線上，門窗仍用原本的黃色數字。線在文字下方，不搶房名或數字的點擊。 */
   const hot = pgap && pgap.redo && sr && sr.id === pgap.rid ? ' pl-hot' : '';
   if (CH.some(c => c.dim)) o = pDimLines(CH) + o;
@@ -510,7 +521,7 @@ function prender() { if (prq) { cancelAnimationFrame(prq); prq = 0; } prqF = fal
     ' pl-measure-active' : ''}${hot}" data-qc="${c.qc}" aria-label="${c.lab}" style="left:${f1(c.x)}px;top:${f1(
     c.y)}px;transform:translate(-50%,-50%) rotate(${c.a}deg)">${c.html}</button>`;
   /* 選到的房間：轉角把手；量門的那個角加黃圈 */
-  const kx = pkx && sheet.style.display === 'flex' && pkx.el === sheet.firstElementChild ? pkx : null, ringAt = q => `<circle cx="${f1(X(
+  const ringAt = q => `<circle cx="${f1(X(
     q[0]))}" cy="${f1(Y(q[1]))}" r="12" fill="none" stroke="#5a4a00" stroke-width="5"/><circle cx="${f1(X(q[0]))}" cy="${f1(Y(
     q[1]))}" r="12" fill="none" stroke="#ffd21f" stroke-width="3"/>`;
   if (sr && !(sr.measure && pMeasurePending(sr)) && !(ppad && ppad.mode === 'measure')) { const n = sr.pts.length, ref = psel.k ===

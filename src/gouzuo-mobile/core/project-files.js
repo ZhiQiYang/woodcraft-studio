@@ -51,13 +51,24 @@ function pexport(txt, name, help) { if (txt == null) slCommit(); const d = new D
   catch (e) { ptext(txt, name, help); } }
 /* 最後的退路：整段字給人複製 */
 function ptext(txt, name, help) {
-  openSheet('存成檔案', `<p class="sv-note">${help || '這裡沒辦法直接存檔。按「複製」，貼到 LINE 傳給自己（或記事本）留著。要讀回來時，把這段整段複製，再按選單「存檔」→「貼上文字讀進來」。'}</p>
-    <textarea id="svtx" readonly aria-label="檔案內容">${esc(
+  toastOff();
+  openSheet('存成檔案', `<p class="sv-note" id="sv-status" role="status">${help || '這裡沒辦法直接存檔。按「複製」，貼到 LINE 傳給自己（或記事本）留著。要讀回來時，把這段整段複製，再按選單「存檔」→「貼上文字讀進來」。'}</p>
+    <textarea id="svtx" readonly aria-label="檔案內容" aria-describedby="sv-status">${esc(
       txt)}</textarea><button class="btn pri wide" type="button" data-cp>複製</button>`); sheet.className = 'full';
-  sheet.onclick = e => { if (!e.target.closest('[data-cp]')) return; const t = $('#svtx'), sel = () => { t.focus(); t.select();
-    t.setSelectionRange(0, txt.length); let ok = false; try { ok = document.execCommand('copy'); } catch (er) {
-    } toast(ok ? '複製好了。' : '已經全部選起來了，按「拷貝」。'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => toast('複製好了。'), sel); else sel(); }; }
+  const t = $('#svtx'), note = $('#sv-status');
+  sheet.onclick = async e => {
+    if (!e.target.closest('[data-cp]')) return;
+    let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch {}
+    if (t !== $('#svtx') || sheet.style.display !== 'flex') return;
+    if (!ok) {
+      t.focus(); t.select(); t.setSelectionRange(0, txt.length);
+      try { ok = document.execCommand('copy'); } catch {}
+    }
+    note.textContent = ok ? '複製好了，請貼到 LINE 或記事本留存。' : '已全選檔案內容，請長按文字選「拷貝」。';
+    note.scrollIntoView({ block: 'nearest' });
+  };
+}
 /* 我的範本會一起匯出，讀檔與貼上共用相同的 UTF-8 容量上限。 */
 const PFILE_MAX = 32e6;
 const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.id = 'svfile';
@@ -67,47 +78,84 @@ fileIn.addEventListener('change', () => { const f = fileIn.files && fileIn.files
   if (f.size > PFILE_MAX) { fileIn.value = ''; return toast('這個檔案超過 32 MB，這裡讀不進來。'); }
   const rd = new FileReader(); rd.onload = () => { fileIn.value = ''; pimport(String(rd.result || '')); }; rd.onerror = () => {
     fileIn.value = ''; toast('這個檔案讀不出來。'); }; rd.readAsText(f); });
-function pimport(txt) { const o = pjson(txt); let p = o, sc = null, templates;
-  if (o && o.app === 'gouzuo') { if (o.kind !== 'plan') return toast('這個檔案不是平面圖。'); if (pnum(o.v) && o.v > 1) return toast('這個檔案是比較新的版本做的，這裡讀不進來。');
+function pimport(txt, fail = toast, ready) { const o = pjson(txt); let p = o, sc = null, templates;
+  if (o && o.app === 'gouzuo') { if (o.kind !== 'plan') return fail('這個檔案不是平面圖。'); if (pnum(o.v) && o.v > 1) return fail('這個檔案是比較新的版本做的，這裡讀不進來。');
     p = o.plan;
     if (Object.prototype.hasOwnProperty.call(o, 'templates')) { const t = mtNormalize(o.templates);
-      if (!t.ok) return toast('檔案裡的我的範本讀不出來：' + t.error); templates = { v: 1, entries: t.store.entries }; } }
+      if (!t.ok) return fail('檔案裡的我的範本讀不出來：' + t.error); templates = { v: 1, entries: t.store.entries }; } }
   /* 本機復原會盡量救回資料。主動匯入則先檢查原始件數，避免 scheck 截短後才取代現有專案。 */
   const sec = o?.app === 'gouzuo' && o.sec;
   const tooMany = s => Array.isArray(s?.items) && s.items.length > SECTION_ITEM_LIMIT;
   if (tooMany(sec) || (Array.isArray(p?.sections) && p.sections.some(c => tooMany(c?.section))))
-    return toast(`單一剖面超過 ${SECTION_ITEM_LIMIT} 件，整份檔案未匯入。請先拆分剖面。`);
+    return fail(`單一剖面超過 ${SECTION_ITEM_LIMIT} 件，整份檔案未匯入。請先拆分剖面。`);
   if (sec) { sc = scheck(sec); if (sc && sc.newer) sc = null; }
-  const c = pcheck(p); if (!c) return toast('這個檔案讀不出來：不是構作的平面圖。'); if (c.newer) return toast('這個檔案是比較新的版本做的，這裡讀不進來。');
-  const n = plan.rooms.length || (plan.sections || []).length, both = sc && !sEmpty(), legacy = JSON.parse(sCore()), q = `讀進來會換掉現在這張（${
+  const c = pcheck(p); if (!c) return fail('這個檔案讀不出來：不是構作的平面圖。'); if (c.newer) return fail('這個檔案是比較新的版本做的，這裡讀不進來。');
+  if (ready) ready();
+  const n = plan.rooms.length || plan.sections?.length || plan.notes?.length || plan.outlineDraft, both = sc && !sEmpty(), legacy = JSON.parse(sCore()), q = `讀進來會換掉現在這張（${
     both ? `平面 ${pnRooms(plan)}、未連平面的剖面 ${legacy.items.length + legacy.lines.length} 個東西` : pnRooms(plan)}）。現在這張會先留一份可以找回` + (templates ?
-    '，我的範本會合併進來' : '') + (c.bad ? `（檔案裡有 ${c.bad} 間壞掉，不會讀進來）` : '') + (c.badSections ? `（${c.badSections} 個剖面線資料無法讀取）` : ''), go = s => {
+    '。我的範本會合併，復原圖面時保留' : '') + (c.bad ? `（檔案裡有 ${c.bad} 間壞掉，不會讀進來）` : '') + (c.badSections ? `（${c.badSections} 個剖面線資料無法讀取）` : ''), go = s => {
     hideBar(); papply(c.plan, s, templates); };
   if (both) showBar(q, [['平面和剖面都換', () => go(sc), 'pri'], ['只換平面', () => go(null)], ['取消', hideBar]]);
   else if (n) showBar(q, [['讀進來', () => go(sc), 'pri'], ['取消', hideBar]]);
   else go(sc); }
-function papply(np, sc, templates) { const go = (next = np, section = sc) => { if (page !== 'plan') switchPage('plan'); ppush();
-  plan = next; psel = null; pdraw = null; if (ppad) closePad(); slRefresh();
-    if (section) { slLegacyApply(section.st, true); fitHome(false); }
-    pfitAll(false); pdone(`讀進來了：${pnRooms(next)}` + (section ? '，剖面也換了' : '') + (templates !== undefined ? '，我的範本已合併' : '')); };
-  if (templates !== undefined) return mtIOImport(templates, '讀進來', () => sc && !sEmpty() ? sCore() : null, ids => {
+/* 讀檔、貼上與找回共用同一筆歷史。提示的復原只接受這次操作，不得回退其他編輯。 */
+function papply(np, sc, templates, what) {
+  const verb = what ? '找回' : '讀進來', backup = () => sc && !sEmpty() ? sCore() : null;
+  const go = (next = np, section = sc) => {
+    if (page !== 'plan') switchPage('plan'); pquiet();
+    const project = { templates: templates !== undefined };
+    ppush(undefined, project);
+    plan = next; psel = null; pdraw = null; if (ppad) closePad(); slRefresh();
+    if (section) {
+      const before = sCore();
+      slLegacyApply(section.st, true); project.pair = { before, after: sCore() };
+      if (slActiveId != null) ssaveNow(undefined, true);
+      fitHome(false, true);
+    }
+    pfitAll(false);
+    const msg = (what ? `找回來了：${what}（${pnRooms(next)}）` : `讀進來了：${pnRooms(next)}`) +
+      (section ? '，含獨立剖面' : '') + (project.templates ? '。範本已合併，復原時保留' : '');
+    pdone(msg, () => {
+      if (page !== 'plan' || ptrace || pU[pU.length - 1]?.project !== project) return toast('畫面已變更，請回平面檢查後再復原。');
+      pUndo();
+    }, false, section ? '復原兩張' : '復原平面');
+  };
+  if (templates !== undefined) return mtIOImport(templates, verb, backup, ids => {
     const v = mtIORemap(np, sc, ids); go(v.plan, v.sec); });
-  pkeepThen('讀進來', plan, sc && !sEmpty() ? sCore() : null, () => go()); }
+  pkeepThen(verb, plan, backup(), () => go()); }
 /* 貼上文字讀進來：LINE 裡面沒辦法存檔，「存成檔案」只能複製那一段；複製下來的那段貼在這裡讀回來 */
 function ppaste() { const rd = navigator.clipboard && navigator.clipboard.readText;
-  openSheet('貼上文字讀進來', `<p class="sv-note">把之前「存成檔案」複製下來的那一整段（從頭到尾）貼在下面，再按「讀進來」。</p>
-    <textarea id="svtx" class="sv-in" aria-label="貼上平面圖的檔案內容" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  toastOff();
+  openSheet('貼上文字讀進來', `<p class="sv-note" id="sv-status" role="status">貼上「存成檔案」複製的完整內容，再按「讀進來」。</p>
+    <textarea id="svtx" class="sv-in" aria-label="貼上平面圖的檔案內容" aria-describedby="sv-status" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
     <div class="sv-two">${rd ? '<button class="btn wide" type="button" data-pa>貼上</button>' :
       ''}<button class="btn pri wide" type="button" data-imp>讀進來</button></div>`); sheet.className = 'full';
-  sheet.onclick = e => { const t = $('#svtx');
-    if (e.target.closest('[data-pa]')) { try { navigator.clipboard.readText().then(x => { t.value = x; }, () => { t.focus();
-      toast('在框裡按住，選「貼上」。'); }); } catch (er) { t.focus(); toast('在框裡按住，選「貼上」。'); } return; }
+  const t = $('#svtx'), note = $('#sv-status'), help = note.textContent;
+  let request = 0;
+  const status = error => {
+    note.textContent = error || help;
+    note.classList.toggle('sv-err', !!error);
+    t.setAttribute('aria-invalid', String(!!error));
+    if (error) note.scrollIntoView({ block: 'nearest' });
+  };
+  t.oninput = () => { request++; status(); };
+  sheet.onclick = async e => {
+    if (e.target.closest('[data-pa]')) {
+      const id = ++request;
+      let text;
+      try { text = await navigator.clipboard.readText(); } catch {}
+      if (id !== request || t !== $('#svtx') || sheet.style.display !== 'flex') return;
+      if (!text?.trim()) { t.focus(); return status('未讀到剪貼簿文字，請長按文字框選「貼上」。'); }
+      t.value = text; status(); return;
+    }
     if (!e.target.closest('[data-imp]')) return; const v = t.value.trim();
-    if (!v) { t.focus(); return toast('先把那一段貼進來。'); } if (new Blob([v]).size > PFILE_MAX) return toast('這段文字超過 32 MB，這裡讀不進來。');
+    request++;
+    if (!v) { t.focus(); return status('請先貼上檔案內容，再按「讀進來」。'); }
+    if (new Blob([v]).size > PFILE_MAX) return status('這段文字超過 32 MB，這裡讀不進來。');
     /* 前後多貼了字：只取第一個 { 到最後一個 } */
     const a = v.indexOf('{'), b = v.lastIndexOf('}'), j = a >= 0 && b > a ? v.slice(a, b + 1) : '';
-    if (!pjson(j)) return toast('這段不完整：要從頭到尾整段複製（開頭是 {，最後是 }）。');
-    closeSheet(true); pimport(j); }; }
+    if (!pjson(j)) return status('這段不完整，請從第一個 { 到最後一個 } 全部複製。');
+    pimport(j, status, () => { status(); closeSheet(true); }); }; }
 /* 「存檔」抽屜：存成檔案、從檔案讀進來、貼上文字讀進來、找回 */
 function openSaveSheet() { const prev = pprev(), baks = pbaks(), R = [];
   const opt = (a, icon, b, s) => `<button class="btn opt" type="button" data-sv="${a}">${ic(icon)}<span><b>${b}</b><small>${

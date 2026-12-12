@@ -54,9 +54,19 @@ function pfollow(animate) { const pen = ppen(); if (!pen) return; const v = pvis
   pgo({ s: ns, ox: (v.x0 + v.x1) / 2 - (x0 + x1) / 2 * ns, oy: (v.y0 + v.y1) / 2 - (y0 + y1) / 2 * ns }, animate, 200); }
 /* 抽屜（數字鍵盤）打開時，正在改的地方移到抽屜外面看得到的地方；回傳原本的畫面，取消時移回去 */
 /* 記在抽屜上（開別的抽屜就不見）：抽屜開著時轉了手機，再移一次 */
-function plift(q) { const back = Object.assign({}, pview), X = pview.ox + q[0] * pview.s, Y = pview.oy + q[1] * pview.s, sh =
+function plift(q, ring) { const back = Object.assign({}, pview), X = pview.ox + q[0] * pview.s, Y = pview.oy + q[1] * pview.s, sh =
   sheet.firstElementChild; let dx = 0, dy = 0;
-  if (sh) sh._pq = q;
+  if (sh) { sh._pq = q; sh._ring = ring; }
+  /* 兩面牆長每一步都對準當前的兩端。箭頭向外留 46px，黃圈留 18px。 */
+  if (ring) {
+    const w = LS() ? app.clientWidth - sheet.offsetWidth : W(), h = LS() ? VH() : app.clientHeight - sheet.offsetHeight;
+    const top = toastEl.style.display === 'flex' ? toastEl.offsetTop + toastEl.offsetHeight : 0;
+    const ux = q[0] - ring[0], uy = q[1] - ring[1], d = Math.hypot(ux, uy) || 1;
+    const ax = ux / d * 46, ay = uy / d * 46;
+    const s = Math.max(.004, Math.min(.5, (w - 34 - Math.abs(ax)) / (Math.abs(ux) || 1), (h - top - 34 - Math.abs(ay)) / (Math.abs(uy) || 1)));
+    pgo({ s, ox: (w - (q[0] + ring[0]) * s - ax + Math.sign(ax) * 8) / 2,
+      oy: (top + h - 6 - (q[1] + ring[1]) * s - ay + Math.sign(ay) * 8) / 2 }, true);
+    return back; }
   if (LS()) { const vis = app.clientWidth - sheet.offsetWidth; if (!(X < vis - 64 && X > 24)) dx = vis * 0.5 - X;
     if (Y < 56 || Y > VH() - 40) dy = VH() * 0.5 - Y; }
   else { const vis = app.clientHeight - sheet.offsetHeight, top = toastEl.style.display === 'flex' ? toastEl.offsetTop +
@@ -69,7 +79,7 @@ function pRelayout() { const w = W(), h = VH(); if (pgap) pgapKb(pgapFit()); els
     s: pview.s, ox: w / 2 - cx * pview.s, oy: h / 2 - cy * pview.s }); }
   pw = w; ph = h; const sh = sheet.style.display === 'flex' && sheet.firstElementChild;
   if (psel && !sh) pview = pkeep(pview); if (ppad) { if (ppad.mode === 'measure') pMeasureFit(false); else pfollow(false); } prender();
-  if (sh && sh._scid && scGet(sh._scid)) scFit(scGet(sh._scid), false); else if (sh && sh._pq && psel) plift(sh._pq);
+  if (sh && sh._scid && scGet(sh._scid)) scFit(scGet(sh._scid), false); else if (sh && sh._pq && psel) plift(sh._pq, sh._ring);
     if (pstart) pfitAbove(plan.rooms, false); else if (pgap && proom(pgap.rid)) pfitAbove([proom(pgap.rid)], false); }
 
 /* GZ-MOBILE:END plan-camera */

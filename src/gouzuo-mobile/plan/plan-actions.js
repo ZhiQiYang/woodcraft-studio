@@ -46,8 +46,9 @@ function pRect() { const make = (pt, info) => keypad(kT('房間多寬？（左�
         info.f[0]) : 1, sy = info ? sgn(info.o[1], info.f[1]) : 1, [x, y] = pt;
       ppush(); const r = { id: plan.nextId++, name: '', pts: [[x, y], [x + sx * W0, y], [x + sx * W0, y + sy * D], [x, y + sy * D]], t:
         [plan.T, plan.T, plan.T, plan.T], closed: true, ops: [] };
-      plan.rooms.push(r); pfinish(r, null); }, null, { check: v => v && pdegen({ pts: [[0, 0], [W0, 0], [W0, v], [0, v]] }) ?
-        '太小了，圍起來沒有面積' : '' }); }, null, { check: v => v && v < 10 ? '最少 10' : '' });
+      plan.rooms.push(r); pfinish(r, null); }, null, { check: v => v < 10 ? '深度至少 10 mm' :
+        pdegen({ pts: [[0, 0], [W0, 0], [W0, v], [0, v]] }) ? '太小了，圍起來沒有面積' : '' }); },
+    null, { check: v => v < 10 ? '寬度至少 10 mm' : '' });
   if (!plan.rooms.length) make([0, 0], null); else pAskStart(make); }
 const TPRE = [[0, '<small>沒牆</small>0'], [100, '<small>輕隔間</small>100'], [120, '<small>磚牆</small>120'], [150, '<small>RC</small>150'],
   [200, '<small>外牆</small>200']];
@@ -283,21 +284,21 @@ function pTwoLen() { const s = psel, r = s && proom(s.rid); if (!r || s.k !== 'c
   if (!r.closed && (i === 0 || i === n - 1)) return;
   const ia = (i - 1 + n) % n, ib = (i + 1) % n, A = r.pts[ia].slice(), B = r.pts[ib].slice(), Q = r.pts[i].slice(), La = pLen(r, ia), Lb =
     pLen(r, i), kv = pkview(), n0 = JSON.stringify(r.pts);
-  let back = null; const undoView = () => { pkx = null; prender(); kv(back); }, PRE = [900, 1200, 1800, 2400, 3000, 3600];
+  const back = { ...pview }, undoView = () => { pkx = null; prender(); kv(back); }, PRE = [900, 1200, 1800, 2400, 3000, 3600];
   const tryIt = (a, b) => { const X = pcirc(A, a, B, b, Q); if (!X) return { err: '量不到這樣：兩面加起來比兩個黃圈的距離短' };
     const P = r.pts.map(q => q.slice()); P[i] = X; return ptryPts(r, P, i); };
   const mark = F => { pkx = { el: sheet.firstElementChild, ring: F.slice(), arrow: { p: Q.slice(), u: (() => {
-    const d = Math.hypot(Q[0] - F[0], Q[1] - F[1]) || 1; return [(Q[0] - F[0]) / d, (Q[1] - F[1]) / d]; })() } }; prender(); };
-  keypad('第 1 面：這個角到黃圈的角多長？', La, PRE, a => { if (!a || !plive(r) || JSON.stringify(r.pts) !== n0) return undoView();
-    keypad('第 2 面：這個角到黃圈的角多長？', Lb, PRE, b => { pkx = null; if (!b || !plive(r) || JSON.stringify(r.pts) !== n0) return undoView();
+    const d = Math.hypot(Q[0] - F[0], Q[1] - F[1]) || 1; return [(Q[0] - F[0]) / d, (Q[1] - F[1]) / d]; })() } }; plift(Q, F); };
+  keypad('第 1 面：箭頭到黃圈', La, PRE, a => { if (!a || !plive(r) || JSON.stringify(r.pts) !== n0) return undoView();
+    keypad('第 2 面：箭頭到黃圈', Lb, PRE, b => { pkx = null; if (!b || !plive(r) || JSON.stringify(r.pts) !== n0) return undoView();
       if (a === La && b === Lb) { toast('沒有改。'); return undoView(); }
       const t = tryIt(a, b); if (t.err) { toast(`${t.err}，沒有改。`); return undoView(); }
       ppush(); r.pts = t.c.pts; r.ops = t.c.ops; pdone(`改好了：${fmt(a)}、${fmt(b)}${t.msg.length ? '，' + t.msg.join('，') : ''}。`);
         undoView(); }, undoView,
-      { blank: 1, check: b => { if (!b || a === La && b === Lb) return ''; const t = tryIt(a, b); return t.err && t.err !== '這樣牆會交叉' ? (
+      { blank: 1, check: b => { if (b < 10) return '牆長至少 10 mm'; if (a === La && b === Lb) return ''; const t = tryIt(a, b); return t.err && t.err !== '這樣牆會交叉' ? (
         /^量不到/.test(t.err) ? '量不到這樣' : t.err) : ''; } });
-    mark(B); }, undoView, { blank: 1 });
-  mark(A); back = plift(Q); }
+    mark(B); }, undoView, { blank: 1, check: a => a < 10 ? '牆長至少 10 mm' : '' });
+  mark(A); }
 /* 這裡加角：在點牆的地方（10mm 一格）多一個角，問「離黃圈的角多遠？」；門窗照原本的位置分到前後兩段 */
 function pAddPt() { const s = psel, r = s && proom(s.rid); if (!r || s.k !== 'wall') return; const i = s.i, g = wGeo(r, i), L = pLen(r,
   i), n0 = r.pts.length;

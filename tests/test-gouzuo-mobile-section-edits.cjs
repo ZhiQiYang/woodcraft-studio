@@ -32,6 +32,7 @@ function fixture(initial = {}) {
     const sheet={style:{display:'none'}};
     const menuOpen=()=>false, closeMenu=()=>{}, closeSheet=()=>{}, hideBar=()=>{};
     const render=()=>events.push('render'), fitAll=()=>events.push('fit');
+    const zoomTo=it=>events.push('zoom:'+it.id), fitItems=fitAll;
     const toast=(message, undo)=>events.push({message,undo});
     ${materials}
     ${historyAndCollision}
@@ -89,7 +90,9 @@ test('F01: a legal rotation retains right/top anchors and is one undoable edit',
   run(c,'rotate(items[0])');
   const after=scene(c);
   assert.deepEqual(after.items[0],panel(1,3594,1885,6,915));
+  assert.deepEqual(c.events.filter(e=>e==='zoom:1'), ['zoom:1']);
   assertOneUndo(c,before,after);
+  assert.equal(c.events.filter(e=>e==='zoom:1').length, 3, 'rotation, undo and redo all refocus this thin board');
 });
 
 test('F01: a legal-size rotation still rejects a new material collision', () => {

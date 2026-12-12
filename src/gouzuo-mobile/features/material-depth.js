@@ -4,7 +4,11 @@
    引用剖面線的純幾何：scGeometry。各材料只看自己的第一面牆，不能穿過凹口。 */
 const SD_EPS = 1e-6;
 const sdKey = n => n == null ? '?' : String(Math.round(n * 1e6) / 1e6);
-function sdDefaultSize(it) { return it && pnum(it.h) && it.h > 0 ? it.h : 1; }
+function sdDefaultSize(it) {
+  /* 角材依放向取斷面高度；面材無論直、橫放，都以厚度起算。 */
+  const n = it && (it.stud ? it.h : Math.min(it.w, it.h));
+  return pnum(n) && n > 0 ? n : 1;
+}
 function sdContextInfo(context) { const c = context || {};
   if (c.cut) { if (!c.room || !c.room.closed || c.room.kind === 'wall' || c.cut.detached) return { known: false, depth: null, error:
     '平面房間待處理，請先回平面圖確認剖面線。' };
@@ -91,10 +95,11 @@ function sdBill(items, context) {
     let group = lookup.get(key); if (!group) { group = { key, k: kind, stud, type: stud ? 'timber' : 'board', w: sectionWidth, h: sectionHeight, thickness, count: 0,
       variants: [], lengthM: 0, areaM2: 0, areaCai: 0, unknownCount: 0, errorCount: 0 }; lookup.set(key, group); groups.push(group); }
     const resolved = sdResolve(it, context, info); if (!pnum(w) || !pnum(h) || !(w > 0) || !(h > 0)) resolved.error = '材料剖面尺寸無法計算。';
-    const known = resolved.known && !resolved.error, count = known ? resolved.count : 1, variantKey = [sdKey(width), known ? sdKey(resolved.length) : resolved.error ?
+    const spec = stud ? null : specOf(it), edge = stud ? null : edgeOf(it);
+    const known = resolved.known && !resolved.error, count = known ? resolved.count : 1, variantKey = [spec, edge, sdKey(width), known ? sdKey(resolved.length) : resolved.error ?
       'error:' + resolved.error : 'unknown'].join('|');
     let variant = group.variants.find(q => q.key === variantKey); if (!variant) { variant = { key: variantKey, width, length: known ? resolved.length : null, count: 0,
-      itemIds: [], varies: false, min: known ? resolved.min : null, max: known ? resolved.max : null, known, lengthM: 0, areaM2: 0, areaCai: 0 };
+      spec, edge, itemIds: [], varies: false, min: known ? resolved.min : null, max: known ? resolved.max : null, known, lengthM: 0, areaM2: 0, areaCai: 0 };
       if (resolved.error) variant.error = resolved.error; group.variants.push(variant); }
     variant.count += count; variant.itemIds.push(it.id); variant.varies = variant.varies || resolved.varies; if (known) { variant.min = Math.min(variant.min, resolved.min);
       variant.max = Math.max(variant.max, resolved.max); }
@@ -116,13 +121,17 @@ function sdContext() { const c = slLinked(); return c ? { room: c.detached ? nul
 function sdTitle() { const c = slLinked(); return c ? `${scName(c)} · ${c.roomName || '房間'}` : '未連平面的剖面'; }
 function sdFixed(n) { return Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 3 }) : '—'; }
 function sdFocus(it) { if (!it) return; const m = Math.max(40, Math.min(180, Math.max(it.w, it.h) * .12));
+  /* 同一抽屜重新排版（如轉手機）時直接定位，不從舊畫幅開始補間。 */
+  const relayout = sheet.firstElementChild?._sdid === it.id;
+  sheet.classList.add('sd-focus');
   if (sheet.firstElementChild) sheet.firstElementChild._sdid = it.id;
-  fit({ x0: it.x - m, x1: it.x + it.w + m, y0: it.y - m, y1: it.y + it.h + m }, Object.assign({ t: 76 }, sheetInset(sheet.offsetHeight +
-    20)), true, true); }
+  const inset = sheetInset(sheet.offsetHeight + 20);
+  inset.t = Math.min(76, Math.max(0, VH() - (inset.b || 0) - 24));
+  fit({ x0: it.x - m, x1: it.x + it.w + m, y0: it.y - m, y1: it.y + it.h + m }, inset, !relayout, true); }
 function sdSectionDepth(done) {
   const c = slLinked(), r = c && proom(c.rid), g = c && !c.detached && r && scGeometry(r, c);
   if (c && !g) return toast('先回平面圖完成來源房間，才能調整這張剖面的深度。');
-  const old = c ? g.depth : sdDepth, max = c ? Math.floor(g.maxDepth) : 2e6, initial = old == null ? '' : Math.min(max, Math.round(old));
+  const old = c ? g.depth : sdDepth, max = c ? Math.round(g.maxDepth) : 2e6, initial = old == null ? '' : Math.min(max, Math.round(old));
   const finish = () => { if (done) done(); }, reset = () => { closeSheet(true);
     if (c) { scChange(c.id, q => q.depth != null && delete q.depth); render(); } else sdSetDepth(null);
     finish(); };
@@ -148,12 +157,12 @@ function sdOpenItem(id) {
     const field = (key, text) => `<button class="btn dim" type="button" data-sdf="${key}"><small>${text}</small>${fmt(
       draft[key])}<small>mm</small></button>`;
     openSheet('材料深度', `<div class="sd-item-name">${esc(label(it))}</div><div class="sd-modes">${[['full','走滿'],['range','自訂起訖'],['repeat',
-      '每隔 N 一支']].map(([key,text]) => `<button type="button" class="btn${draft.mode === key ? ' pri' : ''}" data-sdmode="${
+      '每隔 N 一' + unit]].map(([key,text]) => `<button type="button" class="btn${draft.mode === key ? ' pri' : ''}" data-sdmode="${
       key}" aria-pressed="${draft.mode === key}">${text}</button>`).join('')}</div>
       <p class="sd-help">${draft.mode === 'full' ? context.cut ? '從剖面線到前方第一面牆，不超過剖面深度。' : '從 0 到這張剖面的深度。' : draft.mode === 'range' ?
-        '從剖面線算起，輸入開始與結束的位置。' : '從起點放第一支；間距是起點到起點，只計整支放得下的。'}</p>
+        '從剖面線算起，輸入開始與結束的位置。' : `從起點放第一${unit}，間距由起點量到下一個起點，只計放得下的整${unit}。`}</p>
       ${draft.mode === 'full' ? '' : `<div class="sd-fields">${field('start','從多少開始')}${field('end','到多少結束')}${draft.mode === 'repeat' ?
-        field('spacing','每隔多少一支') + field('size','每支深度尺寸') : ''}</div>`}
+        field('spacing','每隔多少一' + unit) + field('size','每' + unit + '深度尺寸') : ''}</div>`}
       <div class="sd-summary${result.error ? ' sd-error' : ''}" role="status">${esc(summary)}${result.varies ? `<small>各處深 ${fmt(
         result.min)}～${fmt(result.max)} mm，取最長並在用料清單註明。</small>` : ''}</div>
       <button type="button" class="btn sd-source" data-sd-source>${known ? `剖面深 ${fmt(context.depth)} mm · 修改` : '先設定這張剖面的深度'}</button>
@@ -163,11 +172,13 @@ function sdOpenItem(id) {
       const modeButton = e.target.closest('[data-sdmode]'), fieldButton = e.target.closest('[data-sdf]');
       if (modeButton) { const mode = modeButton.dataset.sdmode, current = sdContext(), end = Number.isFinite(current.depth) ? current.depth : 1000;
         draft = mode === 'full' ? { mode: 'full' } : Object.assign({ start: 0, end }, draft.mode === 'full' ? {} : draft, { mode });
-        if (mode === 'repeat') { if (!Number.isFinite(draft.spacing)) draft.spacing = 400; if (!Number.isFinite(draft.size)) draft.size =
-          sdDefaultSize(it); }
+        if (mode === 'repeat') {
+          if (!Number.isFinite(draft.size)) draft.size = Math.min(sdDefaultSize(it), Math.max(1, draft.end - draft.start));
+          if (!Number.isFinite(draft.spacing)) draft.spacing = Math.max(400, draft.size);
+        }
         else { delete draft.spacing; delete draft.size; } draw(); return; }
       if (fieldButton) { const key = fieldButton.dataset.sdf, titles = { start: '從剖面線算起，從多少開始？', end: '從剖面線算起，到多少結束？', spacing:
-        '沿深度每隔多少一支？', size: '每支沿深度方向的尺寸？' };
+        `沿深度每隔多少一${unit}？`, size: `每${unit}沿深度方向的尺寸？` };
         keypad(titles[key], draft[key], key === 'size' ? [sdDefaultSize(it), 27, 33, 60] : key === 'spacing' ? [300, 400, 450, 600] : [0,
           300, 1000, 2400], value => { draft[key] = value; draw(); }, draw,
           { cls: 'sc-kp', maxDigits: 7, check: value => !Number.isFinite(value) || value < (key === 'start' ? 0 : 1) || value > 2e6 ?
@@ -187,15 +198,24 @@ function sdMarker(it) { if (it.rc || !it.depth || it.depth.mode === 'full') retu
 }
 function sdGroupTitle(group) { return group.stud ? `角材 · 斷面 ${fmt(group.w)} × ${fmt(group.h)} mm` : `${matOf(group.k).name} · 厚 ${fmt(
   group.thickness)} mm`; }
-function sdVariantText(v, group) { const unit = group.stud ? '支' : '片';
-  if (v.error) return `${fmt(v.count)} ${unit} · 請調整深度：${v.error}`;
-  if (!v.known) return `${fmt(v.count)} ${unit} · 未設定深度`;
-  return group.stud ? `${fmt(v.count)} 支 · 每支長 ${fmt(v.length)} mm · 總長 ${sdFixed(v.lengthM)} m` : `${fmt(v.count)} 片 · 每片 ${fmt(
+function sdVariantText(v, group) {
+  const count = group.stud ? `${fmt(v.count)} 支` : `設計面 ${fmt(v.count)} 面`;
+  if (v.error) return `${count} · 請調整深度：${v.error}`;
+  if (!v.known) return `${count} · 未設定深度`;
+  return group.stud ? `${count} · 每支長 ${fmt(v.length)} mm · 總長 ${sdFixed(v.lengthM)} m` : `${count} · 每面 ${fmt(
     v.width)} × ${fmt(v.length)} mm · ${sdFixed(v.areaM2)} m²（${sdFixed(v.areaCai)} 才）`;
 }
+function sdStockNote(v) {
+  const stock = SPECS[v.spec], across = stock[v.edge], depth = v.edge === 'long' ? stock.short : stock.long;
+  const note = `原板 ${stock.name} · 剖面 ${fmt(across)} × 深 ${fmt(depth)} mm`;
+  return v.width > across || v.length > depth ? note + '，超出單片尺寸，需拼板。' : note;
+}
+const sdAreaNote = '板材按設計面積計算，未含損耗，面數不代表採購片數。';
 function sdBillText(bill, title) { const out = [`構作用料清單｜${title}`, '尺寸：mm；1 才＝30.3 × 30.3 cm'];
   for (const group of bill.groups) { out.push('', sdGroupTitle(group)); for (const v of group.variants) {
-    out.push(sdVariantText(v, group)); if (v.varies) out.push(`各處深 ${fmt(v.min)}～${fmt(v.max)} mm，取最長。`); } }
+    out.push(sdVariantText(v, group)); if (!group.stud) out.push(sdStockNote(v));
+    if (v.varies) out.push(`各處深 ${fmt(v.min)}～${fmt(v.max)} mm，取最長。`); } }
+  if (bill.groups.some(g => !g.stud)) out.push(sdAreaNote);
   out.push('', `角材總長：${sdFixed(bill.totals.lengthM)} m`, `板材總面積：${sdFixed(bill.totals.areaM2)} m²（${sdFixed(bill.totals.areaCai)} 才）`);
   if (bill.unknownCount) out.push(`${bill.unknownCount} 件未設定深度，未計入總長／面積。`);
   if (bill.errorCount) out.push(`${bill.errorCount} 件深度待調整，未計入總長／面積。`);
@@ -210,10 +230,10 @@ function sdOpenBill() {
   openSheet('用料清單', `<div class="sd-bill-head"><strong>${esc(title)}</strong><span>${known ? `剖面深 ${fmt(context.depth)} mm` :
     '未設定深度'}</span></div><button type="button" class="btn wide" data-sd-source>${known ? '修改剖面深度' : '設定深度，計算長度與面積'}</button>
     ${bill.groups.length ? bill.groups.map(group => `<section class="sd-group"><h3>${esc(sdGroupTitle(group))}</h3>${group.variants.map(
-      v => `<p${v.error ? ' class="sd-error"' : ''}>${esc(sdVariantText(v, group))}${v.varies ? `<small>各處深 ${fmt(v.min)}～${fmt(
+      v => `<p${v.error ? ' class="sd-error"' : ''}>${esc(sdVariantText(v, group))}${group.stud ? '' : `<small>${esc(sdStockNote(v))}</small>`}${v.varies ? `<small>各處深 ${fmt(v.min)}～${fmt(
       v.max)} mm，取最長。</small>` : ''}</p>`).join('')}</section>`).join('') : '<p class="sd-help">還沒有材料。RC、牆與樑柱不列入用料。</p>'}
     <div class="sd-summary"><b>角材總長 ${sdFixed(bill.totals.lengthM)} m</b><b>板材 ${sdFixed(bill.totals.areaM2)} m² · ${sdFixed(
-      bill.totals.areaCai)} 才</b><small>1 才＝30.3 × 30.3 cm${bill.unknownCount ? `<br>${bill.unknownCount} 件未設定深度，未計入總長／面積。` : ''}${
+      bill.totals.areaCai)} 才</b><small>1 才＝30.3 × 30.3 cm${bill.groups.some(g => !g.stud) ? `<br>${sdAreaNote}` : ''}${bill.unknownCount ? `<br>${bill.unknownCount} 件未設定深度，未計入總長／面積。` : ''}${
       bill.errorCount ? `<br>${bill.errorCount} 件深度待調整，未計入總長／面積。` : ''}</small></div>
     <button type="button" class="btn pri wide" data-sd-share${bill.groups.length ? '' : ' disabled'}>傳出去（文字）</button>`);
   sheet.classList.add('sd-bill'); sheet.onclick = e => { if (e.target.closest('[data-sd-source]')) sdSectionDepth(sdOpenBill);

@@ -177,7 +177,7 @@ for (const source of ['section', 'plan']) {
     const r = room({ pts: [[0, 0], [6000, 0], [6000, 4000.8], [0, 4000.8]] }), c = cut({ resolvedDepth: 3000.8 });
     const f = fixture({ room: r, cut: c }), before = f.state();
     f.run(source === 'section' ? 'sdSectionDepth()' : 'scDepthSheet(1)');
-    assert.match(f.readout(), /3,000/); f.click('ok');
+    assert.match(f.readout(), /3,001/); f.click('ok');
     assert.equal(f.sheet.style.display, 'none'); assert.equal(f.state(), before);
     assert.equal(f.run('Object.hasOwn(plan.sections[0],"depth")'), false);
   });
@@ -287,15 +287,48 @@ for (const shape of ['horizontal board', 'vertical board', 'stud']) {
   });
 }
 
+test('repeat for vertical boards seeds a usable thickness, keeps edits private and refits after rotation', () => {
+  const f = fixture({ items: [material({ w: 9, h: 2440, spec: '48' })], depth: 2400 });
+  f.run('sdOpenItem(1)'); f.click('sdmode', 'range'); f.field('start', 300); f.click('sdmode', 'repeat');
+  assert.match(f.body(), /共 6 片 · 每片深 9 mm/); assert.doesNotMatch(f.body(), /放不下/);
+  assert.ok(f.sheet.classList.contains('sd-focus'));
+  f.run('seed.width=320;seed.height=568;sheet.offsetHeight=424;sdFocus(items[0])');
+  assertMaterialOutsideDrawer(f, { width: 320, height: 568 }, 'short portrait');
+  assert.equal(f.run('undoStack.length'), 0);
+  f.click('sd-apply');
+  assert.deepEqual(f.get('items[0].depth'), { mode: 'repeat', start: 300, end: 2400, spacing: 400, size: 9 });
+});
+
+test('successive single timber repeats keep the last committed spacing without leaking a cancelled choice', () => {
+  const f = fixture({ items: [material({ k: 'studV', stud: true, w: 27, h: 33 })] });
+  f.run('startRepeat(items[0])'); f.click('sp', 300); f.click('one');
+  f.run('startRepeat(items.at(-1))'); assert.match(f.body(), /data-sp="300" aria-pressed="true"/);
+  f.click('sp', 450); f.ctx.closeSheet(); f.run('startRepeat(items.at(-1))'); f.click('one');
+  assert.deepEqual(f.get('items.map(it=>it.y)'), [500, 800, 1100]);
+  f.run('sel=1;startRepeat(items[0])'); assert.equal(f.run('mode.sp'), 400);
+});
+
+test('takeoff splits stock variants and flags design faces needing joints in both UI and copied text', () => {
+  const f = fixture({ depth: 2400, items: [material({ w: 9, h: 2440, spec: '48', depth: { mode: 'range', start: 300, end: 2400 } }),
+    material({ id: 2, spec: '48', edge: 'long' }), material({ id: 3, spec: '48', edge: 'short' })] });
+  f.run('sdOpenBill()');
+  for (const output of [f.body(), f.run('sdBillText(sdBill(items, sdContext()), sdTitle())')]) {
+    assert.match(output, /設計面 1 面 · 每面 2,440 × 2,100 mm · 5.124 m²/);
+    assert.match(output, /原板 4×8 板 · 剖面 2,440 × 深 1,220 mm，超出單片尺寸，需拼板/);
+    assert.match(output, /剖面 1,220 × 深 2,440 mm/);
+    assert.equal(output.match(/需拼板/g).length, 2); assert.match(output, /面數不代表採購片數/);
+  }
+});
+
 test('takeoff drawer is read-only, describes unknown depth and provides source setup', () => {
   const f = fixture({ depth: null, items: [material(), material({ id: 2, k: 'studH', stud: true, w: 33, h: 27 }), material({ id: 3, k: 'rc', rc: true })] });
   const before = f.state(); f.run('sdOpenBill()');
   assert.equal(f.title(), '用料清單'); assert.match(f.body(), /未設定深度/);
-  assert.match(f.body(), /1 片/); assert.match(f.body(), /1 支/); assert.match(f.body(), /2 件未設定深度/);
+  assert.match(f.body(), /設計面 1 面/); assert.match(f.body(), /1 支/); assert.match(f.body(), /2 件未設定深度/);
   assert.doesNotMatch(f.body(), /RC ·|RC.*斷面/);
   assert.equal(f.state(), before); assert.deepEqual(f.ctx.writes, []);
   f.click('sd-source'); f.type(3000); f.click('ok'); assert.equal(f.title(), '用料清單');
-  assert.match(f.body(), /每片 600 × 3,000 mm/); assert.match(f.body(), /角材總長 3 m/);
+  assert.match(f.body(), /每面 600 × 3,000 mm/); assert.match(f.body(), /角材總長 3 m/);
   assert.equal(f.run('undoStack.length'), 1);
 });
 
@@ -305,7 +338,7 @@ test('takeoff text carries actual board dimensions, timber totals, area conversi
   // Section x=3000..3800 crosses plan x=3000..2200, across the L-shaped notch.
   const f = fixture({ room: r, cut: cut(), items: [material({ x: 3000, w: 800, h: 9 }), material({ id: 2, k: 'studH', stud: true, x: 5000, w: 33, h: 27 })] });
   const text = f.run('sdBillText(sdBill(items,sdContext()),sdTitle())');
-  assert.match(text, /A–A′ · 客廳/); assert.match(text, /每片 800 × 3,000 mm/);
+  assert.match(text, /A–A′ · 客廳/); assert.match(text, /每面 800 × 3,000 mm/);
   assert.match(text, /各處深 800～3,000 mm，取最長/); assert.match(text, /角材總長：3 m/);
   assert.match(text, /板材總面積：2.4 m²/); assert.match(text, /1 才＝30.3 × 30.3 cm/);
 });

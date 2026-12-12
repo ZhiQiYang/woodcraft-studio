@@ -241,7 +241,8 @@ const scenarios = {
     await phone.tap('#ball', undefined, 500); s = await state();
     ok('再點工具箱可以打開', s.menuOpen && s.menu.includes('再放一支'), s.menu);
     await phone.tap('#ball', undefined, 400);
-    await phone.tapAt(phone.width - 60, 200); s = await state();
+    const blankX = await phone.eval(() => Math.min(innerWidth, document.querySelector('#dock').getBoundingClientRect().left || innerWidth) - 60);
+    await phone.tapAt(blankX, 200); s = await state();
     ok('點空白：取消選取，選單收起', s.selected === null && !s.menuOpen, [s.selected, s.menuOpen]);
     await selectStud(); s = await state();
     ok('重新選：選單再打開', s.menuOpen && s.menuAuto === '1', [s.menuOpen, s.menuAuto]);
@@ -396,11 +397,12 @@ const scenarios = {
     ok('材料存進這條剖面線，沒有動到未連平面的那張', p.cut.items.length === 1 && !unlinked.items.some(i => !i.rc), p.cut);
     await phone.eval(() => document.activeElement && document.activeElement.blur());
     await phone.tap('#app button', '回平面圖', 800); p = await plan(); ok('回平面圖', p.page === 'plan');
-    await phone.tap('#app button', '換邊看'); p = await plan();
+    const editCut = async label => { await phone.tap('#pkeys [data-qa="pedit"]'); await phone.tap('#sheet [data-edit]', label); };
+    await editCut('換邊看'); p = await plan();
     ok('換邊看：方向反過來，材料左右對調，深度改成另一邊最遠的牆 1150', p.cut.side === -first.side && p.cut.items[0] === Math.round(3600 - placed.x - placed.w) && p.cut.depth === 1150, p.cut);
-    await phone.tap('#app button', '改直切'); p = await plan();
+    await editCut('改直切'); p = await plan();
     ok('改直切：寬度變成這個位置上下牆的距離 3500', p.cut.axis === 'v' && p.cut.width === 3500, p.cut);
-    await phone.tap('#app button', '改橫切'); await phone.tap('#app button', '換邊看'); p = await plan();
+    await editCut('改橫切'); await editCut('換邊看'); p = await plan();
     ok('改回橫切再換邊：回到原樣', p.cut.axis === 'h' && p.cut.width === 3600 && p.cut.depth === 2350 && p.cut.items[0] === Math.round(placed.x), p.cut);
     await phone.tap('#app button', '刪除', 500); p = await plan();
     if (p.bar && await phone.has('#bar button', '刪除')) await phone.tap('#bar button', '刪除');
@@ -526,8 +528,11 @@ const scenarios = {
     ok('磁磚以上的角材貼在 RC 牆面（離牆 0）', studs(s).length === 2 && studs(s).some(i => i.x === 0 && i.y > 900) && !s.overlaps.length, [studs(s), s.overlaps]);
 
     await deselect(); await startTile(); await tapWall(false); s = await state();
-    ok('同一面牆再加一次：不加，說已經有了', tiles(s).length === 1 && /已經有磁磚/.test(s.toast), [tiles(s).length, s.toast]);
-    await tapWall(true); await phone.tap('#sheet button', /^確定$/, 800); s = await state();
+    ok('同一面牆再加一次：選回原磁磚並說明', tiles(s).length === 1 && s.selected === tiles(s)[0].id && /已經有磁磚/.test(s.toast), [tiles(s).length, s.toast]);
+    await phone.tap('#ov .chip[data-f="w"]');
+    ok('直接點原磁磚的凸出量可以編輯', (await state()).sheet === 'flex');
+    await phone.tap('#sheet button', /^確定$/, 800);
+    await deselect(); await startTile(); await tapWall(true); await phone.tap('#sheet button', /^確定$/, 800); s = await state();
     ok('改點右牆：貼上去，靠著右牆', tiles(s).length === 2 && tiles(s).some(i => i.x + i.w === s.roomWidth && i.y === 0), tiles(s));
 
     const before = JSON.stringify(s.items.map(i => [i.id, i.tile, i.x, i.y, i.w, i.h, i.lo]));
@@ -757,7 +762,7 @@ const scenarios = {
   /* 立面圖：自己一整頁。打數字畫外框、用手指拖一條線（自動拉直、頂到上下兩條線）、點數字改位置、等距排、料單、復原；存到下次；不動剖面圖。 */
   async 'elevation'(phone, ok) {
     const page = () => phone.eval(() => { const r = document.getElementById('elv'), e = window.__gzElev.st, sheet = document.getElementById('sheet'),
-        keys = r ? [...r.querySelectorAll('.el-top .btn, .el-dock .btn, .el-empty.on .btn')].filter(k => k.offsetParent) : [], w = r && r.querySelector('.el-cvw').getBoundingClientRect();
+        keys = r ? [...r.querySelectorAll('.el-top .btn, .el-dock .btn, .el-empty.on .btn, .el-bar.on .btn, .el-say .btn')].filter(k => k.offsetParent) : [], w = r && r.querySelector('.el-cvw').getBoundingClientRect();
       const off = k => { const b = k.getBoundingClientRect(); return b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1; };
       return { on: document.getElementById('app').classList.contains('pg-elev'), segs: e ? e.segs : null, sel: e ? e.sel : null, view: e ? e.v : null, draw: !!(e && e.draw),
         cv: w ? { x: w.x, y: w.y, w: w.width, h: w.height } : null, say: r ? r.querySelector('.el-say').innerText : '', empty: !!(r && r.querySelector('.el-empty.on')),
@@ -785,15 +790,20 @@ const scenarios = {
     ok('外框 2,400 × 600：四條線套上四支角材，整個框在畫面裡，數字存下來了', !s.sheet && !s.empty && s.segs.length === 4 && s.lines === 4 && s.wood === 4 && !s.red &&
       /外框 2,400 × 600/.test(s.say) && s.billKey === '料單 4 支' && JSON.parse(s.saved).segs.length === 4 &&
       at(s, 0, 0)[0] > s.cv.x && at(s, 2400, 600)[0] < s.cv.x + s.cv.w && at(s, 0, 600)[1] > s.cv.y && at(s, 0, 0)[1] < s.cv.y + s.cv.h, s);
-    await phone.tap('.el-dock .btn', '畫線', 500);
+    await phone.tap('.el-dock .btn', '畫線', 500); s = await page();
     const a = at(s, 700, 600), b = at(s, 730, 0);
     let live = null;
     await phone.drag([[a[0], a[1] + 3], [a[0] + 4, a[1] + 30], [b[0], b[1] - 4]], { each: async () => { const t = await page(); if (/長 /.test(t.say)) live = t.say; } });
     s = await page();
-    ok('畫線開著，手指從上面那條線拖到下面那條線：自動拉直，兩端頂到上下兩條線，拖的時候寫出長度', s.draw && s.segs.length === 5 && s.segs[4][0] === s.segs[4][2] &&
+    ok('畫一條就回到平移，手指由上拖到下，拖的時候寫出長度，兩端頂到上下兩條線', !s.draw && /單指可平移/.test(s.say) && s.segs.length === 5 && s.segs[4][0] === s.segs[4][2] &&
       s.segs[4][1] === 0 && s.segs[4][3] === 600 && Math.abs(s.segs[4][0] - 700) <= 100 && s.wood === 5 && live && /長 \d/.test(live), [s.segs, live]);
-    ok('畫好就選著它：下面出現離左右兩條線的距離、線長、等距排、刪除', s.sel === 4 && s.bar.length === 5 && /^離左邊的線/.test(s.bar[0]) && /^離右邊的線/.test(s.bar[1]) &&
+    ok('畫好就選著它，不用滑動就能按到離左右兩條線的距離、線長、等距排、刪除', !s.small && !s.out && !s.cutText && s.sel === 4 && s.bar.length === 5 && /^離左邊的線/.test(s.bar[0]) && /^離右邊的線/.test(s.bar[1]) &&
       s.bar[2] === '線長 600' && s.bar[3] === '等距排' && s.bar[4] === '刪除', s.bar);
+    const pan = at(s, 1500, 300), beforePan = s;
+    await phone.drag([pan, [pan[0] - 44, pan[1]]]); s = await page();
+    ok('畫完接著拖空白處只平移，料單、圖和存檔不變', Math.abs(s.view.ox - beforePan.view.ox + 44) < 3 &&
+      s.saved === beforePan.saved && s.segs.length === 5 && s.billKey === '料單 5 支', s);
+    await phone.tap('.el-dock [data-el="fit"]', undefined, 300);
     await phone.tap('.el-bar .btn', '離左邊的線', 600); await type(444); s = await page();
     ok('點「離左邊的線」打 444：那條線移到 444', !s.sheet && s.segs[4][0] === 444 && s.segs[4][2] === 444 && s.bar[0] === '離左邊的線 444' && s.bar[1] === '離右邊的線 1,956', [s.segs[4], s.bar]);
     await phone.tap('.el-bar .btn', '離左邊的線', 600);
@@ -851,6 +861,25 @@ const scenarios = {
     await phone.tap('#sheet [data-x]', undefined, 500); await phone.tap('.el-top .btn', '料單', 700); k = await page();
     ok('料單跟著變：左右兩支 600 通長，上下兩支 2,346 夾中間', /・2,346 × 2 支/.test(k.bill) && /・600 × 2 支/.test(k.bill), k.bill);
     await phone.tap('#sheet [data-x]', undefined, 500);
+    const prior = (await page()).saved;
+    await phone.tap('.el-dock [data-el="draw"]'); await phone.tap('[data-el="repeat"]');
+    for (const x of [800, 1600]) {
+      s = await page(); await phone.drag([at(s, x, 600), at(s, x, 0)]);
+    }
+    s = await page();
+    ok('明確開啟連畫後，可以接著畫第二條，選線工具和停畫都在畫面內', s.draw && s.segs.length === 6 && /連畫中/.test(s.say) && !s.out && !s.cutText, s);
+    await phone.tap('.el-dock .btn', '停畫'); await phone.tap('[data-el="undo"]'); await phone.tap('[data-el="undo"]');
+    await phone.tap('[data-el="opts"]'); await phone.tap('[data-elo="wrap"]'); s = await page();
+    ok('帶入骨架前要確認，原圖仍在', s.sheet && /帶入冷氣包樑/.test(s.title) && s.saved === prior, s.title);
+    await phone.tap('#sheet [data-x]'); await phone.tap('[data-el="opts"]'); await phone.tap('[data-elo="clear"]');
+    await phone.tap('[data-el-confirm]'); s = await page();
+    ok('取消帶入後改為確認清空，畫布變空白', !s.sheet && s.empty && !s.segs.length, s);
+    await phone.reload();
+    if (!(await page()).on) {
+      await phone.tap('#ball'); await phone.tap('#menu button', '全部工具'); await phone.tap('#sheet button', '立面圖');
+    }
+    await phone.tap('[data-el="opts"]'); await phone.tap('[data-elo="restore"]'); s = await page();
+    ok('清空重整後，設定可找回上張圖與角材設定', !s.sheet && s.saved === prior && s.segs.length === 4 && s.wood === 4, s);
     /* 換圖：立面圖頂上的「換圖」、工具列的換圖鍵（窄的手機收在工具盒選單裡）都能在剖面、平面、立面之間換 */
     const where = () => phone.eval(() => ({ page: window.__gz.page, elev: document.getElementById('app').classList.contains('pg-elev'),
       title: (document.querySelector('#sheet #sheetT') || {}).innerText || '', open: document.getElementById('sheet').style.display === 'flex',

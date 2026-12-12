@@ -114,8 +114,10 @@ function tileSvg(it, on) {
     `<path d="${t}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round"/>` + guide;
 }
 function itemSvg(it, ghost) {
-  const mn = it.stud ? (ghost ? 8 : 6) : 3; let w = Math.max(it.w * view.s, mn), h = Math.max(it.h * view.s, mn);
-  const x = sx(it.x), y = sy(it.y) - h;
+  const mn = it.stud ? 8 : it.rc || ghost ? 3 : 4, w = Math.max(it.w * view.s, mn), h = Math.max(it.h * view.s, mn);
+  /* 小比例下筆畫至少能辨識，貼右牆或天花的材料從接觸面往室內畫，不讓筆畫沒入 RC。 */
+  const x = !it.rc && it.x + it.w === env.RW ? sx(env.RW) - w : sx(it.x);
+  const y = !it.rc && it.y + it.h === H ? sy(H) : sy(it.y) - h;
   if (ghost) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#dfe9ff" stroke="#1f5fe0" stroke-width="2" stroke-dasharray="5 4"/>`;
   const on = it.id === sel;
   if (it.ac) return acSvg(it, on); if (it.pipe) return pipeSvg(it, on);
@@ -137,7 +139,7 @@ function itemSvg(it, ghost) {
       2}" y="${y + h / 2 + 4.5}" text-anchor="middle" font-size="12" font-weight="700" letter-spacing=".6" fill="#2a2622">RC</text>`;
     return o; }
   const m = matOf(it.k);
-  const st = m.cls === 'cal' ? '#8d9189' : '#86562a';
+  const st = m.cls === 'cal' ? (Math.min(w, h) <= 5 ? '#455853' : '#8d9189') : '#86562a';
   /* 直角、不加圓角：材料的外緣就是它真正的邊，靠牆、靠別的材料時才看得出對到哪裡。
      框線和選取的藍框都畫在邊界「裡面」，不會壓到牆或旁邊的材料，看起來不會像互相干涉。 */
   let o = w > 4 && h > 4 ? `<rect x="${x + 2.5}" y="${y + 3.5}" width="${w}" height="${h}" fill="#3c280a" opacity=".1"/><rect x="${x +
@@ -185,8 +187,11 @@ function secPlaceLabels(labels, bounds, obstacles) { if (!labels.length) return;
     const w = el.offsetWidth, h = el.offsetHeight, span = Math.hypot(q.bx - q.ax, q.by - q.ay);
     return { ...q, el, w, h, vertical: q.axis === 'y' && span >= w + 18 }; }).filter(Boolean);
   const blocks = obstacles.slice();
-  for (const el of ov.querySelectorAll('.tag')) blocks.push({ x0: el.offsetLeft - 4, y0: el.offsetTop - 4, x1: el.offsetLeft +
-    el.offsetWidth + 4, y1: el.offsetTop + el.offsetHeight + 4, soft: true });
+  const tag = ov.querySelector('.tag');
+  if (tag) { const w = tag.offsetWidth, h = tag.offsetHeight, x = Math.max(bounds.x0, Math.min(bounds.x1 - w, tag.offsetLeft)),
+    y = Math.max(bounds.y0, Math.min(bounds.y1 - h, tag.offsetTop));
+    blocks.push({ x0: x - 4, y0: y - 4, x1: x + w + 4, y1: y + h + 4, soft: true });
+    Object.assign(tag.style, { left: x + 'px', right: 'auto', top: y + 'px' }); }
   const placed = secLabelLayout(measured, bounds, blocks), leaders = [];
   for (const q of placed) { q.el.style.left = q.x + 'px'; q.el.style.top = q.y + 'px'; q.el.classList.toggle('v', q.vertical);
     const ax = Math.max(Math.min(q.ax, q.bx), Math.min(Math.max(q.ax, q.bx), q.x)), ay = Math.max(Math.min(q.ay, q.by), Math.min(Math.max(
@@ -195,6 +200,61 @@ function secPlaceLabels(labels, bounds, obstacles) { if (!labels.length) return;
     if (Math.hypot(ax - bx, ay - by) > 3) leaders.push(`<path d="M${ax} ${ay}L${bx} ${by}"/>`);
   }
   const g = cvG.querySelector('[data-sec-leaders]'); if (g) g.innerHTML = leaders.join('');
+}
+/* 依按鈕的實際寬度搜尋留有間距的空位。編號和文字共用同一個熱區，
+   不可只避開圓點，也不可改變 data-pin 的候選索引。 */
+function secPinLayout(pins, bounds) {
+  if (!pins.length) return [];
+  const gap = 8, height = Math.max(...pins.map(p => p.h)), step = height + gap;
+  const rows = Math.floor((bounds.y1 - bounds.y0 + gap) / step), used = [], slots = [];
+  if (!rows) return null;
+  const y0 = (bounds.y0 + bounds.y1 - (rows - 1) * step) / 2;
+  for (const p of pins) {
+    const x0 = bounds.x0, x1 = bounds.x1 - p.w;
+    if (x1 < x0) return null;
+    const tx = Math.max(x0, Math.min(x1, p.x - (p.left ? p.w : 0)));
+    const ty = Math.max(bounds.y0, Math.min(bounds.y1, p.y));
+    let best;
+    for (let r = 0; r < rows; r++) {
+      const y = y0 + r * step, row = used[r] || [];
+      for (const x of [tx, x0, x1, ...row.flatMap(q => [q.x - gap - p.w, q.x + q.w + gap])]) {
+        if (x < x0 || x > x1 || row.some(q => x < q.x + q.w + gap && x + p.w + gap > q.x)) continue;
+        const cost = (x - tx) ** 2 + (y - ty) ** 2;
+        if (!best || cost < best.cost) best = { x, y, r, cost, w: p.w };
+      }
+    }
+    if (!best) return null;
+    if (!used[best.r]) used[best.r] = [];
+    used[best.r].push(best);
+    slots.push({ x: best.x + (p.left ? p.w : 0), y: best.y });
+  }
+  return slots;
+}
+function secPlacePins(pins, bounds) {
+  const els = [...ov.querySelectorAll('[data-pin]')];
+  const measure = () => pins.map((p, i) => ({ ...p, w: els[i].offsetWidth, h: els[i].offsetHeight }));
+  let slots = secPinLayout(measure(), bounds);
+  if (!slots) {
+    /* 小螢幕橫放或短視窗：先縮短相對位置說明，再以等寬格確保最密集時也各自可按。 */
+    const cols = Math.ceil(pins.length / Math.max(1, Math.floor((bounds.y1 - bounds.y0 + 8) / 52)));
+    const step = (bounds.x1 - bounds.x0 + 8) / cols;
+    els.forEach(el => {
+      el.classList.add('compact');
+      el.style.maxWidth = Math.floor(step - 8) + 'px';
+      const span = el.querySelector('span');
+      span.textContent = span.textContent.replace(/(?:貼在|放在)(?:選的那支|剛才那支)/, '').replace('上一支往上 ', '往上 ');
+    });
+    const measured = measure();
+    slots = secPinLayout(measured, bounds);
+    if (!slots) {
+      slots = [];
+      measured.map((p, i) => ({ ...p, i })).sort((a, b) => a.y - b.y || a.x - b.x).forEach((p, n) => {
+        const x = bounds.x0 + (n % cols) * step + (step - 8 - p.w) / 2;
+        slots[p.i] = { x: x + (p.left ? p.w : 0), y: bounds.y0 + 22 + Math.floor(n / cols) * 52 };
+      });
+    }
+  }
+  slots.forEach((q, i) => Object.assign(els[i].style, { left: q.x + 'px', top: q.y + 'px' }));
 }
 function render() { if (srq) { cancelAnimationFrame(srq); srq = 0; } sN++; ssave();
   syncViews();  /* 有沒有材料、工具盒在不在：決定兩顆看畫面的鍵 */
@@ -281,6 +341,9 @@ function render() { if (srq) { cancelAnimationFrame(srq); srq = 0; } sN++; ssave
   if (mode && mode.t === 'pins') for (const c of mode.cands) if (c.box) s += itemSvg(c.box, true);
   if (mode && mode.t === 'repeat') for (const g of repeatGhosts()) s += itemSvg(g, true);
   const it = items.find(i => i.id === sel);
+  const bounds = { x0: 8 + gutL(), y0: slActiveId != null || (plan.sections || []).length ? 72 : LS() ? 40 : 64,
+    x1: w - 8 - gutR(), y1: vh - 12 };
+  const resizing = g && g.t === 'len' && g.p;
   let o = '';
   /* 完成面線：紫色虛線。選到或正在畫的時候才出現圓點和每一段的長度 */
   const drawLine = (pw, on, live) => { if (!pw.length) return; const P = pw.map(q => [sx(q[0]), sy(q[1])]), str = P.map(q => q.join(',')).join(' ');
@@ -322,7 +385,7 @@ function render() { if (srq) { cancelAnimationFrame(srq); srq = 0; } sN++; ssave
         cy}" r="19" fill="#1f5fe0" fill-opacity=".12" stroke="#fff" stroke-width="5"/><circle cx="${cx}" cy="${
         cy}" r="19" fill="none" stroke="#1f5fe0" stroke-width="2.5"/><path d="M${cx + (toR ? 13 : -13)} ${cy + (ty < cy ? -14 : 14)}L${
         cx + (toR ? 30 : -30)} ${ty + (ty < cy ? 26 : 2)}" stroke="#1f5fe0" stroke-width="2.5" stroke-linecap="round"/>`;
-      o += `<button class="tag big" data-zoom style="${toR ? `left:${cx + 22}px` : `right:${w - cx + 22}px`};top:${ty}px">${esc(label(
+      o += `<button class="tag big" data-zoom style="max-width:${bounds.x1 - bounds.x0}px;${toR ? `left:${cx + 22}px` : `right:${w - cx + 22}px`};top:${ty}px">${esc(label(
         it))}<small>${esc(where(it))}・點這裡拉近</small></button>`;
     } else {
     const dn = ly < (Math.max(T, 0) + Math.min(B, vh)) / 2, flat = it.w * view.s > 150, below = flip || flat && dn || !!it.ac;
@@ -353,7 +416,7 @@ function render() { if (srq) { cancelAnimationFrame(srq); srq = 0; } sN++; ssave
       o += `<button class="chip" data-f="run" aria-label="${chipLab('run', '走管', rv)}" style="left:${px}px;top:${ly}px"><small>走管</small>${rv}</button>`; }
     const tl = items.some(t => t.tile && it.y < t.y + t.h && it.y + it.h > t.y && (it.x === t.x + t.w || it.x + it.w === t.x));
     const att = (it.ac ? acCheck(it).filter(c => c.k === 'back' || c.k === 'stud').map(c => '・' + c.short).join('') : '') + (it.fixed ? '・已鎖住' : it.rc ? '' : rcTouch(it) ? tl ? '・貼磁磚' : '・貼 RC' : onT(it) ? '・貼天花' : onL(it) || onR(it) ? '・貼牆' : '');
-    o += `<div class="tag" style="${below ? `left:${Math.max(8, Math.min(w - 210, cx - 60))}px` : right ? `right:${Math.max(8, w - cx +
+    if (!resizing) o += `<div class="tag" style="max-width:${bounds.x1 - bounds.x0}px;${below ? `left:${Math.max(8, Math.min(w - 210, cx - 60))}px` : right ? `right:${Math.max(8, w - cx +
       30)}px` : `left:${Math.min(w - 200, Math.max(34, cx) + 34)}px`};top:${below ? yB + (flat ? 78 : 60) : Math.max(44, yT - (flat ? 96 :
       78))}px">${esc(label(it))}${att}</div>`;
     }
@@ -363,22 +426,21 @@ function render() { if (srq) { cancelAnimationFrame(srq); srq = 0; } sN++; ssave
     if (top) dimLab('yt', dt === 0 ? '貼天花' : '離天花', dt, lx, yT, lx, T);
     else dimLab('y', it.y === 0 ? '貼地' : '離地', it.y, lx, yB, lx, B);
   }
-  /* 不在畫面裡的位置：編號停在畫面邊上，加箭頭說它在哪一邊；疊到別的編號就往裡面排 */
-  if (mode && mode.t === 'pins') { const used = [];
+  const pins = [];
+  if (mode && mode.t === 'pins') {
+    if (bar.offsetHeight) bounds.y1 = Math.min(bounds.y1, bar.offsetTop - 8);
     mode.cands.forEach((c, i) => {
-      const lo = c.left ? 200 : 8, hi = c.left ? w - 8 : w - 200, ry = sy(c.py);
-      /* 很長的橫板：右端在畫面外也沒關係，編號貼在板子看得到的那一段上 */
-      let rx = c.left ? sx(c.x) - 14 : sx(c.px) + 14; if (!c.left && c.box && c.box.w > c.box.h && sx(c.x) < hi && rx > hi) rx = Math.max(
-        lo, sx(c.x) + 40);
-      const px = Math.max(lo, Math.min(hi, rx)); const pyMax = vh - (LS() ? 110 : 60); let py = Math.max(60, Math.min(pyMax, ry));
-      const off = ry < 60 ? '↑ ' : ry > pyMax ? '↓ ' : rx > hi ? '→ ' : rx < lo ? '← ' : '';
-      const lx = c.left ? px - 190 : px;  /* 編號連字的左邊緣；往左長的編號要用左邊緣比 */
-      for (let n = 0; n < 8 && used.some(q => Math.abs(q[0] - lx) < 196 && Math.abs(q[1] - py) < 50); n++) py += py > vh / 2 ? -54 : 54;
-      used.push([lx, py]);
-      o += `<button class="pin${c.left ? ' lft' : ''}" data-pin="${i}" style="left:${px}px;top:${py}px"><b>${i + 1}</b><span>${off}${esc(
-        c.label)}</span></button>`; }); }
-  if (g && g.t === 'len' && g.p) { const n = cutNote(specOf(g.hd.it), g.len, ' ・ ', g.stockEdge || edgeOf(g.hd.it));
-    o += `<div class="lentip" style="left:${Math.max(70, Math.min(w - 70, g.p.x))}px;top:${Math.max(64, g.p.y - 44)}px"><b>${fmt(
+      const x0 = sx(c.x), x1 = sx(c.px), y = sy(c.py);
+      const x = c.left ? x0 - 14 : x1 > bounds.x1 && x0 < bounds.x1 ? x0 + 40 : x1 + 14;
+      const off = y < 0 ? '↑ ' : y > bounds.y1 ? '↓ ' : x0 > w ? '→ ' : x1 < 0 ? '← ' : '';
+      /* 直放時，四個相對位置以方位命名，讓中間的材料和虛線仍看得見。 */
+      const compact = c.near && bounds.x1 - bounds.x0 < 540;
+      const label = compact ? c.label.replace(/^(?:貼在|放在)選的那支/, '') : c.label;
+      pins.push({ x, y, left: c.left });
+      o += `<button class="pin${c.left ? ' lft' : ''}${compact ? ' compact' : ''}" data-pin="${i}" aria-label="${i + 1} ${off}${esc(
+        c.label)}"><b>${i + 1}</b><span>${off}${esc(label)}</span></button>`; }); }
+  if (resizing) { const n = cutNote(specOf(g.hd.it), g.len, ' ・ ', g.stockEdge || edgeOf(g.hd.it));
+    o += `<div class="lentip" style="max-width:${bounds.x1 - bounds.x0}px"><b>${fmt(
       g.len)}</b><span>${n[0]}</span></div>`; }
   /* 剖面空白：一張卡告訴他從哪裡開始（跟平面那張一樣） */
   const fa = ov.contains(document.activeElement) && document.activeElement;
@@ -388,9 +450,18 @@ function render() { if (srq) { cancelAnimationFrame(srq); srq = 0; } sN++; ssave
     6}" fill="none" stroke="#b1251b" stroke-width="2" stroke-dasharray="5 3"/><text class="sc-over" x="${clampN(sx(it.x), 8, W() -
     75)}" y="${clampN(sy(it.y + it.h) - 9, 68, VH() - 18)}">超出房間</text>`;
   cvG.innerHTML = s + '<g data-sec-leaders fill="none" stroke="#2a2622" stroke-width="1" opacity=".65" pointer-events="none"></g>' + sTop;
-    ov.innerHTML = o;
-  secPlaceLabels(secDims, { x0: 8 + gutL(), y0: slActiveId != null || (plan.sections || []).length ? 72 : LS() ? 40 : 64, x1: w - 8 -
-    gutR(), y1: vh - 12 }, secBlocks);
+  ov.innerHTML = o;
+  if (pins.length) secPlacePins(pins, bounds);
+  if (resizing) {
+    const tip = ov.querySelector('.lentip');
+    const half = tip.offsetWidth / 2, height = tip.offsetHeight;
+    const top = Math.max(bounds.y0, toastEl.offsetTop + toastEl.offsetHeight + 8);
+    const x = Math.max(bounds.x0 + half, Math.min(bounds.x1 - half, g.p.x));
+    const y = Math.min(bounds.y1, Math.max(top + height, g.p.y - 44));
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    secBlocks.push({ x0: x - half, y0: y - height, x1: x + half, y1: y, soft: true });
+  }
+  secPlaceLabels(secDims, bounds, secBlocks);
   if (fa) refocus(fa, ov);  /* 每一格都重畫：鍵盤的焦點留在同一個數字上 */
   if (page === 'sec') klistSync(items.map(i => [i.id, `${i.ac ? '冷氣' : i.pipe ? '管線' : i.tile ? '磁磚' : i.rc ? 'RC' : i.stud ? '角材' : matOf(i.k).name} ${i.ac ? '深' : i.pipe ? '管徑' : i.tile ? '凸出' : '寬'} ${i.w}，${where(i)}`]), sel);
   scHeader(); autoMenu();

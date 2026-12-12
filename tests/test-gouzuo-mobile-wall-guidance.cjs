@@ -316,12 +316,14 @@ test('skew guidance preserves the base ray, requires a fresh offset and removes 
   assert(f.arrows().every(b => b.classList.contains('pl-wait')));
   f.type(3000); f.paint(); assert.equal(f.rays().length, 4);
   f.key('r'); f.paint();
-  assert.equal(f.text(), '往哪邊偏多少？打數字，點方向');
+  assert.equal(f.text(), '打偏移量，再選方向');
   assert(f.arrows().every(b => b.classList.contains('pl-wait')));
   assert.equal(f.rays().length, 0, 'the saved base is not an offset length');
   assert.equal(f.pcv.querySelector('.pl-pen').querySelectorAll('path').length, 1, 'the established skew base preview remains visible');
   assert(f.pcv.querySelector('.pl-pen-start'), 'the skew base has not yet committed a wall');
   f.type(400); f.paint(); assert.equal(f.rays().length, 4);
+  f.tick(400); f.key('r'); assert.equal(f.text(), '請點上或下');
+  assert.equal(f.state().ppad.v, '400');
   f.key('back'); f.paint();
   assert.equal(f.state().ppad.sk, null); assert.equal(f.rays().length, 0);
   assert.equal(f.pcv.querySelector('.pl-pen').querySelectorAll('path').length, 0);
