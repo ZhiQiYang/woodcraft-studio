@@ -16,8 +16,10 @@ function pkeyList() { const s = psel, r = s && proom(s.rid), K = [], add = (qa, 
     add('del', 'trash', '刪除', 'dan', false, '刪除這間'); }
   else if (s.k === 'wall') { const g = wGeo(r, s.i), no = !g.t || g.L < 300; add('door', 'door', '門', '', no, '在這面牆放門');
     add('win', 'win', '窗', '', no, '在這面牆放窗'); add('thick', 'thick', '牆厚'); }
-  else if (s.k === 'corner') { add('delpt', 'uncorner', '拿掉轉角', 'dan', r.closed ? r.pts.length <= 3 : r.pts.length <= 2,
-    '拿掉這個轉角（兩面牆接成一面）'); if (!r.closed && (s.i === 0 || s.i === r.pts.length - 1)) add('cont', 'cont', '接著畫'); }
+  else if (s.k === 'corner') {
+    if (!r.closed && (s.i === 0 || s.i === r.pts.length - 1)) add('cont', 'cont', '接著畫', 'go');
+    else add('twolen', 'twolen', '兩面牆長', 'go');
+    add('delpt', 'uncorner', '拿掉轉角', 'dan', r.closed ? r.pts.length <= 3 : r.pts.length <= 2, '拿掉這個轉角（兩面牆接成一面）'); }
   else if (s.k === 'op') { const op = r.ops.find(o => o.id === s.oid);
     if (op && op.k === 'd') { if (op.dt !== 'open') add('out', 'flip', '開向', '', false, op.dt === 'slide' ? '開向：門片在牆的哪一側，點一下改到另一側' :
       op.out ? '開向：往外開，點一下改往內' : '開向：往內開，點一下改往外');
@@ -29,14 +31,25 @@ function pkeyList() { const s = psel, r = s && proom(s.rid), K = [], add = (qa, 
 function psync() { vUndo.disabled = ptrace ? pOutlinePoints().length < 2 : !pU.length; vRedo.disabled = ptrace ? !ptrace.redo.length : !pR.length;
   app.classList.toggle('sc-placing', scPlacing != null);
   syncMenuClear();
-  const K = pkeyList(), sig = JSON.stringify(K); pkeys.classList.toggle('sc-actions', K.length > 3); if (sig === pksig) return;
-    pksig = sig; pkeys.style.setProperty('--n', Math.max(1, K.length));
+  const K = pkeyList(), sig = JSON.stringify(K); if (sig === pksig) return;
+  /* 固定三格，保留主動作與刪除。中間鍵展開這次選取能編輯的欄位。 */
+  if (K.length > 3 && (psel.k === 'room' || psel.k === 'section')) {
+    const room = psel.k === 'room';
+    K.splice(1, K.length - 2, ['pedit', room ? 'thick' : 'dimW', room ? '名稱牆厚' : '方向深度', '', !!pstart]);
+  }
+  pksig = sig; pkeys.style.setProperty('--n', Math.max(1, K.length));
   const fk = pkeys.contains(document.activeElement) ? document.activeElement : null;  /* 鍵變成另一組：焦點留在同一個鍵，不在了就回工具盒 */
   pkeys.innerHTML = K.map(k => `<button type="button" data-qa="${k[0]}" class="${k[3]}"${k[4] ? ' disabled' : ''}${k[5] ? ` aria-label="${
     k[5]}"` : ''}>${ic(k[1])}<span>${k[2]}</span></button>`).join('');
   if (fk) focusBack(fk); }
 pkeys.addEventListener('click', e => { const b = e.target.closest('[data-qa]'); if (b && !b.disabled) { hint.style.display = 'none';
-  closeMenu(); pAct(b.dataset.qa); } });
+  closeMenu(); if (b.dataset.qa === 'pedit') pEditOptions(); else pAct(b.dataset.qa); } });
+function pEditOptions() {
+  const keys = pkeyList().slice(1, -1);
+  openSheet(psel.k === 'room' ? '編輯房間' : '編輯剖面線', `<div class="opts">${keys.map(([action, icon, label]) =>
+    `<button type="button" class="btn opt" data-edit="${action}">${ic(icon)}${label}</button>`).join('')}</div>`);
+  sheet.onclick = e => { const b = e.target.closest('[data-edit]'); if (!b) return; closeSheet(true); pAct(b.dataset.edit); };
+}
 function pMenuContent(s, r) {
   const acts = []; let html = '';
   const add = (icon, text, a, cls, dis, explain) => { acts.push(a); const t = text.split('|'); html += `<button type="button" class="${cls || ''}${

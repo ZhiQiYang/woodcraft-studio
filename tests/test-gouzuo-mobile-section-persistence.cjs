@@ -26,7 +26,7 @@ function fixture(storage = new Map()) {
     matOf: k => k === 'cal' || k === 'studH' ? { name: k } : null, SPECS: {},
     menuOpen: () => false, closeMenu() {}, closeSheet() { ctx.sheet.style.display = 'none'; },
     sheet: { style: { display: 'none' } }, bar: { style: { display: 'none' } },
-    hideBar() { ctx.bar.style.display = 'none'; }, toast: text => toasts.push(text), note: (id, value) => value ? notes.set(id, value) : notes.delete(id),
+    hideBar() { ctx.bar.style.display = 'none'; }, toast(text, undo, ms, label) { toasts.push(text); ctx.notice = { undo, label }; }, note: (id, value) => value ? notes.set(id, value) : notes.delete(id),
     syncBall() {}, syncViews() {}, psync() {}, prender() {}, pbarOff() {}, pquiet() {}, closePad() {}, pPadDraw() {}, pfitAll() {},
     povNew: () => '', pMeasureAfterEdit() {}, bootMsg: text => toasts.push(text), svBadge() {},
     pconflict: () => notes.set('tab-p', true), sconflict: () => notes.set('tab-s', true),
@@ -44,7 +44,7 @@ function fixture(storage = new Map()) {
     let plan=seed.plan,pU=[],pR=[],pK=null,psel=null,pdraw=null,ppad=null,pstart=null,PG=null,ptrace=null,povSeen=null;
     let pdirty=false,psaveT=0,pRO=false,pLastRaw=null,pRevN=0,sRO=false,sLast=null,sRaw=null,sRev=0,sT=0;
     const svFail={s:'',p:''};
-    const render=()=>ssave(),fitHome=()=>render(),fitAll=()=>render();
+    const render=()=>ssave(),fitHome=render,fitAll=render,zoomTo=render,fitItems=render;
     const switchPage=to=>{page=to;};
     ${geometry}
     ${block}
@@ -220,6 +220,52 @@ test('importing linked drawings and legacy together retains the previous complet
   f.ctx.importedLegacy = { st: scene(44, 4500) }; f.run('papply(imported,importedLegacy)');
   assert.equal(f.run('plan.sections[0].section.items[0].x'), 876); assert.equal(JSON.parse(f.run('sCore()')).items[0].id, 44);
   const backup = JSON.parse(f.storage.get('gz-plan-prev')); assert.equal(backup.plan.sections[0].section.items[0].x, 1234); assert.equal(backup.sec.items[0].id, 1);
+});
+
+test('讀檔和找回都能一次復原與重做兩張，連動剖面開著時獨立剖面也確實寫入', () => {
+  for (const linked of [false, true]) for (const recovery of [false, true]) {
+    const f = fixture();
+    f.run(shipped('prestoreCopy'));
+    if (linked) f.run('slSelect(1)');
+    f.ctx.imported = f.get('plan'); f.ctx.imported.rooms[0].name = '新案'; f.ctx.imported.sections[0].section.items[0].x = 870;
+    f.ctx.other = scene(44, 4500);
+    f.run(recovery ? 'prestoreCopy(imported,"備份",other)' : 'papply(imported,{st:other})');
+    f.flush();
+    const check = (name, legacy, x) => {
+      const saved = JSON.parse(f.storage.get('gz-plan'));
+      assert.equal(saved.rooms[0].name, name); assert.equal(saved.sections[0].section.items[0].x, x);
+      assert.equal(JSON.parse(f.storage.get('gz-sec')).items[0].id, legacy);
+      assert.equal(JSON.parse(f.run('sCore()')).items[0].id, legacy);
+      if (linked) assert.equal(f.run('items[0].x'), x);
+    };
+    check('新案', 44, 870);
+    assert.equal(f.ctx.notice.label, '復原兩張'); f.ctx.notice.undo(); f.flush(); check('客廳', 1, 100);
+    assert.match(f.toasts.at(-1), /一起復原/);
+    f.run('pRedo()'); f.flush(); check('新案', 44, 870);
+    f.run('pUndo()'); f.flush(); check('客廳', 1, 100);
+  }
+});
+
+test('匯入後又編輯或切換畫面，舊提示不能撤銷其他工作，平面復原不覆蓋另改的獨立剖面', () => {
+  const f = fixture(); f.ctx.other = scene(44); f.ctx.imported = f.get('plan'); f.ctx.imported.rooms[0].name = '新案';
+  f.run('papply(imported,{st:other})'); const undo = f.ctx.notice.undo;
+  f.run('page="sec";pushUndo();items[0].x=900;render()'); undo();
+  assert.equal(f.run('plan.rooms[0].name'), '新案'); assert.equal(f.run('items[0].x'), 900);
+  f.run('page="plan";ppush();plan.rooms[0].name="再更名"'); undo();
+  assert.equal(f.run('plan.rooms[0].name'), '再更名');
+  f.run('pUndo();pUndo()'); f.flush();
+  assert.equal(f.run('plan.rooms[0].name'), '客廳'); assert.match(f.toasts.at(-1), /另有變動/);
+  assert.equal(JSON.parse(f.storage.get('gz-sec')).items[0].x, 900);
+  f.run('pRedo()'); f.flush(); assert.equal(f.run('items[0].x'), 900);
+});
+
+test('只換平面只復原平面，另一個分頁剛存的獨立剖面也不覆寫', () => {
+  const f = fixture(); f.ctx.other = scene(44); f.ctx.imported = f.get('plan'); f.ctx.imported.rooms[0].name = '新案';
+  f.run('papply(imported,null)'); assert.equal(f.ctx.notice.label, '復原平面'); f.ctx.notice.undo(); f.flush();
+  assert.equal(f.storage.has('gz-sec'), false);
+  f.run('papply(imported,{st:other})'); f.flush();
+  const external = JSON.stringify({ v: 1, rev: 99, ...scene(50) }); f.storage.set('gz-sec', external);
+  f.run('pUndo()'); f.flush(); assert.equal(f.storage.get('gz-sec'), external); assert.match(f.toasts.at(-1), /另有變動/);
 });
 
 test('linked validation preserves out-of-room materials and accepts narrow cuts while legacy bounds remain', () => {

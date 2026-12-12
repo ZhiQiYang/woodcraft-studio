@@ -7,7 +7,19 @@ addEventListener('storage', onStorage);
 const startLink = linkedPage(), sp0 = startLink && startLink !== 'elev' ? startLink : lsGet('gz-page');
 try { sload(); } catch (e) { items = []; lines = []; sLast = sCore(); bootMsg('剖面的存檔讀不出來，從空白開始。'); }
 try { pload(); } catch (e) { plan = pnew(); bootMsg(PBAD('整張圖')); }
-setBall(false); relayout(); if (sp0 === 'plan') sHome = true; else fitHome(false);
+/* 先把 LINE 存檔提醒排好，第一次取景才能留出它實際占用的高度。進入操作後收起，存檔頁仍能看說明。 */
+if (isLine && lsGet('gz-hint-line') == null) { stPut('gz-hint-line', '1');
+  let href = '?openExternalBrowser=1'; try { const q = new URLSearchParams(location.search); q.set('openExternalBrowser', '1');
+    href = '?' + q + location.hash; } catch (e) {}
+  const dismiss = e => {
+    if (e && notesEl.contains(e.target)) return;
+    app.removeEventListener('pointerdown', dismiss, true);
+    note('line', null);
+  };
+  note('line', { text: LINE_TXT, btns: [['用 Safari 打開', href, 'a'], ['知道了', () => dismiss()]] });
+  app.addEventListener('pointerdown', dismiss, true);
+}
+setBall(false); relayout(); if (sp0 === 'plan') sHome = true; else fitHome(false, true);
 if (startLink === 'sec') switchBasePage('sec');
 if (sp0 === 'plan') { pBoot = 1;  /* 放好畫面（pview）先不畫：等數字的字型載入好（最多 0.4 秒），下一格畫一次 */
   try { switchBasePage('plan'); } catch (e) { plan = pnew(); pdirty = false; try { switchBasePage('plan'); } catch (er) {} }
@@ -23,11 +35,6 @@ addEventListener('hashchange', () => {
   else if (!location.hash && app.classList.contains('pg-elev')) switchPage(page);
 });
 if (startLink === 'elev') try { elOpen(); } catch (e) {}
-/* LINE 裡面開的：說一次圖存在哪裡 */
-if (isLine && lsGet('gz-hint-line') == null) { stPut('gz-hint-line', '1');
-  let href = '?openExternalBrowser=1'; try { const q = new URLSearchParams(location.search); q.set('openExternalBrowser', '1');
-    href = '?' + q + location.hash; } catch (e) {}
-  note('line', { text: LINE_TXT, btns: [['用 Safari 打開', href, 'a'], ['知道了', () => note('line', null)]] }); }
 if (bootQ.length) toast(bootQ.join(' '), false, 9000);
 window.__gz = { toast: (t, u, ms) => toast(t, u, ms), get nR() { return sN; }, get stk() { return [undoStack, redoStack]; }, get items() {
   return items; }, get sel() { return sel; }, get view() { return view; }, get mode() { return mode; }, get lines() { return lines;

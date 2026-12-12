@@ -77,6 +77,7 @@ function fixture(page = 'sec') {
   vm.runInContext(declarations.map(constant).join('\n') + '\n' + functions.map(shipped).join('\n') + `
     function render() { ssave(); syncViews(); }
     function fitAll() { render(); }
+    const zoomTo = render, fitItems = render;
     sLast = sCore();
   `, context);
   const run = source => vm.runInContext(source, context);

@@ -27,7 +27,7 @@ function switchBasePage(to) {
   scPlacing = null; app.classList.remove('sc-placing'); syncBall(); page = to; app.classList.toggle('pg-plan', to === 'plan');
   vPage.dataset.page = to; pageKey();
   if (to === 'plan') { if (!pseen) { pseen = true; pw = W(); ph = VH(); pfitAll(false); } else pRelayout(); }
-  else { relayout(); if (sHome) { sHome = false; fitHome(false); } else render(); }
+  else { relayout(); if (sHome) { sHome = false; fitHome(false, true); } else render(); }
   scHeader(); syncViews(); }
 /* 換圖：剖面、平面、立面三張選一張。立面圖是蓋在上面的一整頁，開著的時候它自己頂上也有同一個鍵 */
 function pagePick() {

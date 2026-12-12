@@ -23,12 +23,20 @@ const sx = x => view.ox + x * view.s, sy = y => view.oy - y * view.s;
 const snapshot = () => JSON.stringify(slState());
 const pushUndo = () => { if (slActiveId != null) return ppush(); undoStack.push(snapshot()); if (undoStack.length > 60) undoStack.shift(); redoStack = []; };
 const restore = (u, msg) => { if (menuOpen()) closeMenu(true); if (sheet.style.display === 'flex') closeSheet(true);  /* 選單、抽屜是給復原以前的狀態用的：先默默收起來 */
+  const before = new Map(items.map(it => [it.id, it]));
   const ch = u.RW !== env.RW || u.H !== H; items = u.items; lines = u.lines || []; nextId = Math.max(Number.isSafeInteger(u.nextId) ?
     u.nextId : 1, ...items.concat(lines).map(i => i.id + 1)); selL = null; env.RW = u.RW; H = u.H;
     sdDepth = Number.isFinite(u.depth) && u.depth >= 10 && u.depth <= 2e6 ? u.depth : null;
     mtSourceId = typeof u.templateId === 'string' && u.templateId ? u.templateId : null;
     mtRoomBounds = u.templateRoom === true; sel = null; mode = null; hideBar();
-    ch ? fitAll(true) : render(); toast(msg); };
+    /* 旋轉、裁板、移動、刪除後復原，原本的視角可能只剩薄板的一角。純設定變更則保持視角。 */
+    const changed = items.filter(it => { const old = before.get(it.id);
+      return !old || old.x !== it.x || old.y !== it.y || old.w !== it.w || old.h !== it.h; });
+    if (ch) fitAll(true);
+    else if (changed.length === 1) zoomTo(changed[0], true);
+    else if (changed.length) fitItems(true);
+    else render();
+    toast(msg); };
 const doUndo = () => { if (slActiveId != null) return pUndo(); if (!undoStack.length) return toast(
   '沒有可以復原的了。'); redoStack.push(snapshot()); restore(JSON.parse(undoStack.pop()), '已復原上一步。'); };
 const doRedo = () => { if (slActiveId != null) return pRedo(); if (!redoStack.length) return toast(

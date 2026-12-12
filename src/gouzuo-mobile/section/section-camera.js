@@ -5,8 +5,11 @@ function fit(b, inset, animate, unclamped) {
     20 }, inset || {});
   if (slActiveId != null || (plan.sections || []).length) i.t = Math.max(i.t, 80);
   if (ls) { i.t = Math.min(i.t, 110); i.b = Math.min(i.b, 88); }  /* 橫放時高度少，上下不留那麼多 */
+  if (i.minTop) i.t = Math.max(i.t, i.minTop);
   const at = (gl, gr) => { const l = Math.max(i.l, EDGE + gl), r = gr ? Math.max(i.r, EDGE + gr) : i.r;
-    const s = Math.max(unclamped ? 1e-6 : 0.06, Math.min(2.4, (W() - l - r) / (b.x1 - b.x0), (VH() - i.t - i.b) / (b.y1 - b.y0)));
+    /* 自動取景可能需要比手勢縮放下限還小，否則寬房間兩側會同時被裁掉。 */
+    const scale = Math.min(2.4, (W() - l - r) / (b.x1 - b.x0), (VH() - i.t - i.b) / (b.y1 - b.y0));
+    const s = scale > 0 ? scale : unclamped ? 1e-6 : 0.06;
     const free = W() - l - r - (b.x1 - b.x0) * s;
     let ox = l - b.x0 * s + (b.ax === 'r' ? free : b.ax === 'c' ? free / 2 : 0);  /* 靠著看得到的那個邊界對齊 */
     /* 畫面夠寬（手機橫放）、整個房間的寬度本來就放得下：兩面牆都留在畫面裡，房間置中 */
@@ -18,7 +21,14 @@ function fit(b, inset, animate, unclamped) {
   const gl = gutL(), gr = gutR(); let t = at(0, 0);
   if (gl || gr) { const bt = parseFloat(ball.style.top) || 0;
     if (bt <= t.oy - Math.max(0, b.y0) * t.s + 8 && bt + BH >= t.oy - Math.min(H, b.y1) * t.s - 8) t = at(gl, gr); }
-  go(t, animate, unclamped);
+  if (i.focus) {
+    /* 貼到最近的牆時，視角限制偶爾反而會把長板另一端推到畫面外。以看完整個物件為先。 */
+    clampView(t); tidy(t);
+    const { x, y, w, h } = i.focus, s = t.s;
+    t.ox = Math.max(i.l - x * s, Math.min(t.ox, W() - i.r - (x + w) * s));
+    t.oy = Math.max(i.t + (y + h) * s, Math.min(t.oy, VH() - i.b + y * s));
+  }
+  go(t, animate, unclamped || !!i.focus);
 }
 /* 畫面不會拖進 RC 裡面：牆、天花、地板外面最多只露出一小段混凝土（看那裡沒有意義）。
    房間比畫面小：整個房間留在畫面裡；房間比畫面大：只能看房間裡面，邊界外只多露一點。 */
@@ -50,7 +60,7 @@ function go(t, animate, free) {
   if (!free) { clampView(t); tidy(t); }  /* free：數字鍵盤開著，正在改的材料可以推到地板限制外面，整支露在抽屜上面 */
   if (animate === false || matchMedia('(prefers-reduced-motion: reduce)').matches) { view = t; render(); return; }
   const f = Object.assign({}, view), t0 = performance.now();
-  const step = now => { const p = Math.min(1, (now - t0) / 260), e = 1 - Math.pow(1 - p, 3);
+  const step = now => { const p = Math.max(0, Math.min(1, (now - t0) / 260)), e = 1 - Math.pow(1 - p, 3);
     view = { s: f.s + (t.s - f.s) * e, ox: f.ox + (t.ox - f.ox) * e, oy: f.oy + (t.oy - f.oy) * e }; render();
       if (p < 1) anim = requestAnimationFrame(step); };
   anim = requestAnimationFrame(step);
@@ -59,7 +69,14 @@ function fitAll(animate, inset) { fit({ x0: 0, x1: env.RW, y0: -120, y1: H + 120
 /* 起始畫面：地板到天花剛好佔滿畫面的高，左牆貼著畫面左邊；右牆放不下就先在畫面外（手機橫放時整個房間放得下，就置中）。
    比「看整個房間」大很多，材料看得清楚，天花、左牆、地板三個邊界都在。 */
 let homeV = null, sHome = false;  /* sHome：一打開是平面頁，剖面還沒畫過；第一次換過去才放好、畫出來 */
-function fitHome(animate) { const ls = LS(), t = slActiveId != null || (plan.sections || []).length ? 76 : ls ? 40 : 36, b = ls ? 36 : 40;
+function fitHome(animate, restored = false) {
+  /* 開檔按現場已有的物件取景。使用者主動按「看牆面」則保留整面左牆的基準視角。 */
+  if (restored && items.length) {
+    fitItems(animate);
+    if (!animate) homeV = { ...view, restored: true };
+    return;
+  }
+  const ls = LS(), t = slActiveId != null || (plan.sections || []).length ? 76 : ls ? 40 : 36, b = ls ? 36 : 40;
   const s = Math.max(0.06, Math.min(2.4, (VH() - t - b) / H)), gl = gutL(), gr = gutR(), fits = env.RW * s <= W() - 2 * EDGE - gl - gr;
   const v = { s, ox: fits ? gl + (W() - gl - gr - env.RW * s) / 2 : EDGE + gl, oy: t + H * s }; go(v, animate); homeV = Object.assign({}, v); }
 const atHome = () => !!homeV && Math.abs(view.s - homeV.s) < 1e-6 && Math.abs(view.ox - homeV.ox) < 0.5 && Math.abs(view.oy - homeV.oy) < 0.5;
@@ -69,10 +86,13 @@ function nearWall(x0, x1, pad, min) {
   return { x0: Math.max(0, Math.min(x0 - pad, env.RW - min)), x1: env.RW, ax: 'r' };
 }
 const spanX = () => [Math.min(...items.map(i => i.x)), Math.max(...items.map(i => i.x + i.w))];
-/* 看材料：材料加上最近的牆 */
+/* 開檔和套範本時，只有樑、磁磚、冷氣或管線也要入鏡。空白圖才回到左牆。 */
 function fitItems(animate, inset) {
-  if (!items.some(i => !i.rc)) return inset ? fitAll(animate, inset) : fitHome(animate);
+  if (!items.length) return inset ? fitAll(animate, inset) : fitHome(animate);
+  const top = notesEl.offsetHeight ? notesEl.offsetTop + notesEl.offsetHeight + 12 : 0;
+  if (items.length === 1 && !inset) return zoomTo(items[0], animate, top);
   const [x0, x1] = spanX(), y0 = Math.min(...items.map(i => i.y)), y1 = Math.max(...items.map(i => i.y + i.h));
+  inset = { ...inset, minTop: top, focus: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
   const pad = Math.max(260, (y1 - y0) * 0.25), b = nearWall(x0, x1, pad, 420);
   if (b.x0 === 0 && b.x1 === env.RW) return fitAll(animate, inset);
   fit(Object.assign(b, { y0: Math.max(-90, y0 - pad), y1: Math.min(H + 120, y1 + pad) }), inset, animate);
@@ -110,9 +130,9 @@ function keepWork(f, inset) {
   return true;
 }
 /* 放大看一個材料：連同離它最近的那一個邊界一起入鏡，其他邊界可以出鏡 */
-function zoomTo(it, animate) {
+function zoomTo(it, animate, minTop = 0) {
   /* 橫放時高度少：上下少帶一點，材料才夠大；左右有的是地方 */
-  const ls = LS(), padX = Math.max(ls ? 260 : 180, it.stud ? it.w * 4 : 0), padY = ls ? (it.stud ? 64 : 56) : it.stud ? 170 : 120, ins =
+  const ls = LS(), small = Math.max(it.w, it.h) < 100, padX = small ? 84 : Math.max(ls ? 260 : 180, it.stud ? it.w * 4 : 0), padY = ls ? (it.stud ? 64 : 56) : it.stud ? 170 : 120, ins =
     ls ? { t: 50, b: 40 } : { t: 80, b: 70 };
   const dl = it.x, dr = env.room ? env.RW - it.x - it.w : 1e9, dt = env.room ? H - it.y - it.h : 1e9;
   if (ls && dt > 0 && dt < it.y) { ins.t = 104; ins.b = 40; }  /* 橫放、量「離天花」的材料：往下放一點，上面才寫得下離天花的數字 */
@@ -121,6 +141,7 @@ function zoomTo(it, animate) {
   if (!env.room || dl <= Math.min(dr, dt)) { b.x0 = 0; b.ax = 'l'; }
   else if (dr <= dt) { b.x1 = env.RW; b.ax = 'r'; }
   else { b.y1 = H; b.ay = 't'; ins.t = ls ? 92 : 124; }
+  ins.minTop = minTop; ins.focus = it;
   b.x0 = Math.max(0, b.x0); if (env.room) b.x1 = Math.min(env.RW, b.x1);
   if (b.x0 === 0) b.ax = 'l'; else if (env.room && b.x1 === env.RW) b.ax = 'r';
   if (b.ay !== 't') b.y1 = Math.min(H + (env.room ? 0 : 60), b.y1);

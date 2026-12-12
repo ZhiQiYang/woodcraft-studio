@@ -45,7 +45,7 @@ function fixture() {
     let plan=seed.plan,pU=[],pR=[],pK=null,psel=null,pdraw=null,ppad=null,pstart=null,PG=null,ptrace=null,povSeen=null;
     let pdirty=false,psaveT=0,pRO=false,pLastRaw=null,pRevN=0,sRO=false,sLast=null,sRaw=null,sRev=0,sT=0;
     const svFail={s:'',p:''};
-    const render=()=>ssave(),fitHome=()=>render(),fitAll=()=>render();
+    const render=()=>ssave(),fitHome=render,fitAll=render,zoomTo=render,fitItems=render;
     const switchPage=to=>{page=to;};
     ${geometry}
     ${block}

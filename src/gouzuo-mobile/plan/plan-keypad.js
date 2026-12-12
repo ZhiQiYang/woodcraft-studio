@@ -44,8 +44,8 @@ function padPreview() { const pen = ppad && ppen(), L = padLength(); if (!pen ||
 function pPadDraw(msg, info) { if (!ppad) return; if (ppad.mode === 'measure') return pMeasureDraw(msg, info); const {
   n, ph } = padInfo(), ro = padEl.querySelector('.pl-ro'), sp = ro.querySelector('span'), sk = ppad.sk;
   const part = ppad.kind === 'wall', wn = part ? `隔間牆第 ${n + 1} 段` : `第 ${n + 1} 面牆`, first = !n && !ppad.v && !(sk && sk.L) && !msg;
-  ro.querySelector('b').textContent = sk ? sk.L ? `${wn}：往${PNM[sk.q]} ${fmt(sk.L)}，再偏` : `${wn}（斜的）` : wn;
-  sp.textContent = msg || (first ? '① 打長度　② 點方向' : sk ? sk.L ? '往哪邊偏多少？打數字，點方向' : '先打直走多長，點方向' : ph && !part ? `不打數字＝跟第 ${n - 1} 面一樣` :
+  ro.querySelector('b').textContent = sk ? sk.L ? `往${PNM[sk.q]} ${fmt(sk.L)}，再偏` : `${wn}（斜的）` : wn;
+  sp.textContent = msg || (first ? '① 打長度　② 點方向' : sk ? sk.L ? '打偏移量，再選方向' : '先打直走多長，點方向' : ph && !part ? `不打數字＝跟第 ${n - 1} 面一樣` :
     part ? '打長度（量的是牆中心），點方向' : '打室內淨尺寸，點方向'); sp.classList.toggle('pl-bad', !!msg && !info); sp.classList.toggle('pl-steps', first);
   ro.querySelector('output').innerHTML = ppad.v ? `${fmt(+ppad.v)}<small>mm</small>` : `<i>${fmt(sk ? 0 : ph)}</i><small>mm</small>`;
   const ready = padLength() > 0; for (const key of padEl.querySelectorAll('.pl-ar')) key.classList.toggle('pl-wait', !ready);
@@ -99,7 +99,7 @@ function padSkew(q, now) { const sk = ppad.sk, dv = PDIR[q];
   if (!sk.L) { if (!ppad.v) return shake('先打直走多長'); const { r, n } = padInfo(), last = n ? wGeo(r, n - 1) : null;
     if (last && dv[0] * last.ux + dv[1] * last.uy < -0.9999) return shake('方向跟上一面相反');
     ppad.sk = { L: +ppad.v, q }; ppad.v = ''; ppad.dirT = now; return pPadDraw(); }
-  const d0 = PDIR[sk.q]; if (Math.abs(dv[0] * d0[0] + dv[1] * d0[1]) > 0.01) return shake(`要點跟「${PNM[sk.q]}」垂直的方向`);
+  const d0 = PDIR[sk.q]; if (Math.abs(dv[0] * d0[0] + dv[1] * d0[1]) > 0.01) return shake(d0[0] ? '請點上或下' : '請點左或右');
   if (!ppad.v) return shake('先打偏多少');
   const O = +ppad.v, P = ppen(), np = [rr(P[0] + sk.L * d0[0] + O * dv[0]), rr(P[1] + sk.L * d0[1] + O * dv[1])], L = Math.hypot(sk.L, O);
   if (padWall(np, [(np[0] - P[0]) / L, (np[1] - P[1]) / L], L)) { if (ppad) { ppad.sk = null; ppad.dirT = now; pPadDraw(); } } }

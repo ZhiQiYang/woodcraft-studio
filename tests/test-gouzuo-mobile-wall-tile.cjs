@@ -123,8 +123,11 @@ test('加磁磚：會壓到已經放好的東西就不加，並說明原因', ()
   assert.equal(JSON.stringify(f.items()), before); assert.equal(f.run('undoStack.length'), 0);
   assert.match(f.last(), /左牆下面貼著「角材 27 × 33」，磁磚會壓到它，沒有加/); assert.equal(f.c.dialog, undefined, '沒加上去就不問凸出');
   assert.equal(f.run('mode.t'), 'tile', '還在加磁磚的狀態，可以改點另一面牆');
-  f.run('placeTile({x: sx(3600) - 10, y: 200})'); f.run('mode={t:"tile"}; placeTile({x: sx(3600) - 10, y: 200})');
+  f.run('placeTile({x: sx(3600) - 10, y: 200})'); f.run('sel=null; mode={t:"tile"}; placeTile({x: sx(3600) - 10, y: 200})');
   assert.match(f.last(), /右牆已經有磁磚了/); assert.equal(f.items().length, 2);
+  assert.equal(f.run('sel'), 50, '直接選取原有磁磚');
+  assert.equal(f.run('mode'), null, '離開放置模式，讓尺寸可以直接編輯');
+  assert.equal(f.run('undoStack.length'), 1, '選到已有磁磚不新增復原紀錄');
 });
 
 test('改磁磚：厚度有範圍、不能左右移、變厚會壓到材料就不改', () => {

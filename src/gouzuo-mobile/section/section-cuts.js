@@ -156,21 +156,21 @@ function scFit(c, animate) {
   const v = pvis(), sh = sheet.style.display === 'flex';
   if (sh) { if (LS()) v.x1 = Math.min(v.x1, app.clientWidth - sheet.offsetWidth); else v.y1 = Math.min(v.y1, app.clientHeight - sheet.offsetHeight); }
   if (bar.style.display === 'flex') v.y1 = Math.min(v.y1, bar.offsetTop - 8);
-  const b = pbox([r]), top = 58, bottom = 42, left = 48 + gutL(), right = 48 + gutR(), aw = Math.max(60, v.x1 - left - right), ah =
-    Math.max(50, v.y1 - top - bottom);
+  const b = pbox([r]), top = sh ? 24 : 58, bottom = sh ? 24 : 42, left = 48 + gutL(), right = 48 + gutR(), aw = Math.max(60, v.x1 - left - right), ah =
+    Math.max(20, v.y1 - top - bottom);
   const s = Math.max(.004, Math.min(.5, aw / Math.max(1, b.x1 - b.x0), ah / Math.max(1, b.y1 - b.y0)));
   pgo({ s, ox: left + aw / 2 - (b.x0 + b.x1) * s / 2, oy: top + ah / 2 - (b.y0 + b.y1) * s / 2 }, animate);
 }
 function scDepthSheet(id) {
   const c = scGet(id), r = c && proom(c.rid), g = r && scGeometry(r, c); if (!g) return;
-  const back = Object.assign({}, pview), done = () => pgo(back, true), initial = Math.min(Math.floor(g.maxDepth), Math.round(g.depth));
+  /* 與圖上尺寸同樣四捨五入到 mm，寫回時 scDepth 仍以實際牆面為界。 */
+  const back = Object.assign({}, pview), done = () => pgo(back, true), limit = Math.round(g.maxDepth), initial = Math.round(g.depth);
   const reset = () => { closeSheet(true); scChange(id, q => q.depth != null && delete q.depth, '深度回到最遠的牆。'); done(); };
   keypad(`${scName(c)} 看多深？`, initial, [500, 1000, 1800, 2400], value => {
     if (value === initial) return done();
     scChange(id, q => scAssign(q, scDepth(proom(q.rid), q, value)), '深度改好了。'); done();
-  }, done, { cls: 'sc-kp', top: `<div class="sc-kp-info"><span>10～${fmt(Math.floor(
-    g.maxDepth))} mm<br>淡色區域是看的範圍</span><button type="button" class="btn" data-sc-reset>回到最遠的牆</button></div>`,
-    check: value => !Number.isFinite(value) || value < 10 || value > g.maxDepth ? `請輸入 10～${fmt(Math.floor(g.maxDepth))} mm` : '',
+  }, done, { cls: 'sc-kp', top: `<div class="sc-kp-info"><span>10～${fmt(limit)} mm<br>淡色區域是看的範圍</span><button type="button" class="btn" data-sc-reset>回到最遠的牆</button></div>`,
+    check: value => !Number.isFinite(value) || value < 10 || value > limit ? `請輸入 10～${fmt(limit)} mm` : '',
     click: e => { if (!e.target.closest('[data-sc-reset]')) return false; reset(); return true; } });
   scFit(c, true); if (sheet.firstElementChild) sheet.firstElementChild._scid = id;
 }

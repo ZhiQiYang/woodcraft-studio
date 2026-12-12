@@ -25,7 +25,7 @@ function openMaterials() {
     MATS.map((m, i) => `<button class="tile" type="button" data-m="${i}" aria-label="${boardMat(m).name} ${m.size}"><i>${matMini(boardMat(
       m), i, panelThumb())}</i><b>${m.short}</b><em>${m.size}</em></button>`).join(''); };
   menu.innerHTML = body(); menu.classList.add('mats');
-  menu.onclick = e => { const d = e.target.closest('[data-dir]'); if (d) { boardDir = d.dataset.dir; const sl = menu.scrollLeft, st =
+  menu.onclick = e => { const d = e.target.closest('[data-dir]'); if (d) { toastOff(); boardDir = d.dataset.dir; const sl = menu.scrollLeft, st =
     menu.scrollTop, kb = menu.contains(document.activeElement); menu.innerHTML = body(); menu.scrollLeft = sl; menu.scrollTop = st;
     if (kb) menu.querySelector('.mdir').focus({ preventScroll: true }); return; }
     const b = e.target.closest('[data-m]'); if (b) { closeMenu(true); startPins(boardMat(MATS[+b.dataset.m]), f, near); } };
@@ -205,7 +205,9 @@ function startRepeat(it) {
     const length = Math.min(limit, room);
     return place(m, x, y, copy({ spec, edge, [horizontal ? 'w' : 'h']: length }),
       `接在${side}放好了` + (length < limit ? `，裁成 ${fmt(length)}。` : '。')); }
-  mode = { t: 'repeat', sp: 400 }; const dn = { u: '往上', r: '往右', l: '往左' }[repDir(it)], end = repDir(it) === 'u' ? '放到頂' : '放到底';
+  /* 只沿用接續放置的間距；換材料、換圖或取消試選都不會帶入新設定。 */
+  mode = { t: 'repeat', sp: startRepeat.last?.item === it ? startRepeat.last.sp : 400 };
+  const dn = { u: '往上', r: '往右', l: '往左' }[repDir(it)], end = repDir(it) === 'u' ? '放到頂' : '放到底';
   const draw = () => { const n = repeatGhosts().length, issue = n && sectionCapacityError(n);
     openSheet('再放一支角材', `<span class="lab">${dn}，每一支間隔多少</span><div class="chips">${[300, 360, 400, 450, 600].map(v =>
       `<button class="btn" type="button" data-sp="${v}" aria-pressed="${v === mode.sp}">${v}</button>`).join('')}</div>
@@ -221,15 +223,16 @@ function startRepeat(it) {
       pushUndo(); let last = it; for (const q of use) {
         last = mk(matOf(it.k), q.x, q.y, copy({ fixed: it.fixed })); items.push(last); }
       const sp = mode.sp; mode = null; closeSheet(true);
-      if (one) { sel = last.id; zoomTo(last, true); } else { sel = null; fitItems(true); }
+      if (one) { startRepeat.last = { item: last, sp }; sel = last.id; zoomTo(last, true); } else { sel = null; fitItems(true); }
       toast(`放好了 ${use.length} 支，間隔 ${sp}。`, true); }; };
   draw(); repDir(it) === 'u' ? fitWork(true, sheetInset(290)) : fitAll(true, sheetInset(290));
 }
 function rotate(it) { if (!items.includes(it)) return;
   if (it.w > H || env.room && it.h > env.RW) return toast(`轉向後需要寬 ${fmt(it.h)}、高 ${fmt(it.w)} mm；房間只有寬 ${fmt(env.RW)}、高 ${fmt(H)} mm，沒有轉。`);
   const cb = tryEdit(it, () => { const w = it.h, h = it.w, t = onT(it) && it.y + it.h === H, r = env.room && it.x + it.w === env.RW;
-    if (t || it.y + h > H) it.y = H - h; if (r || it.x + w > maxX(0)) it.x = Math.max(0, maxX(w)); it.w = w; it.h = h; }); render();
-    cb ? toast(`轉過去會壓到「${label(cb)}」，沒有轉。`) : toast('轉好了。', true); }
+    if (t || it.y + h > H) it.y = H - h; if (r || it.x + w > maxX(0)) it.x = Math.max(0, maxX(w)); it.w = w; it.h = h; });
+  if (cb) return toast(`轉過去會壓到「${label(cb)}」，沒有轉。`);
+  zoomTo(it, true); toast('轉好了。', true); }
 
 /* ---------- 數字鍵盤 ---------- */
 function keypad(title, init, presets, onOK, onCancel, ext) {
@@ -309,24 +312,32 @@ function editField(f) {
     h: [it.tile ? it.y === 0 ? '磁磚最高貼到多高？' : '磁磚這一段最高多高？' : it.stud || it.rc ? '高多少？' : it.w > it.h ? '厚多少？' : '板多長？', it.tile ? [...new Set([900, 1200, 1800, 2100, H])] : it.rc ? [300, 400, 500, 600, 800] : it.stud ? [27, 33, 36, 45, 60] :
       it.w > it.h ? [6, 9, 12, 17, 18] : [915, 1220, 1830, 2440, 2800]] }[f];
   const cur = f === 'yt' ? H - it.y - it.h : f === 'xr' ? env.RW - it.x - it.w : it[f];
+  const min = f === 'w' || f === 'h' ? 1 : 0;
+  const max = f === 'w' ? (it.tile ? 100 : env.room ? env.RW : 1e5) : f === 'h' ? H :
+    f === 'x' || f === 'xr' ? maxX(it.w) : H - it.h;
+  const range = `${min}～${fmt(Math.floor(max))} mm`;
+  const check = v => boardFieldError(it, f, v) || (v >= min && v <= max ? '' :
+    `${it.tile && f === 'w' ? '凸出' : ''}請輸入 ${range}。`);
   let back = null;
   keypad(cfg[0], cur, cfg[1], v => { if (!items.includes(it)) return;
     if (isBoard(it) && ['w', 'h'].includes(f) && v === it[f]) return toast('沒有改。');
-    if (it.tile && f === 'w' && v === it.w) return toast('凸出照舊。點黃色的「最高」「最低」，改磁磚貼到多高。'); const cx = x => Math.max(0, Math.min(maxX(it.w), x)),
-    cy = y => Math.max(0, Math.min(H - it.h, y)), aw = items.some(i => i.ac || i.pipe) ? acMsgs() : null;
+    if (it.tile && f === 'w' && v === it.w) return toast('凸出照舊。點黃色的「最高」「最低」，改磁磚貼到多高。');
+    const aw = items.some(i => i.ac || i.pipe) ? acMsgs() : null;
     const cb = tryEdit(it, () => {
-    if (f === 'y') it.y = cy(v); else if (f === 'yt') it.y = cy(H - it.h - v); else if (f === 'x') it.x = cx(v);
-      else if (f === 'xr') it.x = cx(env.RW - it.w - v);
-    else if (f === 'w') { const r = env.room && it.x + it.w === env.RW; it.w = Math.max(1, Math.min(env.room ? env.RW : 1e5, v));
-      it.x = r ? env.RW - it.w : cx(it.x); }
-    else { const t = env.room && it.y + it.h === H && !(it.tile && it.y === 0); it.h = Math.max(1, Math.min(H, v)); it.y = t ? H - it.h : cy(it.y); }
+      if (f === 'yt') it.y = H - it.h - v;
+      else if (f === 'xr') it.x = env.RW - it.w - v;
+      else if (f === 'w') { const r = env.room && it.x + it.w === env.RW; it.w = v;
+        it.x = r ? env.RW - v : Math.min(maxX(v), it.x); }
+      else if (f === 'h') { const t = env.room && it.y + it.h === H && !(it.tile && it.y === 0); it.h = v;
+        it.y = t ? H - v : Math.min(H - v, it.y); }
+      else it[f] = v;
     }); if (cb) { zoomTo(it, true); return toast(clashMsg(cb)); }
     if (it.tile && !(it.lo > 0 && it.lo < it.h)) delete it.lo;  /* 最高改到最低以下：當成一樣高 */
     if (it.ac) acSide(it);
     zoomTo(it, true); toast(aw && acNote(aw) || (it.tile && f === 'w' ? '改好了。點黃色的「最高」「最低」，改磁磚貼到多高。' : '改好了。'), true); }, () => { if (W() !== w0) zoomTo(it, true); else if (back) go(back, true); }, {
-      check: v => it.tile && f === 'w' && !(v >= 1 && v <= 100) ? '凸出請輸入 1～100 mm。' : boardFieldError(it, f, v),
+      check, note: it.stud || !min ? v => [range, v < min || v > max] : null, maxDigits: Math.max(5, String(Math.floor(max)).length),
       /* 做木作的人不知道磁磚規格：現場是拿角材靠著磁磚、量它和牆之間的縫。照這個量法問，不問磁磚厚度 */
-      top: it.tile && f === 'w' ? '<p class="sd-help kp-help">不用知道磁磚多厚。拿角材貼著磁磚往上靠，量角材和 RC 牆中間的縫，填那個數字。</p>' : '', cls: it.tile && f === 'w' ? 'kt' : '' });  /* 中途轉過手機：原本的畫面不能用了，重新對準材料 */
+      top: it.tile && f === 'w' ? '<p class="sd-help kp-help">不用知道磁磚多厚。拿角材貼著磁磚往上靠，量角材和 RC 牆中間的縫，填那個數字。</p>' : '', cls: it.tile && f === 'w' ? 'kt' : 'material-kp' });
   const w0 = W(); back = liftAbove(sx(it.x + it.w / 2), sy(it.y + it.h / 2));
 }
 
@@ -337,11 +348,14 @@ function cutBoard(it) {
     [S.short, `<small>短邊${edge === 'short' ? ' ✓' : ''}</small>${fmt(S.short)}`]]; };
   const specRow = () => `<div class="spec" role="group" aria-label="整片規格"><span>整片</span>${Object.keys(SPECS).map(k =>
     `<button class="btn" type="button" data-spec="${k}" aria-pressed="${k === spec}">${SPECS[k].name}</button>`).join('')}</div>`;
-  const ext = { top: specRow(),
+  const ext = { top: specRow(), cls: 'material-kp',
     note: n => { draft = n; return cutNote(spec, n, '<br>', edge); },
     check: n => { draft = n; return boardLenError(it, n, spec, edge); },
     click: e => { const b = e.target.closest('[data-spec]'), p = e.target.closest('[data-p]');
-      if (p) { edge = +p.dataset.p === SPECS[spec].short ? 'short' : 'long'; ext.set(null, edges()); ext.redraw(); return false; }
+      if (p) { const next = +p.dataset.p === SPECS[spec].short ? 'short' : 'long';
+        /* 換邊保留裁長；再點已選取的邊，才明確恢復成整邊。 */
+        const keep = next !== edge && draft !== SPECS[spec][edge]; edge = next;
+        ext.set(keep ? draft : +p.dataset.p, edges()); ext.redraw(); return true; }
       if (!b) return false; const full = draft === SPECS[spec][edge]; spec = b.dataset.spec;
       sheet.querySelector('.spec').outerHTML = specRow();
       /* 只有完整原板邊才隨規格換長度；已輸入的裁切值保留，過長時讓使用者修正。 */
@@ -417,11 +431,11 @@ function dragLen(gg, d) {
   gg.len = len2;
 }
 
-/* 剖面上換成另一邊：長邊 ⇄ 短邊（整片） */
+/* 換原板邊只改可用上限，整片才跟著換長度。 */
 function swapEdge(it) { if (!items.includes(it)) return; const spec = specOf(it), edge = edgeOf(it) === 'long' ? 'short' : 'long', to =
-  SPECS[spec][edge], why = boardLenError(it, to, spec, edge);
+  boardLen(it) === boardLimit(it) ? SPECS[spec][edge] : boardLen(it), why = boardLenError(it, to, spec, edge);
   if (why) return toast(why);
   const cb = tryEdit(it, () => { it.spec = spec; it.edge = edge; setBoardLen(it, to); }); zoomTo(it, true); if (cb) return toast(clashMsg(
-    cb)); toast(`剖面上換成${edge === 'long' ? '長邊' : '短邊'} ${fmt(to)}。`, true); }
+    cb)); toast(`換成${edge === 'long' ? '長邊' : '短邊'}，${to === SPECS[spec][edge] ? '整邊' : '保留裁長'} ${fmt(to)} mm。`, true); }
 
 /* GZ-MOBILE:END section-editing */

@@ -6,7 +6,7 @@ function pput(np, raw, undo) { const picked = slActiveId != null ? [sel, selL] :
   clearTimeout(psaveT);
   if (plan.sections) scSyncPlan(); if (picked) { sel = picked[0]; selL = picked[1]; } const linked = slRefresh();
   psel = null; pdraw = null; if (ppad) closePad(); note('tab-p', null); if (page === 'plan') { prender(); psync();
-    } else if (linked) fitHome(false); }
+    } else if (linked) fitHome(false, true); }
 const pclean = () => !pdirty && !ptrace && (slActiveId == null || !slPending() && !mode && !g && (
   page !== 'sec' || sheet.style.display !== 'flex' && bar.style.display !== 'flex')) && (page !== 'plan' || !ppad && !pstart && pdraw ==
   null && !PG && sheet.style.display !== 'flex' && bar.style.display !== 'flex');
@@ -36,12 +36,6 @@ function pClear() { showBar(`清空平面圖？（${pnRooms(plan)}，${pping(pla
   delete plan.outlineDraft; psel = null; pdraw = null; pdone(k ? '清空了 · 選單「存檔」→「找回」可以拿回來' : '清空了。'); }); }, 'dan'], ['取消', hideBar]]); }
 /* 找回：清空或換掉之前的那張，或讀不出來時另外留的原文 */
 function prestoreCopy(np, what, sec, templates) { const sc = sec && scheck(JSON.parse(JSON.stringify(sec))), sOk = sc && !sc.newer;
-  const go = (next = np, section = sOk ? sc : null) => { if (page !== 'plan') switchPage('plan'); pquiet(); ppush(); plan = next;
-    psel = null; pdraw = null; if (ppad) closePad(); slRefresh();
-    if (section) { slLegacyApply(section.st, true); fitHome(false); }
-    pfitAll(false); pdone(`找回來了：${what}（${pnRooms(next)}）` + (section ? '，剖面也找回來了' : '') + (templates !== undefined ? '，我的範本已合併' : '')); };
-  if (templates !== undefined) return mtIOImport(templates, '找回', () => sOk && !sEmpty() ? sCore() : null, ids => {
-    const v = mtIORemap(np, sOk ? sc : null, ids); go(v.plan, v.sec); });
-  pkeepThen('找回', plan, sOk && !sEmpty() ? sCore() : null, () => go()); }
+  papply(np, sOk ? sc : null, templates, what); }
 
 /* GZ-MOBILE:END plan-recovery */

@@ -94,6 +94,12 @@ function fixture(selected, landscape = false, planSelection) {
       else for (const node of nodes) this.appendChild(node);
     }
     focus() { doc.activeElement = this; }
+    click() {
+      const event = { target: this, stopPropagation() { this.stopped = true; } };
+      for (let node = this; node && !event.stopped; node = node.parentNode) {
+        node.onclick?.(event); for (const listener of node.listeners.click || []) listener(event);
+      }
+    }
   }
   const names = ['app', 'dock', 'ball', 'menu', 'scrim', 'sheet', 'toastEl', 'hint', 'bar', 'ov', 'pov', 'pcv', 'klist', 'padEl', 'sectionHead'];
   const elements = Object.fromEntries(names.map(name => [name, new Element()]));
@@ -149,7 +155,7 @@ function fixture(selected, landscape = false, planSelection) {
   });
   const functions = ['slState', 'openMenu', 'openGlobalTools', 'autoMenu', 'showPanel', 'menuMore', 'menuFocus', 'closeMenu',
     'openSheet', 'closeSheet', 'syncBall', 'syncInert', 'openRoom', 'openSite', 'openTemplates', 'openMaterials', 'startLine', 'lineBar', 'showBar', 'hideBar', 'cancelMode', 'secClear', 'clearCanvas',
-    'syncMenuClear', 'withMenuClear', 'menuScroll', 'layoutMenuColumns', 'dismissMenu', 'toggleMenu', 'openPlanMenu',
+    'syncMenuClear', 'withMenuClear', 'openMoreActions', 'menuScroll', 'layoutMenuColumns', 'dismissMenu', 'toggleMenu', 'openPlanMenu',
     'slLinked', 'scGet', 'scSelected', 'scName', 'scEligible', 'pMeasurePending', 'mtCanSave', 'mtSourceEntry', 'mtSaveDialog', 'mtUpdateCurrent',
     'mtTemplateCards', 'mtApplyBuiltin', 'pMenuContent'];
   const declarations = ['isBoard', 'boardLen', 'specOf', 'edgeOf', 'SPECS', 'matOf', 'label', 'menuOpen', 'boardMat', 'panelThumb', 'snapshot', 'pushUndo', 'setBall', 'PAGE_ITEM'];
@@ -172,8 +178,7 @@ function fixture(selected, landscape = false, planSelection) {
   function click(container, text) {
     const button = container.querySelectorAll('button').find(node => node.textContent === text);
     assert(button, 'missing visible action: ' + text); assert(!button.disabled, 'disabled action: ' + text); button.focus();
-    const event = { target: button, stopPropagation() { this.stopped = true; } };
-    for (let node = button; node && !event.stopped; node = node.parentNode) { node.onclick?.(event); for (const listener of node.listeners.click || []) listener(event); }
+    button.click();
   }
   const open = () => { api.openMenu(selected !== 'line' && selected !== null); click(menu, '全部工具'); };
   return { ...elements, api, effects, writes, click, open, title: () => sheet.querySelector('#sheetT').textContent };
@@ -183,7 +188,8 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
   test(`F09: global tools stay reachable with ${selection || 'no selection'} and opening them preserves the drawing`, () => {
     const f = fixture(selection), before = f.api.state();
     f.api.openMenu(selection !== 'line' && selection !== null);
-    assert.equal(f.menu.querySelector('button').textContent, '全部工具');
+    const first = { board: ['裁長度', '深度'], stud: ['再放一支', '深度'], rc: ['放材料', '轉向'] };
+    assert.deepEqual(f.menu.querySelectorAll('button').slice(0, 2).map(b => b.textContent), first[selection] || ['全部工具', '放材料']);
     f.click(f.menu, '全部工具');
     assert.equal(f.title(), '全部工具');
     assert.equal(f.sectionHead.inert, true, 'the section switcher is inert while a drawer is open');
@@ -282,7 +288,7 @@ test('F09: clear is disabled for an RC-only drawing and cannot fire through the 
   f.sheet.onclick({ target: clear }); assert.equal(f.title(), '全部工具'); assert.equal(f.api.state(), before);
 });
 
-test('manual tools expose one clear action outside the scrollable actions for every section selection', () => {
+test('更多固定在外側，清空只出現在捲動內容末端，所有選取狀態均可使用', () => {
   for (const selection of ['board', 'stud', 'rc', 'line', null, 'rc-only']) {
     for (const landscape of [false, true]) {
       const f = fixture(selection, landscape), before = f.api.state();
@@ -291,14 +297,28 @@ test('manual tools expose one clear action outside the scrollable actions for ev
       assert(clear, String(selection));
       assert.equal(clear.textContent, '清空畫布');
       assert.equal(f.menu.querySelectorAll('[data-clear]').length, 1);
-      assert(clear.closest('.menu-clear'), 'clear has its own fixed region');
-      assert.equal(clear.closest('.menu-actions'), null, 'clear must not scroll away with material actions');
+      assert.equal(clear.closest('.menu-actions').lastElementChild, clear);
       assert.equal(clear.disabled, selection === 'rc-only');
-      assert.equal(f.menu.lastElementChild, clear.closest('.menu-clear'));
+      assert.equal(f.menu.lastElementChild, f.menu.querySelector('[data-more]'));
+      f.click(f.menu, '更多');
+      assert.equal(f.title(), '更多操作');
+      assert.equal(f.sheet.querySelectorAll('button').at(-1).disabled, selection === 'rc-only');
       assert.equal(f.api.state(), before, 'opening tools must retain selection, geometry and history');
       assert.deepEqual(f.writes, []);
     }
   }
+});
+
+test('更多可直接裁板，取消或要求清空均不會偷偷改圖，平面圖沿用相同動作', () => {
+  const f = fixture('board'), before = f.api.state();
+  f.api.autoMenu(); f.click(f.menu, '更多'); f.api.closeSheet();
+  assert.equal(f.menu.dataset.auto, '1');
+  f.click(f.menu, '更多'); f.click(f.sheet, '裁長度');
+  assert.deepEqual(f.effects, [['cut', 1]]);
+  f.api.autoMenu(); f.click(f.menu, '更多'); f.click(f.sheet, '清空畫布');
+  assert.match(f.bar.textContent, /清空畫布/); assert.equal(f.api.state(), before);
+  const p = fixture(null, false, null); p.api.openPlanMenu(); p.click(p.menu, '更多'); p.click(p.sheet, '長方形');
+  assert.deepEqual(p.effects, [['plan-action', 'rect']]);
 });
 
 test('one toolbox tap closes automatic material actions until another material is selected', () => {
@@ -370,7 +390,7 @@ test('manual clear is available for every plan selection, including notes withou
     const clear = f.menu.querySelector('[data-clear]');
     assert(clear, JSON.stringify(selection));
     assert.equal(clear.disabled, false);
-    assert.equal(clear.closest('.menu-actions'), null);
+    assert.equal(clear.closest('.menu-actions').lastElementChild, clear);
     assert.equal(f.menu.querySelectorAll('button').filter(node => /^清空/.test(node.textContent)).length, 1);
     assert.equal(f.api.state(), before);
     f.click(f.menu, '清空畫布');
@@ -407,14 +427,13 @@ test('the material picker and its direction rebuild do not inherit the manual cl
   assert.deepEqual(placed.effects, [['pins', 1, true]], 'choosing material preserves the neighbor and does not run cancellation');
 });
 
-test('narrow-screen page switching stays in the scrollable actions beside the fixed clear region', () => {
+test('narrow-screen page switching stays in the scrollable actions before clear', () => {
   const f = fixture(null); f.app.classList.add('pgN');
   f.api.toggleMenu();
   const pageSwitch = f.menu.querySelector('[data-qa="page"]'), clear = f.menu.querySelector('[data-clear]');
   assert(pageSwitch);
   assert(pageSwitch.closest('.menu-actions'));
-  assert(clear.closest('.menu-clear'));
-  assert.equal(clear.closest('.menu-actions'), null);
+  assert.equal(clear.closest('.menu-actions').lastElementChild, clear);
   f.click(f.menu, '平面圖');
   assert.deepEqual(f.effects, [['page', 'plan']]);
   assert(!f.dock.classList.contains('mopen'));

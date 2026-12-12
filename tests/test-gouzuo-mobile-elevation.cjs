@@ -14,13 +14,13 @@ const plain = value => JSON.parse(JSON.stringify(value));
 function fixture(stored) {
   const store = new Map(stored === undefined ? [] : [['gz-elev', typeof stored === 'string' ? stored : JSON.stringify(stored)]]);
   const c = vm.createContext({ console, store, window: {}, addEventListener() {}, requestAnimationFrame() {} });
-  c.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, String(v)); } };
+  c.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, String(v)); }, removeItem: k => store.delete(k) };
   vm.runInContext(`const NF = new Intl.NumberFormat('en-US'), fmt = n => NF.format(Math.round(n)), IC = {};
     const esc = s => String(s);
     ${wrap}
     ${elevation}
     globalThis.api = { EL_DEF, EL_EDGE, EL_JOINT, IC, elN, elBox, elInfo, elMembers, elBill, elText, elAdd, elNear, elMove, elLen, elArray, elDivide, elFromWrap, elLoad,
-      EL_MAX, elProblem, elFit, elZoom, elCommit, elHist, use: st => { el = st; }, save: st => { el = st; elSave(); }, awPlan, AW_DEF };`, c);
+      EL_MAX, elProblem, elFit, elZoom, elCommit, elHist, elDo, elUp, use: st => { el = st; }, save: st => { el = st; elSave(); }, awPlan, AW_DEF };`, c);
   return c;
 }
 const api = fixture().api;
@@ -264,6 +264,90 @@ test('等距排超出容量不改圖、不動歷史；復原與重做同步更�
   c.api.elHist(state.U, state.R, '復原'); assert.equal(state.bill, null);
   assert.equal(JSON.parse(c.store.get('gz-elev')).segs.length, 0);
   c.api.elHist(state.R, state.U, '重做'); assert.equal(c.store.get('gz-elev'), old);
+});
+
+function editor(stored) {
+  const c = fixture(stored);
+  const st = { ...c.api.elLoad(), U: [], R: [], sel: -1, pts: new Map(), v: { s: .2 } };
+  c.api.use(st);
+  c.openSheet = (title, body) => {
+    const alert = { scrollIntoView() {} };
+    c.sheet = { title, body, classList: { add() {} }, alert, querySelector: () => alert };
+  };
+  c.closeSheet = () => { c.sheet = null; };
+  c.keypad = (title, value, presets, ok) => ok(value);
+  const click = (selector, elo) => c.sheet.onclick({ target: { closest: sel => sel === selector && { dataset: { elo } } } });
+  return { ...c, st, opts: k => { c.api.elDo('opts'); click('[data-elo]', k); },
+    confirm: () => click('[data-el-confirm]'), active: () => c.sheet };
+}
+
+test('立面畫線預設只畫一條，只有主動開連畫才連續畫，停畫後重開回到單次', () => {
+  const { api, st } = editor({ segs: frame(2400, 600) });
+  const stroke = x => {
+    st.pts.set(1, {}); st.g = { k: 'draw', moved: true };
+    st.live = { a: [x, 0], b: [x, 600] };
+    api.elUp({ pointerId: 1, type: 'pointerup' });
+  };
+  api.elDo('draw'); stroke(400);
+  assert.equal(st.segs.length, 5); assert.equal(st.draw, false); assert.match(st.msg, /單指可平移/);
+  api.elDo('draw'); api.elDo('repeat'); stroke(800); stroke(1200);
+  assert.equal(st.segs.length, 7); assert.equal(st.draw, true); assert.match(st.msg, /連畫中/);
+  api.elDo('draw'); assert.equal(st.draw, false);
+  api.elDo('draw'); stroke(1600); assert.equal(st.draw, false);
+});
+
+test('非空立面清空、重畫外框、帶入包樑須確認，重開後可找回上一份線和角材設定', () => {
+  const original = { v: 1, segs: frame(3600, 900), o: O({ w: 38, joint: 'v' }) };
+  for (const k of ['clear', 'rect', 'wrap']) {
+    const { api, st, store, active, confirm, opts, closeSheet } = editor(original);
+    const start = () => k === 'rect' ? api.elDo('rect') : opts(k);
+    start(); assert.match(active().body, /data-el-confirm/); closeSheet();
+    assert.equal(st.U.length, 0); assert.equal(store.has('gz-elev-prev'), false);
+    assert.deepEqual(JSON.parse(store.get('gz-elev')), original);
+    start(); confirm();
+    assert.deepEqual(JSON.parse(store.get('gz-elev-prev')), original);
+    const now = store.get('gz-elev');
+    assert.notDeepEqual(JSON.parse(now).segs, original.segs);
+    assert.equal(st.U.length, 1); assert.equal(st.draw, false);
+    const reopened = editor(now);
+    reopened.store.set('gz-elev-prev', store.get('gz-elev-prev'));
+    reopened.opts('restore');
+    if (k !== 'clear') {
+      assert.match(reopened.active().body, /data-el-confirm/);
+      reopened.confirm(); assert.equal(reopened.store.get('gz-elev-prev'), now);
+    }
+    assert.deepEqual(JSON.parse(reopened.store.get('gz-elev')), original);
+  }
+});
+
+test('確認前另一個分頁存了新圖，清空及後續編輯都不會覆寫新圖或備份', () => {
+  const { api, st, store, opts, active, confirm } = editor({ segs: frame(1200, 300) });
+  const recent = JSON.stringify({ v: 1, segs: frame(2400, 600), o: O() });
+  opts('clear'); store.set('gz-elev', recent); confirm();
+  assert.match(active().alert.textContent, /另一頁/);
+  assert.equal(st.U.length, 0); assert.equal(store.get('gz-elev'), recent);
+  api.elCommit('移動一條線', frame(900, 300), -1);
+  assert.match(st.issue, /另一頁/); assert.equal(store.get('gz-elev'), recent);
+  assert.equal(store.has('gz-elev-prev'), false);
+});
+
+test('清空失敗保留圖和原備份，成功清空後新畫外框不洗掉備份，損壞的備份不提供找回', () => {
+  const original = { v: 1, segs: frame(900, 900), o: O() };
+  const { api, st, store, localStorage, opts, active, confirm } = editor(original);
+  store.set('gz-elev-prev', '{oops');
+  api.elDo('opts'); assert.doesNotMatch(active().body, /data-elo="restore"/);
+  const set = localStorage.setItem;
+  for (const key of ['gz-elev-prev', 'gz-elev']) {
+    localStorage.setItem = (k, value) => { if (k === key) throw Error('quota'); set(k, value); };
+    opts('clear'); confirm();
+    assert.match(active().alert.textContent, /未變更/);
+    assert.equal(st.U.length, 0); assert.deepEqual(plain(st.segs), original.segs);
+    assert.deepEqual(JSON.parse(store.get('gz-elev')), original); assert.equal(store.get('gz-elev-prev'), '{oops');
+  }
+  localStorage.setItem = set;
+  opts('clear'); confirm(); assert.deepEqual(plain(st.segs), []);
+  api.elDo('rect'); assert.deepEqual(plain(st.segs), frame(2400, 600));
+  assert.deepEqual(JSON.parse(store.get('gz-elev-prev')), original);
 });
 
 function camera(segs, o = O()) {

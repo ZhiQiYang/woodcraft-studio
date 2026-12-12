@@ -75,6 +75,19 @@ function beginDrag(c, end = 'b') {
 }
 function endDrag(c, cancel = false) { run(c, `up({pointerId:1,type:'${cancel ? 'pointercancel' : 'pointerup'}'})`); }
 
+test('material keypad shows the actual range and never commits clamped sizes or offsets', () => {
+  for (const [field, value, limit] of [['w', 0, '1～3,600'], ['w', 9999, '1～3,600'], ['h', 0, '1～2,800'], ['h', 2801, '1～2,800'],
+    ['x', 3574, '0～3,573'], ['xr', 3574, '0～3,573'], ['y', 2768, '0～2,767'], ['yt', 2768, '0～2,767']]) {
+    const c = fixture({ RW: 3600, H: 2800, items: [panel({ k: 'studV', stud: true, w: 27, h: 33 })] });
+    const before = capture(c, true);
+    c.editField(field); assert.ok(c.readout().includes(limit));
+    c.type(value); c.click('ok');
+    assert.equal(c.sheet.style.display, 'flex'); assert.ok(c.readout().includes('請輸入 ' + limit)); unchanged(c, before);
+    c.type(limit.startsWith('0') ? 0 : 36); c.click('ok');
+    assert.equal(c.sheet.style.display, 'none'); assert.equal(run(c, 'undoStack.length'), 2);
+  }
+});
+
 test('F08: the real keypad retains an over-stock entry and rejects it without history or geometry changes', () => {
   const c = fixture(), before = capture(c, true);
   c.cutBoard(run(c, 'items[0]')); c.type(3000); c.click('ok');
@@ -161,13 +174,31 @@ test('F08: a cropped explicit long edge stays long and swapEdge chooses the oppo
     const c = fixture({ items: [panel({ w: 700, spec: '48', edge })] }), before = scene(c);
     c.swapEdge(run(c, 'items[0]'));
     const after = scene(c), other = edge === 'long' ? 'short' : 'long';
-    assert.equal(after.items[0].edge, other); assert.equal(after.items[0].w, other === 'long' ? 2440 : 1220);
+    assert.equal(after.items[0].edge, other); assert.equal(after.items[0].w, 700);
     oneUndo(c, before, after);
   }
 });
 
+test('F08: changing edge in the cutter keeps a custom draft until the user explicitly requests the full edge', () => {
+  const c = fixture({ items: [panel({ w: 2440, spec: '48' })] });
+  c.cutBoard(run(c, 'items[0]')); c.type(600); c.click('p', 1220);
+  assert.match(c.readout(), /600mm/); c.click('ok');
+  assert.equal(run(c, 'items[0].w'), 600); assert.equal(run(c, 'items[0].edge'), 'short');
+  c.cutBoard(run(c, 'items[0]')); c.click('p', 1220); c.click('ok');
+  assert.equal(run(c, 'items[0].w'), 1220);
+});
+
+test('F08: a long-edge cut too wide for the short edge is not silently shortened', () => {
+  const c = fixture({ items: [panel({ w: 1550, spec: '48' })] }), before = capture(c, true);
+  c.swapEdge(run(c, 'items[0]')); unchanged(c, before);
+  assert.match(c.events.at(-1).message, /1,220/);
+  c.cutBoard(run(c, 'items[0]')); c.click('p', 1220); c.click('ok');
+  assert.match(c.readout(), /1,220/); assert.match(c.readout(), /1,550/);
+  assert.equal(c.sheet.style.display, 'flex'); unchanged(c, before);
+});
+
 test('F08: a rejected edge swap preserves spec, chosen edge, geometry and redo', () => {
-  const c = fixture({ items: [panel({ w: 700, edge: 'short' }), { id: 2, k: 'rc', rc: true, stud: false, x: 1000, y: 0, w: 300, h: 500, fixed: false }] });
+  const c = fixture({ items: [panel({ w: 915, edge: 'short' }), { id: 2, k: 'rc', rc: true, stud: false, x: 1100, y: 0, w: 300, h: 500, fixed: false }] });
   const before = capture(c, true); c.swapEdge(run(c, 'items[0]')); unchanged(c, before);
 });
 

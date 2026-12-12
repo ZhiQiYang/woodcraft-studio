@@ -234,7 +234,7 @@ function roomInformationLayer(selection) {
   const bounds = rs => { const b = bb(rs.flatMap(r => r.pts)); return { x0: b[0], y0: b[1], x1: b[2], y1: b[3] }; };
   const rv = rooms.map(r => ({ r, A: 12000000, O: { G: [], S: r.pts, E: r.pts } }));
   const c = vm.createContext({
-    plan: { rooms }, RV: rv, RS: rv, sr: rooms[0], psel: { k: selection, rid: 11, sid: 1 },
+    plan: { rooms }, RV: rv, RS: rv, sr: rooms[0], psel: { k: selection, rid: 11, sid: 1 }, pkx: null,
     s: .1, pview: { s: .1, ox: 0, oy: 0 }, o: '', sv: '<walls-and-openings/>',
     ST: { inside: new Map(), ping: () => 3.63 },
     X: x => x * .1, Y: y => y * .1, f1: x => Math.round(x * 10) / 10,

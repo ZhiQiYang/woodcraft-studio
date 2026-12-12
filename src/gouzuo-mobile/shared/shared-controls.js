@@ -17,11 +17,11 @@ klist.addEventListener('click', e => { const b = e.target.closest('[data-k]'); i
 /* ---------- 提示 ---------- */
 let toastT = 0, toastUndo = null;
 /* 吐司留多久：照字數（每字 120ms），最少 3 秒（有復原鍵 5 秒），最多 8 秒。ms＝'stay'：說明，留著直到點掉（右邊一個 ✕） */
-function toast(text, withUndo, ms) {
+function toast(text, withUndo, ms, undoLabel = '復原') {
   clearTimeout(toastT); toastUndo = typeof withUndo === 'function' ? withUndo : null; const stay = ms === 'stay';
   toastEl.classList.toggle('mt-notice', sheet.style.display === 'flex' && (sheet.classList.contains('mt-library') ||
     sheet.classList.contains('mt-name') || sheet.classList.contains('mt-conflict')));
-  toastEl.innerHTML = `<span>${esc(text)}</span>` + (withUndo ? '<button type="button" data-undo>復原</button>' : stay ?
+  toastEl.innerHTML = `<span>${esc(text)}</span>` + (withUndo ? `<button type="button" data-undo>${esc(undoLabel)}</button>` : stay ?
     '<button type="button" class="tx" data-tx aria-label="知道了，關掉">✕</button>' : '<span style="width:8px"></span>');
   toastEl.style.display = 'flex'; toastAside(); if (stay) return;
   const t = Math.min(8000, Math.max(withUndo ? 5000 : 3000, 120 * String(text).length)); toastT = setTimeout(() => toastEl.style.display =
@@ -127,7 +127,7 @@ function toggleMenu() { hint.style.display = 'none'; if (menuOpen()) { dismissMe
   (page === 'plan' ? openPlanMenu : openMenu)(); if (!menuOpen()) return;
   /* 換頁鍵收起來的時候（太窄、太矮）：放在沒選東西時那份選單的最後（完整版前面）；選到東西的選單不放 */
   const idle = page === 'plan' ? !psel : sel == null && selL == null;
-  if (app.classList.contains('pgN') && idle) { const body = menuScroll(), a = body.querySelector('a.mfull');
+  if (app.classList.contains('pgN') && idle) { const body = menuScroll(), a = body.querySelector('a.mfull') || body.querySelector('[data-clear]');
     a ? a.insertAdjacentHTML('beforebegin', PAGE_ITEM()) : body.insertAdjacentHTML('beforeend', PAGE_ITEM()); layoutMenuColumns(); menuMore(); }
   menuFocus(); }
 ball.addEventListener('click', () => { if (Date.now() - ballUpT < 700) return; toggleMenu(); });
@@ -143,10 +143,31 @@ function syncMenuClear() { const b = menu.querySelector('[data-clear]'); if (!b)
     `清除材料與完成面線，保留房間與 RC 樑柱${items.some(i => i.tile) ? '、磁磚' : ''}${items.some(i => i.ac || i.pipe) ? '、冷氣管線' : ''}`); }
 function withMenuClear() {
   menu.innerHTML = `<div class="menu-actions">${
-    menu.innerHTML}</div><div class="menu-clear"><button type="button" class="dan" data-clear aria-label="清空畫布">${ic(
-    'trash')}<span>清空畫布</span></button></div>`;
+    menu.innerHTML}<button type="button" class="dan" data-clear aria-label="清空畫布">${ic(
+    'trash')}<span>清空畫布</span></button></div><button type="button" data-more aria-haspopup="dialog">${ic('menu')}<span>更多</span></button>`;
   menuScroll().addEventListener('scroll', menuMore, { passive: true });
+  menu.querySelector('[data-more]').addEventListener('click', openMoreActions);
   menu.querySelector('[data-clear]').addEventListener('click', clearCanvas); syncMenuClear(); }
+/* 同一組命令的展開檢視。用原按鈕執行，保留停用原因、平面圖委派事件與清空確認。 */
+function openMoreActions() {
+  const auto = !!menu.dataset.auto, actions = [...menuScroll().querySelectorAll('button,a[href]')];
+  const keys = actions.map((b, i) => {
+    if (b.matches('a[href]')) return `<a class="btn mfull" href="${esc(b.getAttribute('href'))}">${b.innerHTML}</a>`;
+    const style = b.classList.contains('pri') ? 'go' : b.classList.contains('dan') ? 'dan' : '';
+    const state = b.disabled ? ' disabled' : b.getAttribute('aria-disabled') ? ' aria-disabled="true"' : '';
+    return `<button type="button" class="btn ${style}" data-command="${i}"${state}>${b.innerHTML || esc(b.textContent)}</button>`;
+  });
+  const clear = keys.pop();
+  openSheet('更多操作', `<div class="global-grid"><div class="gg">${keys.join('')}</div><div class="gg end">${clear}</div></div>`, () => {
+    if (!auto) toggleMenu();
+  });
+  sheet.onclick = e => {
+    const key = e.target.closest('[data-command]'); if (!key || key.disabled) return;
+    const b = actions[+key.dataset.command];
+    closeSheet(true, true);
+    if (menu.contains(b)) b.click();
+  };
+}
 /* 只有使用者明確收起才記住：同一塊材料不要在下一次重畫時又把操作列打開。 */
 function dismissMenu() { if (page === 'sec' && !menu.classList.contains('mats')) amOff = sel; closeMenu(); }
 function layoutMenuColumns() { if (menu.classList.contains('mats') || !menu.classList.contains('side')) return;
@@ -161,16 +182,22 @@ function openMenu(auto) { if (sheet.style.display === 'flex' || app.classList.co
   /* 側邊那一欄一格只有 56 寬：名稱一行最多四個字，長的用「|」分成兩行，不擠字距、不裁字。 */
   const add = (icon, text, fn, cls, dis) => { acts.push(fn); const t = text.split('|'); h += `<button type="button" class="${cls || ''}${
     t.length > 1 ? ' l2' : ''}" data-a="${acts.length - 1}"${dis ? ' disabled' : ''}>${ic(icon)}<span>${t.map(esc).join('<br>')}</span></button>`; };
-  /* 全局工具固定在第一格；所選材料的動作接在「放材料」後面，不必取消選取才能開房間或範本。 */
-  add('menu', '全部工具', openGlobalTools, 'global-tools');
-  add('plus', '放材料', openMaterials, 'pri');
+  /* 選取後先給兩個當下用得到的動作，窄螢幕也不必盲滑工具列。 */
+  const global = () => add('menu', '全部工具', openGlobalTools, 'global-tools');
+  const place = () => add('plus', '放材料', openMaterials, 'pri');
+  if (!it) { global(); place(); }
   /* 現場本來就有的東西自己一格，名稱直接把四樣都寫出來。 */
   if (!it && !ln) add('plus', '樑柱磁磚|冷氣管線', openSite, 'site');
   if (it) {
-    if (!it.rc) { add('copy', '再放一支', () => startRepeat(it)); add('wallH', '深度', () => sdOpenItem(it.id)); }
-    if (isBoard(it)) { const S = SPECS[specOf(it)], to = edgeOf(it) === 'long' ? S.short : S.long;
-      add('cut', '裁長度', () => cutBoard(it)); add('swap', `換${to === S.long ? '長邊' : '短邊'}`, () => swapEdge(it)); }
+    if (it.rc) place();
+    else if (isBoard(it)) add('cut', '裁長度', () => cutBoard(it), 'pri');
+    else add('copy', '再放一支', () => startRepeat(it), 'pri');
+    if (!it.rc) add('wallH', '深度', () => sdOpenItem(it.id));
     if (!it.tile && !it.ac && !it.pipe) add('rot', '轉向', () => rotate(it));
+    if (!it.rc) place();
+    global();
+    if (isBoard(it)) { const S = SPECS[specOf(it)], to = edgeOf(it) === 'long' ? S.short : S.long;
+      add('copy', '再放一支', () => startRepeat(it)); add('swap', `換${to === S.long ? '長邊' : '短邊'}`, () => swapEdge(it)); }
     add('trash', '刪除', () => { if (!items.includes(it)) return; pushUndo(); items = items.filter(i => i !== it); sel = null; render();
       toast(`刪除了「${label(it)}」。`, true); }, 'dan');
     add('pin', it.fixed ? '解除鎖住' : '鎖住不動', () => { if (!items.includes(it)) return; pushUndo(); it.fixed = !it.fixed; render();
@@ -306,13 +333,13 @@ function openSheet(title, body, onClose) {
     title)}</h2><button type="button" aria-label="關閉" data-x>${ic('close')}</button></div><div class="sb">${body}</div>`;
   sheet.setAttribute('aria-labelledby', 'sheetT');
   sheet.style.display = 'flex'; syncBall(); hint.style.display = 'none'; sheetClose = onClose || null; syncViews(); syncInert();
-  if (LS()) toastEl.style.display = 'none';  /* 橫放時側欄會蓋到上面的提示 */
+  if (!was || LS()) toastEl.style.display = 'none';  /* 上一步的復原鍵不可蓋住新開的編輯器。 */
   $('#sheetT').focus({ preventScroll: true });
 }
-function closeSheet(silent) { const op = sheetOpener; sheetOpener = null; kpKey = null; sheet.style.display = 'none';
+function closeSheet(silent, keepCommands = false) { const op = sheetOpener; sheetOpener = null; kpKey = null; sheet.style.display = 'none';
   sheet.onclick = null; if (orientTmp) { orientTmp = null; relayout(); } syncBall(); syncViews(); syncInert();
   if (sheet.contains(document.activeElement) || document.activeElement === document.body || !document.activeElement) focusBack(op);
-  const f = sheetClose; sheetClose = null; if (f && !silent) f(); syncBall(); autoMenu(); }
+  const f = sheetClose; sheetClose = null; if (f && !silent) f(); syncBall(); if (!keepCommands) autoMenu(); }
 /* 抽屜或畫牆鍵盤開著：工具列不能按（Tab 不會走到被蓋住的鍵）；抽屜開著時畫布上的鍵也不能按 */
 function syncInert() { const sh = sheet.style.display === 'flex', pd = app.classList.contains('pl-pad'), ev = app.classList.contains('pg-elev');
   dock.inert = sh || pd || ev; for (const e of [ov, pov, pcv, klist]) e.inert = sh || ev; { const r = document.getElementById('elv'); if (r) r.inert = sh; } const head = document.getElementById('section-head');

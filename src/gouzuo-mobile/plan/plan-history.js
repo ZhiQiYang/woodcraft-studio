@@ -95,7 +95,7 @@ function psave() { if (plan.sections) { slCommit(); scSyncPlan(); slRefresh(); }
   pdirty = true; clearTimeout(psaveT); psaveT = setTimeout(psaveNow, 300); }
 /* 記一步（重做清掉）；這步沒做成（被退回、或什麼都沒變）就用 punpush 拿掉，復原、重做都回到記之前的樣子 */
 let pK = null;
-function ppush(measure) { slCommit(); pK = { r: pR, s: null }; pU.push({ snap: JSON.stringify(plan), measure });
+function ppush(measure, project) { slCommit(); pK = { r: pR, s: null }; pU.push({ snap: JSON.stringify(plan), measure, project });
   if (pU.length > 80) pK.s = pU.shift(); pR = []; }
 function punpush(back) { if (!pU.length) return; const s = pU.pop(); if (back) plan = JSON.parse(s.snap); if (pK) { if (pK.s) pU.unshift(pK.s);
   pR = pK.r; } pK = null;
@@ -107,21 +107,38 @@ function pquiet() { if (typeof scPlacing !== 'undefined' && scPlacing != null) {
   } if (ptrace) pOutlineStop(true); if (ppad && ppad.mode === 'measure') closePad(); pgapOff(); pnoteOff(); pnd = null;
   if (page === 'plan') { if (menuOpen()) closeMenu(true); if (sheet.style.display === 'flex') closeSheet(true); } if (pstart) {
   pstart = null; pstartR = null; hideBar(); } }
-function prestore(snap, msg) { const linked = slActiveId != null; if (linked) slQuiet(); pquiet();
+function prestore(snap, msg, project, redo = false) { const linked = slActiveId != null; if (linked) slQuiet(); pquiet();
   plan = JSON.parse(snap); psel = null; povSeen = null; pbarOff();
   if (plan.sections) scSyncPlan(); if (linked) slRefresh();
+  if (project) {
+    /* 只有匯入時兩張一起換且獨立剖面仍在同一步才一起回退。不可把後來的剖面編輯或別分頁的內容蓋掉。 */
+    const verb = redo ? '重做' : '復原';
+    msg = `已${verb}平面。`;
+    if (project.pair) {
+      const { before, after } = project.pair, current = redo ? before : after, target = redo ? after : before;
+      const { u, r } = slLegacyHistory || { u: undoStack, r: redoStack }, src = redo ? r : u, dst = redo ? u : r;
+      if (!project.separate && !sRO && lsGet(SKEY) === sRaw && sCore() === current && src[src.length - 1] === target) {
+        src.pop(); dst.push(current); slLegacyApply(JSON.parse(target), false);
+        if (slActiveId != null) ssaveNow(undefined, true); else fitHome(false, true);
+        msg = `已一起${verb}平面和獨立剖面。`;
+      } else { project.separate = true; msg += '獨立剖面另有變動，已保留。'; }
+    }
+    if (project.templates) msg += '已合併的範本保留。';
+    if (page === 'plan') pfitAll(false);
+  }
   if (pdraw != null) { const r = proom(pdraw); if (!r || r.closed) { pdraw = null; closePad(); } }
-  if (ppad) pPadDraw(); syncBall(); if (linked && page === 'sec') fitHome(false); else prender(); psave(); psync(); toast(msg); }
+  if (ppad) pPadDraw(); syncBall(); if (linked && page === 'sec') fitHome(false, true); else prender(); psave(); psync(); toast(msg); }
 function pUndo() { if (ptrace && pOutlineUndo()) return; slCommit(); pK = null;
-  if (!pU.length) return toast('沒有可以復原的了。'); const step = pU.pop(); pR.push({ snap: JSON.stringify(plan), measure: step.measure });
-  prestore(step.snap, '已復原上一步。'); if (page === 'plan' && step.measure) pMeasureOpen(proom(step.measure.rid), step.measure.index); }
+  if (!pU.length) return toast('沒有可以復原的了。'); const step = pU.pop(); pR.push({ ...step, snap: JSON.stringify(plan) });
+  prestore(step.snap, '已復原上一步。', step.project); if (page === 'plan' && step.measure) pMeasureOpen(proom(step.measure.rid), step.measure.index); }
 function pRedo() { if (ptrace && pOutlineRedo()) return; slCommit(); pK = null;
-  if (!pR.length) return toast('沒有可以重做的了。'); const step = pR.pop(); pU.push({ snap: JSON.stringify(plan), measure: step.measure });
-  prestore(step.snap, '已重做。'); }
+  if (!pR.length) return toast('沒有可以重做的了。'); const step = pR.pop(); pU.push({ ...step, snap: JSON.stringify(plan) });
+  prestore(step.snap, '已重做。', step.project, true); }
 /* 改完一下：畫面、存檔、工具列 */
 /* 改完之後新疊到別間：提示後面加「跟次臥疊到了 80 mm」，一定有復原鍵。quiet：不跳提示，回傳那句話（圍好了的提示自己帶） */
-function pdone(msg, undo, quiet) { for (const r of plan.rooms) if (r.measure) pMeasureAfterEdit(r);
+function pdone(msg, undo, quiet, undoLabel) { for (const r of plan.rooms) if (r.measure) pMeasureAfterEdit(r);
   psave(); prender(); psync(); const ov = povNew(); if (quiet) return ov;
-  if (msg || ov) toast(ov ? (msg ? msg.replace(/[。]?$/, '。') : '') + ov + '。' : msg, ov ? true : undo !== false); return ov; }
+  if (msg || ov) toast(ov ? (msg ? msg.replace(/[。]?$/, '。') : '') + ov + '。' : msg,
+    typeof undo === 'function' ? undo : !!ov || undo !== false, undefined, undoLabel); return ov; }
 
 /* GZ-MOBILE:END plan-history */
