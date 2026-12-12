@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<!-- Generated from src/gouzuo-mobile/ by scripts/build-gouzuo-mobile.mjs sha256:97ed7d7e9845ae3ad83f060c28985a68923b925ae2e8ae65a4ff4c27e1ad7a54 -->
+<!-- Generated from src/gouzuo-mobile/ by scripts/build-gouzuo-mobile.mjs sha256:1d957a225ce0d71f33f6d2e9adb52b11eb7b1a1f74a5fed375dfb98b5b4b008c -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>構作 手機版 v2.16.5</title>
@@ -801,7 +801,23 @@ a.btn.pl-dl{text-decoration:none;color:var(--ink)}
 
 /* 深度編輯：直向留出材料預覽，窄螢幕捲動欄位時保留確認鍵。 */
 #app:not(.ls) #sheet.sd-focus{max-height:calc(100% - 144px)}
-#sheet.sd-item .row2{position:sticky;bottom:0;z-index:1;background:var(--tray);padding-block:5px}
+#sheet.sd-item .sd-inputs{display:flex;flex:0 1 auto;flex-direction:column;gap:9px;overflow-y:auto;min-height:88px;padding:2px 2px 6px;overscroll-behavior:contain}
+#sheet.sd-item .sd-item-name{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sheet.sd-item .sd-source{min-height:44px;min-width:0;padding:4px 9px;font-size:13px;line-height:17px;white-space:normal}
+#sheet.sd-item .sd-inputs>*,#sheet.sd-item .sd-summary,#sheet.sd-item .row2{flex:none}
+#app #sheet.sd-item .sb{min-height:0;gap:7px;padding:4px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+#sheet.sd-item .sd-summary{padding:6px 10px}
+@media(max-height:720px){
+  #sheet.sd-item .sd-inputs{gap:6px}
+  #sheet.sd-item .sd-fields .dim{display:grid;grid-template-columns:1fr auto;min-height:48px;font-size:19px;text-align:left;padding:4px 8px;align-items:baseline}
+  #sheet.sd-item .sd-fields small:first-child{grid-column:1/-1}
+  #sheet.sd-item .sd-help{line-height:17px;order:1}
+  #sheet.sd-item .sd-item-name{font-size:14px;line-height:18px}
+}
+@media(max-height:420px){
+  #app.ls #sheet.sd-item .sh{min-height:46px;padding-top:0}
+  #app.ls #sheet.sd-item .sd-inputs{gap:5px}
+}
 #app #sheet.kp.material-kp .sb .readout{font-size:clamp(22px,8vw,34px);gap:5px;padding-inline:10px}
 #sheet.material-kp .readout .cut{overflow-wrap:anywhere;min-width:0}
 
@@ -3482,16 +3498,17 @@ function sdOpenItem(id) {
       unit} · 每${unit}深 ${fmt(result.length)} mm` : `從 ${fmt(result.start)} 到 ${fmt(result.end)} mm · 長 ${fmt(result.length)} mm`;
     const field = (key, text) => `<button class="btn dim" type="button" data-sdf="${key}"><small>${text}</small>${fmt(
       draft[key])}<small>mm</small></button>`;
-    openSheet('材料深度', `<div class="sd-item-name">${esc(label(it))}</div><div class="sd-modes">${[['full','走滿'],['range','自訂起訖'],['repeat',
+    openSheet('材料深度', `<div class="sd-inputs"><div class="sd-item-name">${esc(label(it))}
+      <button type="button" class="btn sd-source" data-sd-source>${known ? `剖面深 ${fmt(context.depth)} mm · 修改` : '先設定這張剖面的深度'}</button></div>
+      <div class="sd-modes">${[['full','走滿'],['range','自訂起訖'],['repeat',
       '每隔 N 一' + unit]].map(([key,text]) => `<button type="button" class="btn${draft.mode === key ? ' pri' : ''}" data-sdmode="${
       key}" aria-pressed="${draft.mode === key}">${text}</button>`).join('')}</div>
       <p class="sd-help">${draft.mode === 'full' ? context.cut ? '從剖面線到前方第一面牆，不超過剖面深度。' : '從 0 到這張剖面的深度。' : draft.mode === 'range' ?
-        '從剖面線算起，輸入開始與結束的位置。' : `從起點放第一${unit}，間距由起點量到下一個起點，只計放得下的整${unit}。`}</p>
+        '從剖面線算起，輸入開始與結束的位置。' : `間距從起點量到下一個起點，只計完整${unit}數。`}</p>
       ${draft.mode === 'full' ? '' : `<div class="sd-fields">${field('start','從多少開始')}${field('end','到多少結束')}${draft.mode === 'repeat' ?
         field('spacing','每隔多少一' + unit) + field('size','每' + unit + '深度尺寸') : ''}</div>`}
-      <div class="sd-summary${result.error ? ' sd-error' : ''}" role="status">${esc(summary)}${result.varies ? `<small>各處深 ${fmt(
+      </div><div class="sd-summary${result.error ? ' sd-error' : ''}" role="status">${esc(summary)}${result.varies ? `<small>各處深 ${fmt(
         result.min)}～${fmt(result.max)} mm，取最長並在用料清單註明。</small>` : ''}</div>
-      <button type="button" class="btn sd-source" data-sd-source>${known ? `剖面深 ${fmt(context.depth)} mm · 修改` : '先設定這張剖面的深度'}</button>
       <div class="row2"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn pri" data-sd-apply>套用</button></div>`, finish);
     sheet.classList.add('sd-item'); sdFocus(it);
     sheet.onclick = e => {

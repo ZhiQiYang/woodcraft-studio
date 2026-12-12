@@ -786,7 +786,23 @@ a.btn.pl-dl{text-decoration:none;color:var(--ink)}
 
 /* 深度編輯：直向留出材料預覽，窄螢幕捲動欄位時保留確認鍵。 */
 #app:not(.ls) #sheet.sd-focus{max-height:calc(100% - 144px)}
-#sheet.sd-item .row2{position:sticky;bottom:0;z-index:1;background:var(--tray);padding-block:5px}
+#sheet.sd-item .sd-inputs{display:flex;flex:0 1 auto;flex-direction:column;gap:9px;overflow-y:auto;min-height:88px;padding:2px 2px 6px;overscroll-behavior:contain}
+#sheet.sd-item .sd-item-name{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sheet.sd-item .sd-source{min-height:44px;min-width:0;padding:4px 9px;font-size:13px;line-height:17px;white-space:normal}
+#sheet.sd-item .sd-inputs>*,#sheet.sd-item .sd-summary,#sheet.sd-item .row2{flex:none}
+#app #sheet.sd-item .sb{min-height:0;gap:7px;padding:4px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+#sheet.sd-item .sd-summary{padding:6px 10px}
+@media(max-height:720px){
+  #sheet.sd-item .sd-inputs{gap:6px}
+  #sheet.sd-item .sd-fields .dim{display:grid;grid-template-columns:1fr auto;min-height:48px;font-size:19px;text-align:left;padding:4px 8px;align-items:baseline}
+  #sheet.sd-item .sd-fields small:first-child{grid-column:1/-1}
+  #sheet.sd-item .sd-help{line-height:17px;order:1}
+  #sheet.sd-item .sd-item-name{font-size:14px;line-height:18px}
+}
+@media(max-height:420px){
+  #app.ls #sheet.sd-item .sh{min-height:46px;padding-top:0}
+  #app.ls #sheet.sd-item .sd-inputs{gap:5px}
+}
 #app #sheet.kp.material-kp .sb .readout{font-size:clamp(22px,8vw,34px);gap:5px;padding-inline:10px}
 #sheet.material-kp .readout .cut{overflow-wrap:anywhere;min-width:0}
 

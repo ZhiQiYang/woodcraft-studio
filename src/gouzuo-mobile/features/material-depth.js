@@ -156,16 +156,17 @@ function sdOpenItem(id) {
       unit} · 每${unit}深 ${fmt(result.length)} mm` : `從 ${fmt(result.start)} 到 ${fmt(result.end)} mm · 長 ${fmt(result.length)} mm`;
     const field = (key, text) => `<button class="btn dim" type="button" data-sdf="${key}"><small>${text}</small>${fmt(
       draft[key])}<small>mm</small></button>`;
-    openSheet('材料深度', `<div class="sd-item-name">${esc(label(it))}</div><div class="sd-modes">${[['full','走滿'],['range','自訂起訖'],['repeat',
+    openSheet('材料深度', `<div class="sd-inputs"><div class="sd-item-name">${esc(label(it))}
+      <button type="button" class="btn sd-source" data-sd-source>${known ? `剖面深 ${fmt(context.depth)} mm · 修改` : '先設定這張剖面的深度'}</button></div>
+      <div class="sd-modes">${[['full','走滿'],['range','自訂起訖'],['repeat',
       '每隔 N 一' + unit]].map(([key,text]) => `<button type="button" class="btn${draft.mode === key ? ' pri' : ''}" data-sdmode="${
       key}" aria-pressed="${draft.mode === key}">${text}</button>`).join('')}</div>
       <p class="sd-help">${draft.mode === 'full' ? context.cut ? '從剖面線到前方第一面牆，不超過剖面深度。' : '從 0 到這張剖面的深度。' : draft.mode === 'range' ?
-        '從剖面線算起，輸入開始與結束的位置。' : `從起點放第一${unit}，間距由起點量到下一個起點，只計放得下的整${unit}。`}</p>
+        '從剖面線算起，輸入開始與結束的位置。' : `間距從起點量到下一個起點，只計完整${unit}數。`}</p>
       ${draft.mode === 'full' ? '' : `<div class="sd-fields">${field('start','從多少開始')}${field('end','到多少結束')}${draft.mode === 'repeat' ?
         field('spacing','每隔多少一' + unit) + field('size','每' + unit + '深度尺寸') : ''}</div>`}
-      <div class="sd-summary${result.error ? ' sd-error' : ''}" role="status">${esc(summary)}${result.varies ? `<small>各處深 ${fmt(
+      </div><div class="sd-summary${result.error ? ' sd-error' : ''}" role="status">${esc(summary)}${result.varies ? `<small>各處深 ${fmt(
         result.min)}～${fmt(result.max)} mm，取最長並在用料清單註明。</small>` : ''}</div>
-      <button type="button" class="btn sd-source" data-sd-source>${known ? `剖面深 ${fmt(context.depth)} mm · 修改` : '先設定這張剖面的深度'}</button>
       <div class="row2"><button type="button" class="btn" data-x>取消</button><button type="button" class="btn pri" data-sd-apply>套用</button></div>`, finish);
     sheet.classList.add('sd-item'); sdFocus(it);
     sheet.onclick = e => {
