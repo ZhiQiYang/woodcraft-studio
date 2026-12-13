@@ -130,6 +130,11 @@ input[type=number]::-webkit-inner-spin-button{opacity:0;transition:opacity .15s}
 
 .main-area{flex:1;display:flex;overflow:hidden;min-width:0;position:relative;background:#fff;border-radius:16px 0 0 0;box-shadow:0 0 0 1px rgba(24,24,32,.06),0 -1px 12px rgba(24,24,32,.04)}
 #library-drawer.collapsed+.main-area{border-radius:0}
+#library-drawer{order:2}.main-area{border-radius:0 16px 0 0}#library-drawer.collapsed~.main-area{border-radius:0}
+#lib-rail{order:3;display:none;width:34px;flex-shrink:0;flex-direction:column;align-items:center;gap:10px;padding:12px 0;background:var(--bg-base);border:0;cursor:pointer;color:var(--text-secondary);font:inherit;font-size:12.5px}
+#lib-rail:hover{color:var(--text);background:var(--sunken-2)}#lib-rail span{writing-mode:vertical-rl;letter-spacing:.12em}
+#library-drawer.collapsed~#lib-rail{display:flex}body.viewer-mode #lib-rail{display:none!important}
+@media (max-width:760px){#lib-rail{display:none!important}}
 .sub-toolbar{min-height:50px;background:transparent;display:flex;align-items:center;justify-content:space-between;padding:9px 14px;gap:10px;flex-shrink:0;flex-wrap:wrap;position:relative;z-index:30}
 .sub-toolbar-group{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 .sub-toolbar-group:empty{display:none}
@@ -897,7 +902,7 @@ body:has(#mode-chip[style*="flex"]) #edit-hint-wrap{display:none}
 </head>
 <body>
 <header>
-  <div class="header-left"><button class="btn" id="btn-toggle-lib" aria-label="展開或收合工項庫"><i data-ic="sidebar"></i><span>工項庫</span></button><div class="brand">3D 工項編輯器</div></div>
+  <div class="header-left"><div class="brand">3D 工項編輯器</div></div>
   <div class="item-meta-inline"><input class="item-name-input" id="header-work-name" aria-label="工項名稱" title="點擊直接修改工項名稱" /><select class="item-cat-select" id="header-work-category" aria-label="工項分類"></select></div>
   <div class="mode-switch" role="tablist" aria-label="檢視模式切換"><button class="mode-btn active" id="mode-overview" data-mode="overview" role="tab" aria-selected="true"><i data-ic="grid"></i>流程總覽</button><button class="mode-btn" id="mode-edit" data-mode="edit" role="tab" aria-selected="false"><i data-ic="edit"></i>工項編輯</button></div>
   <div class="header-right">
@@ -912,17 +917,19 @@ body:has(#mode-chip[style*="flex"]) #edit-hint-wrap{display:none}
         <button class="btn dropdown-item" id="btn-import-library">匯入整個工項庫備份</button><button class="btn dropdown-item" id="btn-export-library">匯出整個工項庫備份</button>
       </div>
     </div>
+    <button class="btn" id="btn-toggle-lib" aria-label="展開或收合工項庫" title="展開或收合工項庫"><span>工項庫</span><i data-ic="sidebar" style="transform:scaleX(-1)"></i></button>
     <input type="file" id="file-import" accept=".json" style="display:none" /><input type="file" id="file-import-lib" accept=".json" style="display:none" />
   </div>
 </header>
 
 <div class="app-body">
   <aside id="library-drawer">
-    <div class="lib-header"><div class="lib-title-row"><span>工項庫 (<span id="lib-count" class="num">0</span>)</span><button class="btn btn-sm" id="btn-new-item"><i data-ic="plus"></i>新增</button></div><input class="input" id="lib-search" placeholder="搜尋工項名稱或分類..." aria-label="搜尋工項" /></div>
+    <div class="lib-header"><div class="lib-title-row"><span>工項庫 (<span id="lib-count" class="num">0</span>)</span><span style="display:flex;gap:6px"><button class="btn btn-sm" id="btn-new-item"><i data-ic="plus"></i>新增</button><button class="btn btn-sm btn-icon" id="btn-lib-collapse" title="收合工項庫" aria-label="收合工項庫"><i data-ic="chevronRight"></i></button></span></div><input class="input" id="lib-search" placeholder="搜尋工項名稱或分類..." aria-label="搜尋工項" /></div>
     <div class="lib-list" id="lib-list"></div>
     <div class="lib-footer"><button class="btn btn-sm" id="btn-clear-samples" style="width:100%;margin-bottom:6px;">移除全部範例</button><button class="btn btn-sm" id="btn-reset-presets" style="width:100%;"><i data-ic="reset"></i>重置預設範例庫</button></div>
   </aside>
 
+  <button id="lib-rail" type="button" title="展開工項庫" aria-label="展開工項庫"><i data-ic="chevronLeft"></i><span>工項庫</span></button>
   <div class="main-area">
     <div id="edit-workspace">
       <div class="sub-toolbar">
@@ -2475,7 +2482,10 @@ document.getElementById('header-work-name').addEventListener('change', (e) => { 
 document.getElementById('header-work-category').addEventListener('change', (e) => { if (e.target.value === '__new') return; pushUndoSnapshot('變更工項分類'); getCurrentItem().category = e.target.value; saveLibraryToStorage(); renderLibraryDrawer(); });
 
 document.getElementById('btn-undo').onclick = performUndo; document.getElementById('btn-redo').onclick = performRedo;
-document.getElementById('btn-toggle-lib').onclick = () => document.getElementById('library-drawer').classList.toggle('collapsed');
+function setLibCollapsed(c) { document.getElementById('library-drawer').classList.toggle('collapsed', c); try { localStorage.setItem('work_item_lib_collapsed', c ? '1' : '0'); } catch {} setTimeout(() => window.dispatchEvent(new Event('resize')), 520); }
+document.getElementById('btn-toggle-lib').onclick = () => setLibCollapsed(!document.getElementById('library-drawer').classList.contains('collapsed'));
+document.getElementById('btn-lib-collapse').onclick = () => setLibCollapsed(true);
+document.getElementById('lib-rail').onclick = () => setLibCollapsed(false);
 document.getElementById('btn-toggle-sidebar').onclick = () => document.getElementById('sidebar').classList.toggle('collapsed');
 document.getElementById('btn-file-menu').onclick = (e) => { e.stopPropagation(); toggleDropdown('menu-file', e.currentTarget); };
 document.getElementById('btn-layout-menu').onclick = (e) => { e.stopPropagation(); toggleDropdown('menu-layout', e.currentTarget); };
@@ -5652,7 +5662,7 @@ function animate() {
 
 loadLibraryFromStorage(); loadCommonLayers(); libBaseReset();
 appState.activeItemId = appState.library[0].id; appState.activeSubStepId = appState.library[0].assemblySteps[0].id;
-if (window.innerWidth < 1200) document.getElementById('library-drawer').classList.add('collapsed');
+{ const lc = localStorage.getItem('work_item_lib_collapsed'); if (lc === '1' || (lc === null && window.innerWidth < 1200)) document.getElementById('library-drawer').classList.add('collapsed'); }
 if (window.innerWidth < 760) document.getElementById('sidebar').classList.add('collapsed');
 renderAll(true); animate();
 if (skippedStorageCount > 0) showToast(`載入本機資料時跳過 ${skippedStorageCount} 筆格式損毀的工項${backedUpStorage ? '（原始資料已另存備份）' : ''}`, 'warning');
