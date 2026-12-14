@@ -2494,7 +2494,7 @@ document.getElementById('lib-rail').onclick = () => setLibCollapsed(false);
 document.getElementById('btn-toggle-sidebar').onclick = () => document.getElementById('sidebar').classList.toggle('collapsed');
 document.getElementById('btn-file-menu').onclick = (e) => { e.stopPropagation(); toggleDropdown('menu-file', e.currentTarget); };
 // 85) 使用教學：正式站走站內絕對路徑，本機單檔則開同資料夾的教學頁
-function openTutorial() { window.open(/\/apps\//.test(location.pathname) ? '/apps/work-item-editor-guide/' : 'work-item-editor-guide/index.html', '_blank', 'noopener'); }
+function openTutorial() { const u = /\/apps\//.test(location.pathname) ? '/apps/work-item-editor-guide/' : 'work-item-editor-guide/index.html'; let w = null; try { w = window.open(u, '_blank'); } catch (e) {} if (w) { try { w.opener = null; } catch (e) {} } else location.href = u; } // 86) 分頁開不出來（被擋或 App 內建瀏覽器不支援）就改在原分頁開，工項有自動儲存
 document.getElementById('btn-tutorial').onclick = openTutorial; document.getElementById('btn-tutorial-menu').onclick = openTutorial;
 document.getElementById('btn-layout-menu').onclick = (e) => { e.stopPropagation(); toggleDropdown('menu-layout', e.currentTarget); };
 document.getElementById('lib-search').oninput = (e) => { appState.searchQuery = e.target.value; renderLibraryDrawer(); };
