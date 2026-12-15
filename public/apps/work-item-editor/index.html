@@ -925,6 +925,7 @@ body:has(#mode-chip[style*="flex"]) #edit-hint-wrap{display:none}
 #add-palette:not(.docked){max-height:calc(100% - 8px);overflow-y:auto;scrollbar-width:none}
 .sub-toolbar>.dock #add-palette .pal-lb{display:none}.sub-toolbar>.dock #add-palette button{width:31px;height:32px}
 @media (max-width:760px){#pal-fly{width:min(272px,calc(100% - 16px))}#add-palette{grid-template-columns:repeat(2,42px);gap:2px}#add-palette button{width:42px;height:44px}}
+.save-status.pending{color:#8a5a00}.save-status.pending .save-dot{background:#e0a100;box-shadow:0 0 0 3px rgba(224,161,0,.2)}
 @media (pointer:coarse){.sub-chip-ops .btn{min-width:40px;min-height:40px}.s3-dots{min-width:40px;min-height:40px;justify-content:center}.s3-tabs button{min-height:42px}#s3-put .row-card .btn{min-height:36px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -1274,7 +1275,7 @@ function updateUndoButtons() {
 }
 function setSaveStatus(ok, txt) {
   const p = document.getElementById('save-status'), t = document.getElementById('save-status-text'); p.classList.toggle('error', !ok);
-  if (ok) { const d = new Date(); t.textContent = txt || `已儲存 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } else t.textContent = txt || '儲存失敗';
+  if (ok) { const d = new Date(); t.textContent = txt || `已儲存 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } else t.textContent = txt || '儲存失敗'; fieldStatusSync();
 }
 let skippedStorageCount = 0, backedUpStorage = false;
 function loadLibraryFromStorage() {
@@ -2412,7 +2413,7 @@ function addLayerToCurrentSub(spec) {
 // 總控與業務操作
 function renderAll(reframe = false) {
   supplyGuard(true); queueMicrotask(ghostGuard); queueMicrotask(stageSync); queueMicrotask(syncLeft);
-  renderLibraryDrawer(); updateUndoButtons();
+  renderLibraryDrawer(); updateUndoButtons(); rememberOpen(); setTimeout(fieldStatusSync, 0);
   const isOv = appState.viewMode === 'overview';
   document.getElementById('mode-overview').classList.toggle('active', isOv); document.getElementById('mode-overview').setAttribute('aria-selected', String(isOv));
   document.getElementById('mode-edit').classList.toggle('active', !isOv); document.getElementById('mode-edit').setAttribute('aria-selected', String(!isOv));
@@ -2828,8 +2829,52 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
   e.preventDefault(); evalNumField(el);
   const step = (parseFloat(el.getAttribute('step')) || 1) * (e.shiftKey ? 10 : 1), cur = parseFloat(el.value) || 0;
-  el.value = String(Math.round((cur + (e.key === 'ArrowUp' ? step : -step)) * 100) / 100);
+  el.value = String(Math.round((cur + (e.key === 'ArrowUp' ? step : -step)) * 100) / 100); fieldStepped = el; el.dispatchEvent(new Event('input', { bubbles: true }));
 });
+
+// 92) 欄位輸入的套用規則：離開欄位（或 Enter）才套用；Esc 還原成進欄位時的內容；還沒套用時狀態顯示「尚未套用」，關閉或重新整理前先套用
+const FIELD_SEL = '#header-work-name,#inp-kerf,#sidebar [data-action^="edit-"],#sidebar [data-stock-k],#sidebar [data-cs-title],#sidebar [data-cs-desc],#right-inspector [id^="insp-"],#mr-mod,[data-site-id],[data-g-v],[data-sp-title]';
+const isLiveField = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !['color', 'range', 'checkbox', 'radio', 'file'].includes(el.type) && el.matches(FIELD_SEL);
+const fieldStart = new WeakMap(); var fieldStepped = null, fieldSent = false, fieldAway = null, savePrev = null; // fieldSent：這次改的內容已經送出過 change；fieldAway：切到別的視窗時還停在裡面的欄位
+const fieldDirty = (el) => isLiveField(el) && fieldStart.has(el) && el.value !== fieldStart.get(el);
+function fieldStatusSync() {
+  const p = document.getElementById('save-status'), t = document.getElementById('save-status-text'), on = fieldDirty(document.activeElement) && !p.classList.contains('error');
+  if (on) { if (t.textContent !== '尚未套用') savePrev = t.textContent; t.textContent = '尚未套用'; p.title = '正在輸入的內容還沒套用；按 Enter 或點別的地方就會套用並儲存，按 Esc 取消'; }
+  else if (p.classList.contains('pending')) { if (t.textContent === '尚未套用') t.textContent = savePrev || '已儲存'; p.title = '自動儲存狀態'; }
+  p.classList.toggle('pending', on);
+}
+document.addEventListener('focusin', (e) => {
+  const el = e.target, back = fieldAway === el; fieldAway = null; if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
+  if (!back) { fieldStart.set(el, el.value); fieldSent = false; } setTimeout(fieldStatusSync, 0); // 切到別的視窗再回來不算重新進欄位，原始內容不能換掉
+}, true);
+document.addEventListener('input', () => { fieldSent = false; fieldStatusSync(); }, true);
+window.addEventListener('change', (e) => { const el = e.target; fieldSent = true; if (fieldStepped === el) fieldStepped = null; setTimeout(() => { if (fieldStart.has(el)) fieldStart.set(el, el.value); fieldStatusSync(); }, 0); }, true);
+// 程式寫進欄位的數字（方向鍵）、或切過視窗之後，瀏覽器不一定會在離開時發 change，這裡補上
+function fieldFlush(el) { const need = !fieldSent && fieldStart.has(el) && el.value !== fieldStart.get(el) && (fieldStepped === el || isLiveField(el)); fieldStepped = null; if (need) el.dispatchEvent(new Event('change', { bubbles: true })); }
+document.addEventListener('focusout', (e) => { const el = e.target; if (document.activeElement === el) { fieldAway = el; return; } fieldFlush(el); setTimeout(fieldStatusSync, 0); }, true);
+window.addEventListener('keydown', (e) => {
+  const el = e.target; if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || !fieldDirty(el)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); fieldStepped = null; el.value = fieldStart.get(el); el.select?.(); fieldStatusSync();
+}, true);
+function fieldCommit() { const el = document.activeElement; if (!fieldDirty(el) || fieldSent) return; el.blur(); fieldFlush(el); }
+window.addEventListener('beforeunload', fieldCommit, true); window.addEventListener('pagehide', fieldCommit, true);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && matchMedia('(pointer:coarse)').matches) fieldCommit(); }); // 手機切走後可能直接被系統關掉，等不到 pagehide
+
+// 93) 記住上次開的工項與子步驟。重新整理看這個分頁自己的；重新開啟看最後一次用的
+const LAST_OPEN = 'work_item_last_open'; var lastOpenStr = '', openReady = false; // 啟動途中也會更新畫面，還原完成前不要寫，免得蓋掉上次的紀錄
+function rememberOpen() {
+  if (!openReady) return;
+  const str = JSON.stringify({ id: appState.activeItemId, sub: appState.activeSubStepId }); if (str === lastOpenStr) return; lastOpenStr = str;
+  try { sessionStorage.setItem(LAST_OPEN, str); localStorage.setItem(LAST_OPEN, str); } catch {}
+}
+function restoreOpen() {
+  openReady = true;
+  for (const get of [() => sessionStorage, () => localStorage]) {
+    try { const o = JSON.parse(get().getItem(LAST_OPEN) || 'null'), it = o && appState.library.find(i => i.id === o.id); if (!it) continue; appState.activeItemId = it.id; appState.activeSubStepId = (it.assemblySteps.find(s => s.id === o.sub) || it.assemblySteps[0])?.id || null; return true; } catch {}
+  }
+  return false;
+}
+window.addEventListener('focus', () => { lastOpenStr = ''; rememberOpen(); }); // 多分頁時以最後看的那個分頁為準
 
 // 7) 清單與 3D 互相指認：滑過清單列，3D 裡對應的物件會亮起；滑過 3D 物件，游標旁顯示它的名稱並標出清單列
 let hoverMesh = null, hoverSaved = [];
@@ -5833,7 +5878,7 @@ function trySyncFromOtherTab() {
   libMergeNotice(mg); updateUndoButtons(); renderAll(false);
 }
 window.addEventListener('storage', (e) => {
-  if (e.key === COMMON_LAYERS_KEY) { loadCommonLayers(); renderAll(false); return; }
+  if (e.key === COMMON_LAYERS_KEY) { fieldCommit(); loadCommonLayers(); renderAll(false); return; }
   if (e.key !== STORAGE_KEY || e.newValue == null) return;
   syncPending = e.newValue; trySyncFromOtherTab();
 });
@@ -6509,10 +6554,10 @@ function subMenuItems(item, sub) {
 /* 改按別的工具就結束貼牆放料／鋪滿（原本貼牆放料只有再按一次或按 Esc 才會結束，其他工具看起來按了沒反應） */
 document.addEventListener('click', (e) => { const b = e.target.closest?.('#add-palette [data-pal],#add-palette [data-rel],#add-palette [data-ptool]'); if (!b) return; if (wl && !['wall', 'guide'].includes(b.dataset.pal)) wlEnd(); if (tl && b.dataset.rel) tlEnd(); }, true);
 loadLibraryFromStorage(); loadCommonLayers(); libBaseReset();
-appState.activeItemId = appState.library[0].id; appState.activeSubStepId = appState.library[0].assemblySteps[0].id;
+if (!restoreOpen()) { appState.activeItemId = appState.library[0].id; appState.activeSubStepId = appState.library[0].assemblySteps[0].id; }
 { const lc = localStorage.getItem('work_item_lib_collapsed'); if (lc === '1' || (lc === null && window.innerWidth < 1200)) document.getElementById('library-drawer').classList.add('collapsed'); }
 if (window.innerWidth < 760) document.getElementById('sidebar').classList.add('collapsed');
-renderAll(true); animate();
+renderAll(true); animate(); { const a = document.querySelector('#lib-list .lib-card.active'), l = a && a.closest('#lib-list'); if (a && l) l.scrollTop = Math.max(0, a.offsetTop - l.offsetTop - 60); }
 if (skippedStorageCount > 0) showToast(`載入本機資料時跳過 ${skippedStorageCount} 筆格式損毀的工項${backedUpStorage ? '（原始資料已另存備份）' : ''}`, 'warning');
 else if (skippedStorageCount === -1) showToast('本機儲存資料損毀，已恢復預設範例庫', 'error');
 </script>
