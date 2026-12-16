@@ -937,6 +937,26 @@ body:has(.dropdown-menu.open) #right-inspector{z-index:26!important}
 body.kb-open #right-inspector{position:fixed;top:calc(var(--vt,0px) + 8px);bottom:calc(var(--kb,0px) + 8px);right:8px;width:min(300px,calc(100vw - 16px));z-index:70}body.kb-open .edit-body{z-index:65}body.kb-open .insp-actions{position:static;margin-top:4px;box-shadow:none}
 @media (max-width:480px){.cmdk-trigger{flex-shrink:0;padding:0 9px}.cmdk-trigger kbd{display:none}.save-status{flex-shrink:0}.save-status:not(.pending):not(.error) #save-status-text{display:none}}
 @media (min-width:1025px){.item-name-input{flex:0 1 auto;min-width:72px}.item-cat-select{flex:0 1 auto;min-width:78px;text-overflow:ellipsis}.mode-switch,.header-right{flex-shrink:0}}
+@supports (height:100dvh){body{height:100dvh}}
+@media (max-width:760px){.app-body{position:relative}#library-drawer{position:absolute;right:0;top:0;bottom:0;z-index:66;width:min(300px,86vw);box-shadow:var(--sh-3);transition:none}#library-drawer.collapsed{box-shadow:none}#library-drawer>*{min-width:min(300px,86vw)}}
+body.phone-ui header{padding:6px 10px;gap:4px 6px;justify-content:flex-start}body.phone-ui .header-left{display:none}body.phone-ui .header-right{display:contents}
+body.phone-ui .mode-switch{order:1;margin-right:auto}body.phone-ui .mode-btn{padding:6px 11px}body.phone-ui .mode-btn svg{display:none}
+body.phone-ui #btn-undo{order:2}body.phone-ui #btn-redo{order:3}body.phone-ui header .dropdown{order:4}body.phone-ui #btn-toggle-lib{order:5}
+body.phone-ui #btn-file-menu{font-size:0;gap:0;padding:0;width:36px;height:34px;justify-content:center}body.phone-ui #btn-file-menu svg:last-child{display:none}body.phone-ui #btn-toggle-lib{padding:0;width:36px;height:34px;justify-content:center}body.phone-ui #btn-toggle-lib span{display:none}
+body.phone-ui .item-meta-inline{order:6;flex:1 1 0;padding:0;min-width:0}body.phone-ui .item-name-input{min-width:0;padding:6px 8px}body.phone-ui .item-cat-select{flex:0 1 auto;min-width:78px;max-width:120px;text-overflow:ellipsis}body.phone-ui .save-status{order:7}body.phone-ui .cmdk-trigger{order:8}
+body.phone-ui header::after{content:"";order:5;flex:0 0 100%;height:0}
+body.phone-ui #edit-canvas-wrap{margin:0 6px}body.phone-ui #edit-workspace>.sub-toolbar{padding-left:8px;padding-right:8px}body.phone-ui .sub-toolbar>.dock[data-dock=top]:empty{display:none}
+body.phone-ui .dock[data-dock=bottom]{min-width:0;flex-wrap:nowrap;padding:6px 6px 0}
+body.phone-ui #add-palette.docked{flex:1 1 auto!important;min-width:0;max-width:100%;grid-auto-columns:max-content;gap:2px;padding:3px 5px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;padding-right:20px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),rgba(0,0,0,.15));mask-image:linear-gradient(90deg,#000 calc(100% - 26px),rgba(0,0,0,.15))}body.phone-ui #add-palette::-webkit-scrollbar{display:none}
+body.phone-ui #add-palette button{width:auto;min-width:50px;height:46px;padding:0 5px;scroll-snap-align:none}body.phone-ui #add-palette .bar-grip,body.phone-ui #view-bar .bar-grip{display:none}
+body.phone-ui #view-bar{left:8px!important;right:auto!important;top:auto!important;bottom:8px!important;padding:3px;gap:0}body.phone-ui #view-bar button{height:36px;width:34px}
+body.phone-ui #axis-gizmo{right:8px;bottom:8px;padding:2px 4px 4px}body.phone-ui #axis-gizmo svg{width:58px;height:58px}body.phone-ui #axis-gizmo .ax-leg{display:none}
+body.phone-ui #mode-chip{bottom:58px!important;left:8px!important;max-width:calc(100% - 96px)}body.phone-ui #mode-chip kbd{display:none}body.phone-ui #edit-hint-wrap{bottom:58px;left:8px}
+body.phone-ui #edit-pills{left:8px;max-width:calc(100% - 16px)}body.phone-ui .cam-mode-pill{left:8px}body.phone-ui #edit-dims-hud{right:8px!important;max-width:calc(100% - 100px)}
+body.phone-ui #substep-timeline{padding:0 8px;height:66px}
+body.phone-ui #sk-win .sk-head{flex-wrap:wrap;gap:6px 8px;padding:8px 10px}body.phone-ui #sk-win .sk-head>b{flex:1;order:1}body.phone-ui #sk-win .sk-x{order:2}body.phone-ui #sk-win .sk-tools{order:3;flex:1 1 100%;overflow-x:auto;scrollbar-width:none}body.phone-ui #sk-win .sk-tools button{flex:none;white-space:nowrap;height:34px}body.phone-ui #sk-win .sk-hint{order:4;flex:1 1 100%;font-size:11.5px}
+body.phone-ui #sk-win .sk-body{flex-direction:column}body.phone-ui #sk-win .sk-side{width:auto;height:42%;border-left:none;border-top:1px solid rgba(24,24,32,.12);box-shadow:0 -6px 18px rgba(24,24,32,.06)}
+@media (min-height:561px){body.phone-ui:not(.kb-open) #right-inspector{left:8px;right:8px;width:auto;top:auto;bottom:130px;height:min(38%,260px);flex-flow:row wrap;align-content:flex-start;gap:8px 10px}body.phone-ui:not(.kb-open) #right-inspector>*{flex:1 1 100%;min-width:0}body.phone-ui:not(.kb-open) #right-inspector>.field:has(#insp-name),body.phone-ui:not(.kb-open) #right-inspector>.field:has(#insp-name)+.field{flex:1 1 40%}body.phone-ui .insp-actions{position:static;margin-top:4px;box-shadow:none;border-top:1px solid var(--border)}}
 @media (pointer:coarse){.sub-chip-ops .btn{min-width:40px;min-height:40px}.s3-dots{min-width:40px;min-height:40px;justify-content:center}.s3-tabs button{min-height:42px}#s3-put .row-card .btn{min-height:36px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -5364,7 +5384,8 @@ for (const side of ['top', 'left', 'right', 'bottom']) { const d = document.crea
 dockArea.append(DOCKS.left, editCanvasWrap, DOCKS.right, DOCKS.bottom);
 { const tb = document.querySelector('#edit-workspace > .sub-toolbar'); tb.insertBefore(DOCKS.top, tb.children[1] || null); }
 const barLoad = () => { try { return JSON.parse(localStorage.getItem(BAR_KEY) || '{}'); } catch { return {}; } };
-function barSaveAll() { const s = barLoad(); for (const [k, b] of Object.entries(BARS)) { const side = b.el.parentElement?.dataset?.dock; if (side) s[k] = { dock: side, i: [...b.el.parentElement.children].indexOf(b.el) }; else if (b.el.style.left) s[k] = [parseFloat(b.el.style.left), parseFloat(b.el.style.top)]; else delete s[k]; } localStorage.setItem(BAR_KEY, JSON.stringify(s)); }
+const PHONE_MQ = matchMedia('(max-width:600px)'); // 直式手機：工具列與視角列的位置固定，不用也不改電腦上存的位置
+function barSaveAll() { const s = barLoad(); for (const [k, b] of Object.entries(BARS)) { if (PHONE_MQ.matches && k !== 'gizmo') continue; const side = b.el.parentElement?.dataset?.dock; if (side) s[k] = { dock: side, i: [...b.el.parentElement.children].indexOf(b.el) }; else if (b.el.style.left) s[k] = [parseFloat(b.el.style.left), parseFloat(b.el.style.top)]; else delete s[k]; } localStorage.setItem(BAR_KEY, JSON.stringify(s)); }
 function barDraggable(el, key, opt = {}) {
   const grip = document.createElement('div'); grip.className = 'bar-grip'; grip.title = opt.dockable === false ? '拖曳移動（雙擊回到原位）' : '拖曳移動；拖到畫面邊緣會停靠固定（雙擊回到預設位置）'; grip.innerHTML = '<b></b>'; el.prepend(grip);
   const clearPos = () => ['left', 'top', 'right', 'bottom'].forEach(k => el.style.removeProperty(k));
@@ -5372,7 +5393,7 @@ function barDraggable(el, key, opt = {}) {
   const floatAt = (x, y) => { if (el.parentElement !== editCanvasWrap) editCanvasWrap.appendChild(el); el.classList.remove('docked', 'bar-h', 'bar-v'); if (x == null) { clearPos(); el.classList.remove('tip-left'); el._onPlace?.(); } else place(x, y); };
   const dockTo = (side, before) => { clearPos(); DOCKS[side].insertBefore(el, before && before.parentElement === DOCKS[side] ? before : null); el.classList.add('docked'); el.classList.toggle('bar-h', side === 'top' || side === 'bottom'); el.classList.toggle('bar-v', side === 'left' || side === 'right'); el.classList.toggle('tip-left', side === 'right'); el._onPlace?.(); };
   const reset = () => { if (opt.def) dockTo(opt.def); else floatAt(null); };
-  const b = BARS[key] = { el, apply() { const s = barLoad()[key]; if (!s) reset(); else if (s.dock && DOCKS[s.dock] && opt.dockable !== false) dockTo(s.dock); else if (Array.isArray(s)) floatAt(s[0], s[1]); else reset(); } };
+  const b = BARS[key] = { el, dockTo, floatAt, apply() { const s = barLoad()[key]; if (!s) reset(); else if (s.dock && DOCKS[s.dock] && opt.dockable !== false) dockTo(s.dock); else if (Array.isArray(s)) floatAt(s[0], s[1]); else reset(); } };
   const near = (e) => { if (opt.dockable === false) return null; const r = dockArea.getBoundingClientRect(), d = { left: e.clientX - r.left, right: r.right - e.clientX, top: e.clientY - r.top, bottom: r.bottom - e.clientY }; let best = null; for (const k of Object.keys(d)) { const sz = k === 'left' || k === 'right' ? DOCKS[k].offsetWidth : DOCKS[k].offsetHeight; if (d[k] > (k === 'top' ? -70 : -20) && d[k] < (k === 'top' ? 26 : Math.max(40, sz + 10)) && (!best || d[k] < d[best])) best = k; } return best; };
   let drag = null;
   const hot = (side) => { Object.values(DOCKS).forEach(d => d.classList.toggle('dock-hot', d.dataset.dock === side)); };
@@ -5395,7 +5416,8 @@ palette._onPlace = () => {
   f.style.setProperty('left', x + 'px', 'important'); f.style.setProperty('top', y + 'px', 'important');
 };
 barDraggable(viewBar, 'view', { def: 'top' }); barDraggable(palette, 'palette', { def: 'left' }); axisGz.style.pointerEvents = 'auto'; barDraggable(axisGz, 'gizmo', { dockable: false });
-{ const s = barLoad(); Object.keys(BARS).sort((a, b) => (s[a]?.i ?? 0) - (s[b]?.i ?? 0)).forEach(k => BARS[k].apply()); }
+function barApplyAll() { const s = barLoad(); Object.keys(BARS).sort((a, b) => (s[a]?.i ?? 0) - (s[b]?.i ?? 0)).forEach(k => BARS[k].apply()); if (PHONE_MQ.matches) { BARS.view.floatAt(null); BARS.palette.dockTo('bottom'); } }
+barApplyAll();
 new ResizeObserver(() => palette._onPlace()).observe(editCanvasWrap);
 
 /* ── 61. 拆步驟：先做出完成品，再把料分配到各個子步驟 ── */
@@ -6631,9 +6653,16 @@ const isHalfField = (el) => !!el && el.tagName === 'INPUT' && (el.dataset.numFie
 function halfFix(el) { const v = halfNum(el.value); if (v === el.value) return false; const a = el.selectionStart, b = el.selectionEnd; el.value = v; try { el.setSelectionRange(a, b); } catch {} fieldStepped = el; return true; } // 字數不變，游標留在原位；fieldStepped 讓離開欄位時一定會套用
 window.addEventListener('input', (e) => { if (!e.isComposing && isHalfField(e.target)) halfFix(e.target); }, true); // 選字途中不能改內容，等選完（compositionend）
 window.addEventListener('compositionend', (e) => { const el = e.target; if (isHalfField(el) && halfFix(el)) el.dispatchEvent(new Event('input', { bubbles: true })); }, true);
+
+/* ── 100. 直式手機：寬度留給畫布。工具列橫放在畫布下面、左右滑；視角列浮在畫布左下角；工項庫蓋在畫布上而不是把它推窄 ── */
+{ const sync = () => { const on = PHONE_MQ.matches; if (document.body.classList.contains('phone-ui') === on && sync.ran) return; sync.ran = true; document.body.classList.toggle('phone-ui', on); barApplyAll(); if (on) document.getElementById('library-drawer').classList.add('collapsed'); window.dispatchEvent(new Event('resize')); };
+  sync(); PHONE_MQ.addEventListener('change', sync);
+  const lib = document.getElementById('library-drawer');
+  document.getElementById('lib-list').addEventListener('click', (e) => { if (innerWidth <= 760 && e.target.closest('.lib-card') && !e.target.closest('button,input,select')) lib.classList.add('collapsed'); });
+}
 loadLibraryFromStorage(); loadCommonLayers(); libBaseReset();
 if (!restoreOpen()) { appState.activeItemId = appState.library[0].id; appState.activeSubStepId = appState.library[0].assemblySteps[0].id; }
-{ const lc = localStorage.getItem('work_item_lib_collapsed'); if (lc === '1' || (lc === null && window.innerWidth < 1200)) document.getElementById('library-drawer').classList.add('collapsed'); }
+{ const lc = localStorage.getItem('work_item_lib_collapsed'); if (lc === '1' || window.innerWidth <= 760 || (lc === null && window.innerWidth < 1200)) document.getElementById('library-drawer').classList.add('collapsed'); }
 if (window.innerWidth < 760) document.getElementById('sidebar').classList.add('collapsed');
 renderAll(true); animate(); { const a = document.querySelector('#lib-list .lib-card.active'), l = a && a.closest('#lib-list'); if (a && l) l.scrollTop = Math.max(0, a.offsetTop - l.offsetTop - 60); }
 if (skippedStorageCount > 0) showToast(`載入本機資料時跳過 ${skippedStorageCount} 筆格式損毀的工項${backedUpStorage ? '（原始資料已另存備份）' : ''}`, 'warning');
