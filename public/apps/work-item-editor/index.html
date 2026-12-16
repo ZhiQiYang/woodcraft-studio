@@ -1003,6 +1003,8 @@ body.land-ui .fa-open #flow-act{left:auto;top:8px;width:184px;flex-direction:col
 body.phone-ui:not(.sheet-on):not(:has(.mode-banner.visible)) #edit-canvas-wrap #edit-dims-hud{top:12px!important;left:auto!important;right:8px!important}
 /* 手機橫放 */
 body.land-ui #dwg-win .dw-head strong{display:none}
+#big-canvas-viewport{touch-action:none}body.phone-ui{touch-action:pan-x pan-y}body.phone-ui.viewer-mode #header-work-category{display:none}body.phone-ui:not(.viewer-mode):has(#library-drawer:not(.collapsed)) #flow-act{visibility:hidden}
+@supports (-webkit-touch-callout:none){body.phone-ui :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){font-size:16px!important}}
 body.land-ui{--lw:min(330px,46vw)}
 body.land-ui header{flex-wrap:nowrap;height:48px!important;min-height:0!important;padding:2px 8px!important;gap:4px}body.land-ui header::after,body.land-ui .cmdk-trigger,body.land-ui #btn-tutorial,body.land-ui #lib-rail{display:none!important}body.land-ui .mode-switch{margin-right:auto;flex:none}body.land-ui .item-name-input{max-width:260px}
 body.land-ui:has(#mode-edit.active) header :is(.item-meta-inline,.save-status){display:none}
@@ -1989,7 +1991,7 @@ document.getElementById('minimap-hdr').addEventListener('pointerdown', (e) => {
   window.addEventListener('pointermove', onM); window.addEventListener('pointerup', onU);
 });
 
-function updateActiveFlowCardVisuals() { flowNodes.forEach(n => { const a = n.key === appState.activeFlowCardKey; n.el.classList.toggle('vp-active', a); n.controls.enableZoom = a; const t = n.viewportEl.querySelector('.viewport-tag'); if (t) t.textContent = a ? '3D 已啟用 (滾輪縮放模型)' : '點擊啟用滾輪縮放 (或按 Ctrl)'; }); }
+function updateActiveFlowCardVisuals() { flowNodes.forEach(n => { const a = n.key === appState.activeFlowCardKey; n.el.classList.toggle('vp-active', a); n.controls.enableZoom = a; const t = n.viewportEl.querySelector('.viewport-tag'); if (t) t.textContent = document.body.classList.contains('touch-ui') ? '單指轉動模型，兩指縮放流程圖' : a ? '3D 已啟用 (滾輪縮放模型)' : '點擊啟用滾輪縮放 (或按 Ctrl)'; }); }
 function updateTourProgressUI() { const p = document.getElementById('tour-progress'), tot = flowNodes.length; p.textContent = (appState.tourIndex >= 0 && appState.tourIndex < tot) ? `第 ${appState.tourIndex + 1} / ${tot} 步` : `共 ${tot} 步`; }
 function destroyFlowNodes() { flowNodes.forEach(n => { n.controls.dispose(); disposeObjectTree(n.scene); n.scene.clear(); }); flowNodes = []; flowGroupsStage.innerHTML = ''; flowLabelsStage.innerHTML = ''; flowNodesStage.innerHTML = ''; flowEdgesGroup.innerHTML = ''; }
 
@@ -2034,17 +2036,19 @@ function buildBigCanvasFlowchart(shouldFit = true) {
     headerEl.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
       e.stopPropagation(); bringToFront(); targetTransform = null; appState.activeFlowCardKey = null; updateActiveFlowCardVisuals();
-      const sx = e.clientX, sy = e.clientY, ox = item.nodePositions[def.key].x, oy = item.nodePositions[def.key].y; let moved = false;
+      const sx = e.clientX, sy = e.clientY, ox = item.nodePositions[def.key].x, oy = item.nodePositions[def.key].y, slop = e.pointerType === 'touch' ? 10 : 3; let moved = false;
       const onM = (ev) => {
-        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 3) moved = true;
+        if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) <= slop) return; moved = true;
         item.nodePositions[def.key].x = Math.round(ox + (ev.clientX - sx) / viewTransform.scale);
         item.nodePositions[def.key].y = Math.round(oy + (ev.clientY - sy) / viewTransform.scale);
         snapCardPos(item.nodePositions[def.key], card);
         card.style.left = `${item.nodePositions[def.key].x}px`; card.style.top = `${item.nodePositions[def.key].y}px`;
         updatePhaseGroupBoxes(); updateFlowEdges(); syncMinimapCollapseState(); renderMinimap();
       };
-      const onU = () => { window.removeEventListener('pointermove', onM); window.removeEventListener('pointerup', onU); clearCardGuides(); if (moved) { item.manualLayout = true; saveLibraryToStorage(); } };
-      window.addEventListener('pointermove', onM); window.addEventListener('pointerup', onU);
+      const off = () => { window.removeEventListener('pointermove', onM); window.removeEventListener('pointerup', onU); window.removeEventListener('pointercancel', back); clearCardGuides(); flowDragCancel = null; };
+      const onU = () => { off(); if (moved) { item.manualLayout = true; saveLibraryToStorage(); } };
+      const back = () => { off(); if (!moved) return; item.nodePositions[def.key].x = ox; item.nodePositions[def.key].y = oy; card.style.left = `${ox}px`; card.style.top = `${oy}px`; updatePhaseGroupBoxes(); updateFlowEdges(); syncMinimapCollapseState(); renderMinimap(); };
+      window.addEventListener('pointermove', onM); window.addEventListener('pointerup', onU); window.addEventListener('pointercancel', back); flowDragCancel = back;
     });
     card.querySelector('.btn-focus-node').addEventListener('click', () => { stopTour(); bringToFront(); appState.tourIndex = index; updateTourProgressUI(); focusNode(nodeObj, true); });
     card.querySelector('.btn-edit-node').addEventListener('click', () => { stopTour(); appState.viewMode = 'edit'; appState.editStep = def.editStep; cutAct = def.cutStepId || null; if (def.subId) appState.activeSubStepId = def.subId; appState.selectedObjs = []; renderAll(true); });
@@ -2072,6 +2076,7 @@ function updateFlowEdges() {
   }
 }
 
+var flowDragCancel = null;
 let isPanning = false, panStart = { x: 0, y: 0, origX: 0, origY: 0 };
 bigViewport.addEventListener('pointerdown', (e) => {
   if (e.target.closest('.flow-card') || e.target.closest('#flow-minimap') || e.target.closest('.phase-group-hdr') || e.target.closest('.hud-hint-wrap')) return;
@@ -3664,7 +3669,7 @@ function setViewer(on) {
   if (on && appState.viewMode !== 'overview') document.getElementById('mode-overview').click();
   document.body.classList.toggle('viewer-mode', on); closeCtxMenu(); closeAllDropdowns(); if (on) { fxPanel.classList.add('open'); stopTour(); } else fxPanel.classList.remove('open');
   document.querySelectorAll('header input').forEach(i => { i.readOnly = on; i.tabIndex = on ? -1 : 0; }); document.querySelectorAll('header select').forEach(i => { i.tabIndex = on ? -1 : 0; }); syncFxPanel(); if (history.replaceState) history.replaceState(null, '', on ? '#view' : location.pathname + location.search);
-  setTimeout(() => { appState.userManualView = false; fitAllNodes(true); }, 60); if (on) showToast('檢視模式：只能瀏覽，不會改到內容。按 Esc 離開');
+  setTimeout(() => { appState.userManualView = false; fitAllNodes(true); }, 60); if (on) showToast('檢視模式：只能瀏覽，不會改到內容。' + (document.body.classList.contains('phone-ui') ? '點右上角「進入編輯」離開' : '按 Esc 離開'));
 }
 document.getElementById('btn-exit-viewer').onclick = () => setViewer(false);
 if (location.hash === '#view') window.addEventListener('load', () => setTimeout(() => setViewer(true), 300));
@@ -6956,6 +6961,26 @@ var flowPick = null;
   bar.addEventListener('click', (e) => { const b = e.target.closest('[data-fa]'), n = node(); if (!b || !n) return; n.el.querySelector('.btn-' + b.dataset.fa)?.click(); });
   const _b = buildBigCanvasFlowchart; buildBigCanvasFlowchart = function (...a) { const r = _b(...a); draw(); return r; };
   PHONE_MQ.addEventListener('change', () => { draw(); syncMinimapCollapseState(); });
+}
+
+/* ── 104. 總覽：兩指縮放並移動流程圖（卡片上、空白處都一樣）。第二指一按下，就取消第一指正在做的事；全部放開前不再轉模型、拖卡片 ── */
+{ const pts = new Map(); let on = false, last = null;
+  const mid = () => { const [a, b] = [...pts.values()]; return b ? { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) } : { x: a[0], y: a[1], d: 0 }; };
+  bigViewport.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return; if (e.isPrimary) { pts.clear(); on = false; }
+    if (e.target.closest('#flow-minimap,#flow-act')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size < 2) return;
+    e.stopImmediatePropagation(); e.preventDefault(); if (pts.size === 2) last = mid(); if (on) return; on = true;
+    flowDragCancel?.(); if (liftCard) { liftCard.classList.remove('is-lifted'); liftReleasing = liftCard; liftCard = null; }
+    isPanning = false; bigViewport.classList.remove('panning'); panFling.vx = panFling.vy = 0; targetTransform = null; stopTour(); appState.activeFlowCardKey = null; updateActiveFlowCardVisuals();
+  }, true);
+  window.addEventListener('pointermove', (e) => {
+    if (!on || !pts.has(e.pointerId)) return; e.stopImmediatePropagation(); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const m = mid(), r = bigViewport.getBoundingClientRect(); appState.userManualView = true; viewTransform.x += m.x - last.x; viewTransform.y += m.y - last.y;
+    zoomBigCanvasAt(last.d > 20 && m.d > 20 ? m.d / last.d : 1, m.x - r.left, m.y - r.top, true); last = m;
+  }, true);
+  const end = (e) => { if (!pts.delete(e.pointerId)) return; if (!pts.size) on = false; else if (on) last = mid(); };
+  window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true);
+  ['gesturestart', 'gesturechange'].forEach(t => bigViewport.addEventListener(t, (e) => e.preventDefault(), { passive: false })); // iPhone 的整頁縮放
 }
 
 /* ── 101. 直式手機：會一邊看畫布一邊操作的面板一律從底部升起，畫布縮到面板上方，兩者不重疊。選到料時先只顯示一小條，要改數字再展開 ── */
