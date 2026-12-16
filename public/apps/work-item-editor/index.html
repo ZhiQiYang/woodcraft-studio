@@ -956,7 +956,23 @@ body.phone-ui #edit-pills{left:8px;max-width:calc(100% - 16px)}body.phone-ui .ca
 body.phone-ui #substep-timeline{padding:0 8px;height:66px}
 body.phone-ui #sk-win .sk-head{flex-wrap:wrap;gap:6px 8px;padding:8px 10px}body.phone-ui #sk-win .sk-head>b{flex:1;order:1}body.phone-ui #sk-win .sk-x{order:2}body.phone-ui #sk-win .sk-tools{order:3;flex:1 1 100%;overflow-x:auto;scrollbar-width:none}body.phone-ui #sk-win .sk-tools button{flex:none;white-space:nowrap;height:34px}body.phone-ui #sk-win .sk-hint{order:4;flex:1 1 100%;font-size:11.5px}
 body.phone-ui #sk-win .sk-body{flex-direction:column}body.phone-ui #sk-win .sk-side{width:auto;height:42%;border-left:none;border-top:1px solid rgba(24,24,32,.12);box-shadow:0 -6px 18px rgba(24,24,32,.06)}
-@media (min-height:561px){body.phone-ui:not(.kb-open) #right-inspector{left:8px;right:8px;width:auto;top:auto;bottom:130px;height:min(38%,260px);flex-flow:row wrap;align-content:flex-start;gap:8px 10px}body.phone-ui:not(.kb-open) #right-inspector>*{flex:1 1 100%;min-width:0}body.phone-ui:not(.kb-open) #right-inspector>.field:has(#insp-name),body.phone-ui:not(.kb-open) #right-inspector>.field:has(#insp-name)+.field{flex:1 1 40%}body.phone-ui .insp-actions{position:static;margin-top:4px;box-shadow:none;border-top:1px solid var(--border)}}
+body.phone-ui .as-sheet:not(#_){position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:auto!important;max-width:none!important;height:auto!important;max-height:44vh!important;max-height:44dvh!important;margin:0!important;overflow:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0!important;box-shadow:0 -8px 28px rgba(24,24,32,.16)!important;z-index:66!important;animation:none!important;transform:none!important;backdrop-filter:none;background:#fff}
+body.phone-ui #dwg-win.as-sheet{height:42vh!important;height:42dvh!important}body.phone-ui #dwg-win.caling.as-sheet{height:60vh!important;height:60dvh!important;max-height:60vh!important;max-height:60dvh!important}
+body.phone-ui.sheet-on .edit-viewport-col{padding-bottom:var(--sheet-h,0px)}body.phone-ui.sheet-on #substep-timeline,body.phone-ui.sheet-on .dock[data-dock=bottom]{display:none!important}
+body.phone-ui .sheet-wait{visibility:hidden!important;pointer-events:none!important}
+.kb-only{font-style:normal}body.phone-ui .kb-only{display:none}body.phone-ui .mode-banner{top:10px;bottom:auto;left:8px;right:auto;transform:none;max-width:calc(100% - 16px);padding:7px 13px;line-height:1.4;animation:none;pointer-events:none}body.phone-ui:has(.mode-banner.visible) #edit-pills,body.phone-ui:has(.mode-banner.visible) .cam-mode-pill{display:none!important}body.phone-ui:has(.mode-banner.visible) #edit-canvas-wrap #edit-dims-hud{top:52px!important}body.phone-ui #mode-chip{pointer-events:auto;cursor:pointer}body.phone-ui #mode-chip::after{content:'\2715';margin-left:8px;font-size:12px;opacity:.85}
+body.phone-ui #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 48px);width:max-content;max-width:calc(100vw - 20px)}body.phone-ui.kb-open #toast{top:calc(var(--vt,0px) + 6px)}
+body.phone-ui .as-sheet:not(#dwg-win){overflow-x:hidden!important}body.phone-ui.sheet-on .cam-mode-pill{display:none!important}body.phone-ui.sheet-on:has(#modal-dialog.as-sheet,#note-editor.as-sheet,#pal-fly.as-sheet,#split-panel.as-sheet,#tile-panel.as-sheet,#right-inspector.as-sheet) #edit-pills{display:none!important}body.phone-ui.sheet-on #edit-canvas-wrap #edit-dims-hud{top:10px!important}body.phone-ui.sheet-on:has(#guide-panel.as-sheet,#site-panel.as-sheet,#check-panel.as-sheet,#dwg-win.as-sheet) #edit-canvas-wrap #edit-dims-hud{top:44px!important}body.phone-ui.sheet-on #edit-pills{top:10px!important}
+body.phone-ui #modal-dialog.as-sheet{display:flex;flex-direction:column}body.phone-ui #modal-dialog.as-sheet .modal-header{padding:12px 14px 2px 18px;flex:none;font-size:15px}body.phone-ui #modal-dialog.as-sheet .modal-body{padding:6px 18px 10px;gap:8px;overflow:auto;min-height:0}body.phone-ui #modal-dialog.as-sheet .modal-footer{padding:8px 18px 12px;flex:none;border-top:1px solid var(--border)}
+.insp-peek{display:none}body.phone-ui .insp-peek{display:flex;gap:4px;align-items:center;flex:1 1 100%;min-width:0}body.phone-ui #right-inspector>.card-title{display:none}
+.insp-peek button{flex:none;width:38px;height:38px;border:none;border-radius:10px;background:transparent;color:var(--text);display:grid;place-items:center;font:inherit}.insp-peek [data-ip=del]{color:var(--danger)}
+.insp-peek .ip-main{flex:1 1 auto;width:auto;min-width:0;display:flex;align-items:center;gap:8px;padding:0 4px 0 10px;text-align:left}.ip-main b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.ip-main span{flex:none;color:var(--text-secondary)}.ip-main em{flex:none;margin-left:auto;font-style:normal;font-weight:650;font-size:12px;background:var(--sunken-2);border-radius:8px;padding:5px 9px}
+body.phone-ui #right-inspector.peek{position:absolute;left:14px;right:88px;width:auto;top:auto;bottom:182px;height:auto;padding:3px;border-radius:14px;overflow:hidden}body.phone-ui #right-inspector.peek>:not(.insp-peek){display:none!important}
+body.phone-ui #right-inspector.as-sheet{flex-flow:row wrap;align-content:flex-start;gap:8px 10px;padding:8px 14px 0}body.phone-ui #right-inspector.as-sheet>*{flex:1 1 100%;min-width:0}body.phone-ui #right-inspector.as-sheet>.field:has(#insp-name),body.phone-ui #right-inspector.as-sheet>.field:has(#insp-name)+.field{flex:1 1 40%}body.phone-ui #right-inspector.as-sheet>.insp-peek{position:sticky;top:-8px;z-index:2;background:#fff;margin:-8px -8px 0;padding:6px 0 2px;flex-basis:calc(100% + 16px)}
+body.phone-ui .insp-actions{position:static;margin-top:4px;box-shadow:none;border-top:1px solid var(--border)}
+body.phone-ui #mode-chip[data-kind=select]{display:none!important}
+body.phone-ui #edit-pills,body.phone-ui #view-bar,body.phone-ui .cam-mode-pill,body.phone-ui #right-inspector.peek{transition:opacity .15s}body.phone-ui.cv-touch #edit-pills,body.phone-ui.cv-touch #view-bar,body.phone-ui.cv-touch .cam-mode-pill,body.phone-ui.cv-touch #right-inspector.peek{opacity:.1;pointer-events:none}
+body.phone-ui.kb-open{padding-top:var(--vt,0px)}body.phone-ui.kb-open header,body.phone-ui.kb-open #edit-workspace>.sub-toolbar{display:none}body.phone-ui.kb-open .as-sheet:not(#_){bottom:var(--kb,0px)!important;max-height:190px!important}body.phone-ui.kb-open.sheet-on .edit-viewport-col{padding-bottom:calc(var(--sheet-h,0px) + var(--kb,0px))}body.phone-ui.kb-open .edit-body{z-index:auto}body.phone-ui.kb-open #edit-pills,body.phone-ui.kb-open #view-bar,body.phone-ui.kb-open .cam-mode-pill{display:none!important}
 @media (pointer:coarse){.sub-chip-ops .btn{min-width:40px;min-height:40px}.s3-dots{min-width:40px;min-height:40px;justify-content:center}.s3-tabs button{min-height:42px}#s3-put .row-card .btn{min-height:36px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -4717,10 +4733,10 @@ function palFlyRender() {
   const cuts = item.cutRequests.filter(c => c.rawId === raw.id);
   palFly.innerHTML = `<div class="left-head"><strong>放一支角材</strong><span class="row-sub"></span><button type="button" class="left-x" data-pf="close" aria-label="關閉">×</button></div>${item.rawMaterials.length > 1 ? `<select class="input" id="pal-raw" aria-label="原料">${item.rawMaterials.map(r => `<option value="${esc(r.id)}" ${r.id === raw.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>` : ''}
     <div class="pal-chips"><button type="button" class="pal-chip" data-pf="len" data-len="${raw.length}"><span class="left-sw" style="background:${sanitizeColor(raw.color, '#d4a373')}"></span>${raw.length}<small>整支不裁</small></button>${cuts.filter(c => c.targetLength !== raw.length).map(c => { const rem = c.qty - cutPlaced(item, c.id); return `<button type="button" class="pal-chip" data-pf="len" data-len="${c.targetLength}"><span class="left-sw" style="background:${sanitizeColor(c.color, '#e09f3e')}"></span>${c.targetLength}<small>${c.name ? esc(c.name) + ' · ' : ''}${rem > 0 ? `剩 ${rem}` : '再裁一支'}</small></button>`; }).join('')}</div>
-    <div class="take-line"><input class="input num" id="pal-len" type="number" min="10" step="1" placeholder="不填＝整支 ${raw.length}mm" value="" aria-label="長度" /><button type="button" class="btn btn-sm btn-primary" data-pf="go">放置</button></div><div class="row-sub" style="line-height:1.5;">點長度，或輸入其他長度（不填就是整支）。角材會跟著游標，點一下放下，R 轉 90°，Esc 取消。</div>`;
+    <div class="take-line"><input class="input num" id="pal-len" type="number" min="10" step="1" placeholder="不填＝整支 ${raw.length}mm" value="" aria-label="長度" /><button type="button" class="btn btn-sm btn-primary" data-pf="go">放置</button></div><div class="row-sub" style="line-height:1.5;">點長度，或輸入其他長度（不填就是整支）。<i class="kb-only">角材會跟著游標，點一下放下，R 轉 90°，Esc 取消。</i></div>`;
 }
 function palTake(v) { const rawId = palFly.querySelector('#pal-raw')?.value; if (String(v ?? '').trim() === '') { const it = getCurrentItem(), rw = it.rawMaterials.find(r => r.id === rawId) || it.rawMaterials[0]; if (rw) v = rw.length; } if (takeLengthOk(v, rawId)) { palFlyOpen = false; palFlyRender(); } }
-palette.addEventListener('click', (e) => { if (!e.target.closest('[data-pal="free"]')) { if (palFlyOpen) { palFlyOpen = false; palFlyRender(); } return; } if (relMode) { relMode = null; relSync(); } palFlyOpen = !palFlyOpen; palFlyRender(); if (palFlyOpen) setTimeout(() => palFly.querySelector('#pal-len')?.focus(), 40); });
+palette.addEventListener('click', (e) => { if (!e.target.closest('[data-pal="free"]')) { if (palFlyOpen) { palFlyOpen = false; palFlyRender(); } return; } if (relMode) { relMode = null; relSync(); } palFlyOpen = !palFlyOpen; palFlyRender(); if (palFlyOpen && !PHONE_MQ.matches) setTimeout(() => palFly.querySelector('#pal-len')?.focus(), 40); }); // 手機不自動對焦，免得鍵盤跳出來蓋住畫布
 palFly.addEventListener('click', (e) => { const b = e.target.closest('[data-pf]'); if (!b) return; if (b.dataset.pf === 'close') { palFlyOpen = false; palFlyRender(); } else if (b.dataset.pf === 'len') palTake(b.dataset.len); else if (b.dataset.pf === 'go') palTake(palFly.querySelector('#pal-len').value); });
 palFly.addEventListener('change', (e) => { if (e.target.id === 'pal-raw') palFlyRender(); });
 palFly.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'pal-len') { e.preventDefault(); palTake(e.target.value); } else if (e.key === 'Escape') { palFlyOpen = false; palFlyRender(); } e.stopPropagation(); });
@@ -5409,7 +5425,7 @@ function barDraggable(el, key, opt = {}) {
 }
 palette._onPlace = () => {
   const away = palette.classList.contains('docked') || !!palette.style.left; editCanvasWrap.classList.toggle('pal-away', away);
-  const f = document.getElementById('pal-fly'); if (!f) return; ['left', 'top', 'right'].forEach(k => f.style.removeProperty(k)); if (!away) return;
+  const f = document.getElementById('pal-fly'); if (!f) return; ['left', 'top', 'right'].forEach(k => f.style.removeProperty(k)); if (!away || PHONE_MQ.matches) return;
   const r = palette.getBoundingClientRect(), w = editCanvasWrap.getBoundingClientRect(), FW = 290, side = palette.parentElement?.dataset?.dock;
   let x = side === 'top' || side === 'bottom' ? r.left - w.left : r.right - w.left + 8; if (x + FW > w.width) x = side ? w.width - FW - 8 : r.left - w.left - FW - 2;
   x = Math.max(8, Math.min(w.width - FW - 8, x)); const y = side === 'bottom' ? Math.max(8, w.height - 340) : Math.max(8, Math.min(w.height - 330, r.top - w.top));
@@ -6640,11 +6656,11 @@ const partRawTag = (item, p) => rawTag(item, item.cutRequests.find(c => c.id ===
   sb.addEventListener('click', (e) => { const b = e.target.closest('[data-action]'); if (!b) return; const a = b.dataset.action; if (a === 'spawn-part' || a === 'spawn-common-layer' || (a === 'pick-obj' && !e.shiftKey)) hide(); });
   sb.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('obj-row') && !e.shiftKey) hide(); });
   const insp = document.getElementById('right-inspector'), vv = window.visualViewport;
-  const field = () => { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && insp.contains(a) ? a : null; };
+  const field = () => { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.closest('#right-inspector,.as-sheet') ? a : null; };
   const keep = () => { const a = field(); if (a) requestAnimationFrame(() => a.scrollIntoView({ block: 'center' })); };
   /* 螢幕鍵盤只縮小可視範圍、不會觸發矮畫面的樣式，所以自己算鍵盤佔多高 */
   const kb = () => { const gap = vv && vv.scale < 1.05 ? innerHeight - vv.height - vv.offsetTop : 0, on = gap > 120 && !!field(), st = document.documentElement.style; if (on) { st.setProperty('--kb', Math.round(gap) + 'px'); st.setProperty('--vt', Math.round(vv.offsetTop) + 'px'); } if (document.body.classList.contains('kb-open') !== on) { document.body.classList.toggle('kb-open', on); if (on) keep(); } };
-  vv?.addEventListener('resize', () => { kb(); if (document.body.classList.contains('kb-open')) keep(); }); vv?.addEventListener('scroll', kb); window.addEventListener('resize', () => { if (innerHeight <= 560 || matchMedia('(pointer:coarse)').matches) keep(); }); insp.addEventListener('focusin', kb); insp.addEventListener('focusout', () => setTimeout(kb, 0));
+  vv?.addEventListener('resize', () => { kb(); if (document.body.classList.contains('kb-open')) keep(); }); vv?.addEventListener('scroll', kb); window.addEventListener('resize', () => { if (innerHeight <= 560 || matchMedia('(pointer:coarse)').matches) keep(); }); document.addEventListener('focusin', kb); document.addEventListener('focusout', () => setTimeout(kb, 0));
 }
 
 /* ── 99. 全形數字：注音全形打的「３０」「１２００＋３３」直接當半形用（限數字欄位，名稱不動） ── */
@@ -6659,6 +6675,40 @@ window.addEventListener('compositionend', (e) => { const el = e.target; if (isHa
   sync(); PHONE_MQ.addEventListener('change', sync);
   const lib = document.getElementById('library-drawer');
   document.getElementById('lib-list').addEventListener('click', (e) => { if (innerWidth <= 760 && e.target.closest('.lib-card') && !e.target.closest('button,input,select')) lib.classList.add('collapsed'); });
+}
+
+/* ── 101. 直式手機：會一邊看畫布一邊操作的面板一律從底部升起，畫布縮到面板上方，兩者不重疊。選到料時先只顯示一小條，要改數字再展開 ── */
+var inspOpen = false;
+{ const insp = document.getElementById('right-inspector'), root = document.documentElement, col = document.querySelector('.edit-viewport-col');
+  const seen = (e) => !!e && getComputedStyle(e).display !== 'none';
+  const list = () => [modalBackdrop.classList.contains('open') && modalBackdrop.classList.contains('side-modal') ? modalDialog : null, noteEditor, splitPanel, tlPanel, palFly, inspOpen ? insp : null, guidePanel, sitePanel, checkPanel, dwgWin];
+  const all = [modalDialog, noteEditor, splitPanel, tlPanel, palFly, insp, guidePanel, sitePanel, checkPanel, dwgWin]; let cur = null, curH = -1;
+  const sync = () => {
+    const on = PHONE_MQ.matches && appState.viewMode === 'edit', act = on ? list().find(seen) || null : null;
+    all.forEach(e => { const s = e === act, w = !!act && !s && e !== modalDialog; if (e.classList.contains('as-sheet') !== s) e.classList.toggle('as-sheet', s); if (e.classList.contains('sheet-wait') !== w) e.classList.toggle('sheet-wait', w); });
+    if (document.body.classList.contains('sheet-on') !== !!act) document.body.classList.toggle('sheet-on', !!act);
+    const h = act ? act.offsetHeight : 0; if (act === cur && h === curH) return; const opened = act !== cur; cur = act; curH = h;
+    root.style.setProperty('--sheet-h', h + 'px'); updateEditCameraAspect(); if (opened && act) act.scrollTop = 0; if (act === modalDialog && document.getElementById('m-arr-axis')) arrPrevDraw(); // 畫布變小後，預覽要重新取景
+  };
+  const mo = new MutationObserver(sync); [...all, modalBackdrop].forEach(e => mo.observe(e, { attributes: true, attributeFilter: ['class', 'style'] })); mo.observe(modalDialog, { childList: true }); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  const ro = new ResizeObserver(sync); all.forEach(e => ro.observe(e)); PHONE_MQ.addEventListener('change', sync);
+  const _ri = renderRightInspector; renderRightInspector = function () {
+    _ri(); const vis = insp.classList.contains('visible'); if (!vis) inspOpen = false; insp.classList.toggle('peek', vis && !inspOpen); if (!vis) { sync(); return; }
+    const item = getCurrentItem(), n = appState.selectedObjs.length, d = n === 1 ? getObjectData(item, appState.selectedObjs[0]) : null, name = n > 1 ? `已選 ${n} 個物件` : d ? (d.name || d.label || '固定點') : '', len = d && appState.selectedObjs[0].kind === 'wood' && !name.includes(String(d.length)) ? `${d.length}mm` : '';
+    insp.insertAdjacentHTML('afterbegin', `<div class="insp-peek"><button type="button" class="ip-main" data-ip="more" aria-expanded="${inspOpen}"><b>${esc(name)}</b>${len ? `<span class="num">${len}</span>` : ''}<em>${inspOpen ? '收起' : '改尺寸'}</em></button><button type="button" data-ip="del" aria-label="從畫布移除">${ic('trash')}</button><button type="button" data-ip="close" aria-label="取消選取">${ic('close')}</button></div>`); sync();
+  };
+  insp.addEventListener('click', (e) => { const b = e.target.closest('[data-ip]'); if (!b) return; if (b.dataset.ip === 'more') { inspOpen = !inspOpen; renderRightInspector(); } else if (b.dataset.ip === 'del') deleteSelectedObjects(); else document.getElementById('btn-close-insp')?.click(); });
+  /* 手指在畫布上拖的時候，浮在畫布上的按鈕先淡掉 */
+  let st = null; const end = () => { st = null; document.body.classList.remove('cv-touch'); };
+  editCanvasWrap.addEventListener('pointerdown', (e) => { if (PHONE_MQ.matches && e.target.tagName === 'CANVAS') st = [e.clientX, e.clientY]; }, true);
+  window.addEventListener('pointermove', (e) => { if (st && Math.hypot(e.clientX - st[0], e.clientY - st[1]) > 6) document.body.classList.add('cv-touch'); }, true);
+  window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true); sync();
+}
+/* 手機沒有 Esc、R 鍵也沒有滑鼠：提示裡的鍵盤說明收起來，改成點左下的工具標籤（✕）退出 */
+{ const re = /移動滑鼠定位，|\s*[｜，·]\s*(?:按 )?(?:Esc|R) ?[^｜，·<]*/g;
+  const trim = (el) => [el, ...el.querySelectorAll('span')].forEach(s => { if (s.children.length || !re.test(s.textContent)) return; re.lastIndex = 0; const t = s.textContent; s.textContent = ''; let i = 0; t.replace(re, (m, at) => { s.append(t.slice(i, at)); const k = document.createElement('i'); k.className = 'kb-only'; k.textContent = m; s.append(k); i = at + m.length; return m; }); s.append(t.slice(i)); });
+  document.querySelectorAll('.mode-banner').forEach(b => { trim(b); new MutationObserver(() => { re.lastIndex = 0; trim(b); }).observe(b, { childList: true }); });
+  modeChip.addEventListener('click', () => { if (PHONE_MQ.matches) palette.querySelector('[data-pal="select"]')?.click(); });
 }
 loadLibraryFromStorage(); loadCommonLayers(); libBaseReset();
 if (!restoreOpen()) { appState.activeItemId = appState.library[0].id; appState.activeSubStepId = appState.library[0].assemblySteps[0].id; }
