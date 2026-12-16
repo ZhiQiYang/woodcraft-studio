@@ -936,6 +936,7 @@ body:has(.dropdown-menu.open) #right-inspector{z-index:26!important}
 @supports (-webkit-touch-callout:none){#right-inspector .input{font-size:16px;padding-left:6px;padding-right:4px}} /* iPhone 點到 16px 以下的欄位會自動放大整頁 */
 body.kb-open #right-inspector{position:fixed;top:calc(var(--vt,0px) + 8px);bottom:calc(var(--kb,0px) + 8px);right:8px;width:min(300px,calc(100vw - 16px));z-index:70}body.kb-open .edit-body{z-index:65}body.kb-open .insp-actions{position:static;margin-top:4px;box-shadow:none}
 @media (max-width:480px){.cmdk-trigger{flex-shrink:0;padding:0 9px}.cmdk-trigger kbd{display:none}.save-status{flex-shrink:0}.save-status:not(.pending):not(.error) #save-status-text{display:none}}
+@media (min-width:1025px){.item-name-input{flex:0 1 auto;min-width:72px}.item-cat-select{flex:0 1 auto;min-width:78px;text-overflow:ellipsis}.mode-switch,.header-right{flex-shrink:0}}
 @media (pointer:coarse){.sub-chip-ops .btn{min-width:40px;min-height:40px}.s3-dots{min-width:40px;min-height:40px;justify-content:center}.s3-tabs button{min-height:42px}#s3-put .row-card .btn{min-height:36px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -1055,6 +1056,35 @@ body.kb-open #right-inspector{position:fixed;top:calc(var(--vt,0px) + 8px);botto
 <div id="modal-backdrop"><div class="modal-dialog" id="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title-text"></div></div>
 <div id="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toast-msg"></span></div>
 <div id="print-bom-sheet"></div>
+
+<script>
+/* 98. 啟動檢查：沒有 3D 或程式沒啟動成功時，整頁說清楚原因，不要留下一個按了沒反應的畫面 */
+(function () {
+  var KEY = 'work_item_editor_library_v4', shown = false;
+  function raw() { try { var s = localStorage.getItem(KEY); return s && s.length > 4 ? s : ''; } catch (e) { return ''; } }
+  function pack() { var s = raw(); try { return JSON.stringify({ type: 'work_item_library_backup', version: 4, exportedAt: new Date().toISOString(), items: JSON.parse(s) }, null, 2); } catch (e) { return s; } }
+  function el(tag, css, text) { var d = document.createElement(tag); d.style.cssText = css; if (text) d.textContent = text; return d; }
+  function show(title, body, steps, detail) {
+    if (shown) return; shown = true;
+    var bg = el('div', 'position:fixed;inset:0;z-index:99999;background:#f4f3f0;overflow:auto;display:flex;padding:24px 16px;box-sizing:border-box;cursor:auto;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:#1c1e22');
+    bg.id = 'boot-fail'; bg.setAttribute('role', 'alertdialog'); bg.setAttribute('aria-labelledby', 'boot-fail-title');
+    var box = el('div', 'margin:auto;max-width:520px;width:100%;background:#fff;border-radius:18px;padding:26px 24px;box-sizing:border-box;box-shadow:0 10px 40px rgba(0,0,0,.12);line-height:1.7;font-size:15px');
+    var h = el('h1', 'font-size:20px;line-height:1.4;margin:0 0 10px;font-weight:650', title); h.id = 'boot-fail-title'; box.appendChild(h);
+    box.appendChild(el('p', 'margin:0 0 12px', body));
+    var ol = el('ol', 'margin:0 0 14px;padding-left:22px'); steps.forEach(function (t) { ol.appendChild(el('li', 'margin:0 0 6px', t)); }); box.appendChild(ol);
+    if (detail) box.appendChild(el('p', 'margin:0 0 14px;padding:8px 10px;background:#f4f3f0;border-radius:8px;font-size:12px;color:#5c5f66;word-break:break-word', '錯誤訊息：' + detail));
+    var row = el('div', 'display:flex;gap:10px;flex-wrap:wrap'), btn = 'font:inherit;font-weight:600;border:none;border-radius:10px;padding:10px 18px;cursor:pointer;';
+    var r = el('button', btn + 'background:#1c1e22;color:#fff', '重新載入'); r.type = 'button'; r.onclick = function () { location.reload(); }; row.appendChild(r);
+    if (raw()) { var b = el('button', btn + 'background:#eceae5;color:#1c1e22', '下載工項庫備份'); b.type = 'button'; b.onclick = function () { var a = document.createElement('a'), u = URL.createObjectURL(new Blob([pack()], { type: 'application/json' })); a.href = u; a.download = '工項庫備份_' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 2000); }; row.appendChild(b); }
+    box.appendChild(row); bg.appendChild(box); document.body.appendChild(bg); r.focus();
+  }
+  function has3d() { try { var c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'); if (!g) return false; var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return true; } catch (e) { return false; } }
+  function no3d() { show('這個瀏覽器沒有開啟 3D 顯示', '工項編輯器要有 3D 顯示才能用。存在這個瀏覽器裡的工項不受影響。可以照下面的方法處理：', ['Chrome 或 Edge：到「設定 → 系統」，打開「可用時使用圖形加速」（舊版叫「硬體加速」），再把瀏覽器整個關掉重開。', '用遠端桌面連線時：改在那台電腦前面直接開，或換一台電腦。', '公司電腦不能改設定時：換另一個瀏覽器，或用手機開同一個網址。']); }
+  if (!has3d()) { no3d(); return; }
+  function failed(msg) { setTimeout(function () { if (window.__booted) return; if (/webgl/i.test(msg)) no3d(); else show('工項編輯器沒有啟動成功', '畫面上的按鈕現在都不會有反應。存在這個瀏覽器裡的工項不受影響。請試試：', ['確認網路正常，再按「重新載入」。3D 元件要從 cdn.jsdelivr.net 下載，公司網路或擋廣告外掛可能擋住它。', '瀏覽器太舊時，更新到最新版，或換 Chrome、Edge、Safari。', '還是不行，請把下面的錯誤訊息截圖回報。'], msg); }, 800); }
+  window.addEventListener('error', function (e) { if (window.__booted) return; var t = e.target; if (t && t.tagName === 'SCRIPT') failed('3D 元件下載失敗'); else if (e.message) failed(String(e.message).slice(0, 200)); }, true);
+})();
+</script>
 
 <script type="module">
 import * as THREE from 'three';
@@ -2831,6 +2861,7 @@ document.addEventListener('focusin', (e) => {
   requestAnimationFrame(() => { if (document.activeElement === el) el.select(); });
 });
 function evalNumField(el) {
+  const hv = halfNum(el.value).trim().replace(/^(-?\d{1,3}(?:,\d{3})+)(\.\d+)?$/, (m, a, b) => a.replace(/,/g, '') + (b || '')); if (hv !== el.value) el.value = hv; // 全形轉半形；1,200 這種千分位也認得
   const raw = el.value.trim().replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/^=/, '');
   if (!raw || /^-?\d*\.?\d+$/.test(raw) || !/^[\d\s.+\-*/()]+$/.test(raw)) return;
   try { const v = Function(`"use strict";return (${raw})`)(); if (Number.isFinite(v)) { const r = Math.round(v * 100) / 100; el.value = String(r); showToast(`${raw.replace(/\*/g, '×').replace(/\//g, '÷')} = ${r}`); } } catch {}
@@ -6593,6 +6624,13 @@ const partRawTag = (item, p) => rawTag(item, item.cutRequests.find(c => c.id ===
   const kb = () => { const gap = vv && vv.scale < 1.05 ? innerHeight - vv.height - vv.offsetTop : 0, on = gap > 120 && !!field(), st = document.documentElement.style; if (on) { st.setProperty('--kb', Math.round(gap) + 'px'); st.setProperty('--vt', Math.round(vv.offsetTop) + 'px'); } if (document.body.classList.contains('kb-open') !== on) { document.body.classList.toggle('kb-open', on); if (on) keep(); } };
   vv?.addEventListener('resize', () => { kb(); if (document.body.classList.contains('kb-open')) keep(); }); vv?.addEventListener('scroll', kb); window.addEventListener('resize', () => { if (innerHeight <= 560 || matchMedia('(pointer:coarse)').matches) keep(); }); insp.addEventListener('focusin', kb); insp.addEventListener('focusout', () => setTimeout(kb, 0));
 }
+
+/* ── 99. 全形數字：注音全形打的「３０」「１２００＋３３」直接當半形用（限數字欄位，名稱不動） ── */
+const halfNum = (s) => s.replace(/[０-９＋－＊／（）．，＝]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[−–—]/g, '-').replace(/。/g, '.').replace(/　/g, ' ');
+const isHalfField = (el) => !!el && el.tagName === 'INPUT' && (el.dataset.numField === '1' || el.inputMode === 'decimal' || el.id === 'm-fg-m');
+function halfFix(el) { const v = halfNum(el.value); if (v === el.value) return false; const a = el.selectionStart, b = el.selectionEnd; el.value = v; try { el.setSelectionRange(a, b); } catch {} fieldStepped = el; return true; } // 字數不變，游標留在原位；fieldStepped 讓離開欄位時一定會套用
+window.addEventListener('input', (e) => { if (!e.isComposing && isHalfField(e.target)) halfFix(e.target); }, true); // 選字途中不能改內容，等選完（compositionend）
+window.addEventListener('compositionend', (e) => { const el = e.target; if (isHalfField(el) && halfFix(el)) el.dispatchEvent(new Event('input', { bubbles: true })); }, true);
 loadLibraryFromStorage(); loadCommonLayers(); libBaseReset();
 if (!restoreOpen()) { appState.activeItemId = appState.library[0].id; appState.activeSubStepId = appState.library[0].assemblySteps[0].id; }
 { const lc = localStorage.getItem('work_item_lib_collapsed'); if (lc === '1' || (lc === null && window.innerWidth < 1200)) document.getElementById('library-drawer').classList.add('collapsed'); }
@@ -6600,6 +6638,7 @@ if (window.innerWidth < 760) document.getElementById('sidebar').classList.add('c
 renderAll(true); animate(); { const a = document.querySelector('#lib-list .lib-card.active'), l = a && a.closest('#lib-list'); if (a && l) l.scrollTop = Math.max(0, a.offsetTop - l.offsetTop - 60); }
 if (skippedStorageCount > 0) showToast(`載入本機資料時跳過 ${skippedStorageCount} 筆格式損毀的工項${backedUpStorage ? '（原始資料已另存備份）' : ''}`, 'warning');
 else if (skippedStorageCount === -1) showToast('本機儲存資料損毀，已恢復預設範例庫', 'error');
+window.__booted = true; document.getElementById('boot-fail')?.remove(); // 走到這裡代表啟動成功；網路慢時先跳出來的提示也收掉
 </script>
 </body>
 </html>
