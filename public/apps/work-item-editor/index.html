@@ -5307,9 +5307,9 @@ async function dwgShow() {
   sel.value = d ? d.id : ''; sel.disabled = !list.length; const k = d ? list.indexOf(d) : -1;
   dwgWin.querySelector('[data-dw=prev]').disabled = k <= 0; dwgWin.querySelector('[data-dw=next]').disabled = k < 0 || k >= list.length - 1; dwgWin.querySelector('[data-dw=more]').disabled = !d;
   ['out', 'in', 'fit'].forEach(a => { dwgWin.querySelector(`[data-dw=${a}]`).disabled = !d; }); dwgNote();
-  if (!d) { dwgEl('dw-zoom').textContent = ''; return dwgEmpty(`<b>還沒有圖面</b><span>放進平面圖、立面圖，就可以一邊看圖一邊做。<br>PDF 可以挑要用的頁，也可以用 JPG、PNG 圖片。</span><button type="button" class="btn btn-sm btn-primary" data-dw="add">加入圖面</button><small>圖面存在這台裝置的瀏覽器裡；匯出的工項檔不含圖面。</small>`); }
+  if (!d) { dwgEl('dw-zoom').textContent = ''; return dwgEmpty(`<b>還沒有圖面</b><span>放進平面圖、立面圖，就可以一邊看圖一邊做。<br>PDF 可以挑要用的頁，也可以用 JPG、PNG 圖片。</span><button type="button" class="btn btn-sm btn-primary" data-dw="add">加入圖面</button><small>圖面存在這台裝置的瀏覽器裡；要交給別人，用「檔案 → 匯出目前工項 JSON」選「連圖面一起」。</small>`); }
   const u = await dwgUrl(d.id); if (dwgCur !== d.id) return;
-  if (!u) { dwgEl('dw-zoom').textContent = ''; ['out', 'in', 'fit'].forEach(a => { dwgWin.querySelector(`[data-dw=${a}]`).disabled = true; }); return dwgEmpty(`<b>這張圖的檔案不在這台裝置上</b><span>「${esc(d.name)}」只留下名稱。圖面存在各自裝置的瀏覽器裡，匯出的工項檔不含圖面，換裝置或清過瀏覽器資料就要重新放一次。${d.pin ? '貼在 3D 的底圖也要補上圖檔才會出現。' : ''}</span><button type="button" class="btn btn-sm btn-primary" data-dw="refill">重新選檔</button>`); }
+  if (!u) { dwgEl('dw-zoom').textContent = ''; ['out', 'in', 'fit'].forEach(a => { dwgWin.querySelector(`[data-dw=${a}]`).disabled = true; }); return dwgEmpty(`<b>這張圖的檔案不在這台裝置上</b><span>「${esc(d.name)}」只留下名稱。圖面存在各自裝置的瀏覽器裡；工項庫備份不含圖檔，要連圖一起帶走，請用「檔案 → 匯出目前工項 JSON」選「連圖面一起」。換裝置或清過瀏覽器資料、又沒有連圖匯出時，就要重新放一次。${d.pin ? '貼在 3D 的底圖也要補上圖檔才會出現。' : ''}</span><button type="button" class="btn btn-sm btn-primary" data-dw="refill">重新選檔</button>`); }
   const img = dwgEl('dw-img'); if (img.dataset.id !== d.id) { img.dataset.id = d.id; img.src = u; } dwgEmpty(''); dwgLayout();
   // 記的寬高和實際圖檔不一樣時（補過檔又復原、照片有轉向），以實際圖檔為準，才不會被拉扁
   try { await img.decode(); } catch {} if (dwgCur === d.id && img.dataset.id === d.id && img.naturalWidth && (img.naturalWidth !== d.w || img.naturalHeight !== d.h)) { d.w = img.naturalWidth; d.h = img.naturalHeight; dwgLayout(); }
