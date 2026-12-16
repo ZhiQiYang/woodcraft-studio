@@ -962,7 +962,7 @@ body.phone-ui.sheet-on .edit-viewport-col{padding-bottom:var(--sheet-h,0px)}body
 body.phone-ui .sheet-wait{visibility:hidden!important;pointer-events:none!important}
 .kb-only{font-style:normal}body.phone-ui .kb-only{display:none}body.phone-ui .mode-banner{top:10px;bottom:auto;left:8px;right:auto;transform:none;max-width:calc(100% - 16px);padding:7px 13px;line-height:1.4;animation:none;pointer-events:none}body.phone-ui:has(.mode-banner.visible) #edit-pills,body.phone-ui:has(.mode-banner.visible) .cam-mode-pill{display:none!important}body.phone-ui:has(.mode-banner.visible) #edit-canvas-wrap #edit-dims-hud{top:52px!important}body.phone-ui #mode-chip{pointer-events:auto;cursor:pointer}body.phone-ui #mode-chip::after{content:'\2715';margin-left:8px;font-size:12px;opacity:.85}
 body.phone-ui #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 48px);width:max-content;max-width:calc(100vw - 20px)}body.phone-ui.kb-open #toast{top:calc(var(--vt,0px) + 6px)}
-body.phone-ui .as-sheet:not(#dwg-win){overflow-x:hidden!important}body.phone-ui.sheet-on .cam-mode-pill{display:none!important}body.phone-ui.sheet-on:has(#modal-dialog.as-sheet,#note-editor.as-sheet,#pal-fly.as-sheet,#split-panel.as-sheet,#tile-panel.as-sheet,#right-inspector.as-sheet) #edit-pills{display:none!important}body.phone-ui.sheet-on #edit-canvas-wrap #edit-dims-hud{top:10px!important}body.phone-ui.sheet-on:has(#guide-panel.as-sheet,#site-panel.as-sheet,#check-panel.as-sheet,#dwg-win.as-sheet) #edit-canvas-wrap #edit-dims-hud{top:44px!important}body.phone-ui.sheet-on #edit-pills{top:10px!important}
+body.phone-ui .as-sheet:not(#dwg-win){overflow-x:hidden!important}body.phone-ui.sheet-on .cam-mode-pill{display:none!important}body.phone-ui.sheet-on:has(#modal-dialog.as-sheet,#note-editor.as-sheet,#pal-fly.as-sheet,#split-panel.as-sheet,#tile-panel.as-sheet,#right-inspector.as-sheet) #edit-pills{display:none!important}body.phone-ui.sheet-on #edit-canvas-wrap #edit-dims-hud{top:10px!important}body.phone-ui.sheet-on:has(#guide-panel.as-sheet,#site-panel.as-sheet,#check-panel.as-sheet,#dwg-win.as-sheet) #edit-canvas-wrap #edit-dims-hud{top:64px!important}body.phone-ui.sheet-on #edit-pills{top:10px!important}
 body.phone-ui #modal-dialog.as-sheet{display:flex;flex-direction:column}body.phone-ui #modal-dialog.as-sheet .modal-header{padding:12px 14px 2px 18px;flex:none;font-size:15px}body.phone-ui #modal-dialog.as-sheet .modal-body{padding:6px 18px 10px;gap:8px;overflow:auto;min-height:0}body.phone-ui #modal-dialog.as-sheet .modal-footer{padding:8px 18px 12px;flex:none;border-top:1px solid var(--border)}
 .insp-peek{display:none}body.phone-ui .insp-peek{display:flex;gap:4px;align-items:center;flex:1 1 100%;min-width:0}body.phone-ui #right-inspector>.card-title{display:none}
 .insp-peek button{flex:none;width:38px;height:38px;border:none;border-radius:10px;background:transparent;color:var(--text);display:grid;place-items:center;font:inherit}.insp-peek [data-ip=del]{color:var(--danger)}
@@ -977,7 +977,7 @@ body.phone-ui.kb-open{padding-top:var(--vt,0px)}body.phone-ui.kb-open header,bod
 .touch-only{display:none;font-style:normal}body.phone-ui.touch-ui .touch-only{display:inline}
 #touch-bar,#touch-grip,#dw-loupe,#add-palette [data-pal="multi"]{display:none}body.touch-ui #add-palette [data-pal="multi"]{display:flex}
 #touch-bar.open{display:flex;flex-direction:column;gap:8px;position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:18;width:min(430px,calc(100% - 24px));padding:10px 12px;background:#fff;border-radius:16px;box-shadow:var(--sh-3);font-size:13.5px}
-body.phone-ui.tb-on #edit-pills{display:none!important}@media (max-height:700px){body.phone-ui.tb-on #view-bar{display:none!important}}@media (max-height:520px){body.touch-ui:not(.phone-ui) #touch-bar.open:has(.tb-foot){position:fixed;left:auto;right:8px;top:8px;bottom:8px;transform:none;width:320px;overflow-y:auto;z-index:60;justify-content:center}body.touch-ui.tb-on:not(.phone-ui) #edit-canvas-wrap:has(.tb-foot){margin-right:310px}body.touch-ui.tb-on:not(.phone-ui) :is(#sidebar,#add-palette,#substep-timeline,#edit-pills,#axis-gizmo,#library-drawer,.library-drawer){display:none!important}}body.phone-ui #touch-bar.open.as-sheet{display:flex!important;transform:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+body.phone-ui.tb-on #edit-pills{display:none!important}@media (max-height:700px){body.phone-ui.tb-on #view-bar{display:none!important}}body.phone-ui #touch-bar.open.as-sheet{display:flex!important;transform:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
 #touch-bar button{min-height:44px;border:none;border-radius:11px;background:var(--surface-2,#f1f2f4);color:var(--text);font:inherit;font-weight:650;padding:0 10px;white-space:nowrap}#touch-bar button:disabled{opacity:.35}#touch-bar button.pri{background:var(--text);color:#fff}
 .tb-msg{font-weight:650;line-height:1.4;min-height:19px;padding:0 2px}.tb-one{display:flex;align-items:center;gap:10px}.tb-one span{flex:1}#touch-bar .tb-one button{padding:0 16px}
 .tb-seg{display:flex;gap:6px}#touch-bar .tb-seg button{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;color:var(--tc,var(--text))}#touch-bar .tb-seg button.on{background:var(--tc,var(--text));color:#fff}
@@ -991,6 +991,35 @@ body.touch-ui .sub-chip{touch-action:pan-x;user-select:none;-webkit-user-select:
 #sk-cv{touch-action:none}#sk-touch{display:flex;align-items:center;gap:7px;flex:1 1 100%;order:4;height:46px;min-width:0}#sk-touch span{flex:1;min-width:0;line-height:1.35;color:var(--text-secondary)}#sk-touch em{font-style:normal;color:var(--text-secondary)}#sk-touch button{flex:none;height:44px;padding:0 12px;border:none;border-radius:10px;background:var(--surface-2,#f1f2f4);color:var(--text);font:inherit;font-weight:650;white-space:nowrap}#sk-touch button.pri{background:var(--text);color:#fff}#sk-touch button.del{background:var(--danger);color:#fff}#sk-touch label{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-weight:600;white-space:nowrap}#sk-touch input{flex:1;width:40px;min-width:0;height:44px;border:1px solid rgba(24,24,32,.18);border-radius:10px;font:inherit;font-size:16px;font-weight:700;text-align:center;padding:0 4px}
 body.touch-ui #sk-win .sk-head{flex-wrap:wrap}body.touch-ui #sk-win .sk-hint{display:none}body.touch-ui #sk-win .sk-x{width:44px;height:44px}body.touch-ui #sk-win .sk-tools button{height:44px}
 #dw-loupe{position:fixed;width:138px;height:138px;border-radius:50%;border:3px solid #fff;box-shadow:0 6px 22px rgba(24,24,32,.4);z-index:4100;pointer-events:none}body.touch-ui #dwg-win .dw-cal button{min-height:44px;padding:0 14px}
+/* 103 拖步驟提示、總覽操作列 */
+.sub-chip.dragging[data-drop-hint]::after{display:none!important}
+#tl-tip{position:fixed;z-index:90;transform:translate(-50%,-100%);display:none;background:var(--accent);color:#fff;font-size:13px;font-weight:650;padding:7px 13px;border-radius:99px;white-space:nowrap;box-shadow:0 4px 14px -2px rgba(24,24,32,.4);pointer-events:none}#tl-tip.on{display:block}#tl-tip.bad{background:#b42318}
+#flow-act{display:none}body.phone-ui .flow-card-actions{display:none!important}body.phone-ui .flow-card.fa-on{outline:5px solid var(--accent);outline-offset:3px}
+body.phone-ui .fa-open #flow-act{display:flex;align-items:center;gap:8px;position:absolute;left:8px;right:8px;bottom:8px;z-index:9000;padding:8px 8px 8px 14px;background:#fff;border-radius:16px;box-shadow:var(--sh-3)}.is-touring #flow-act{display:none!important}
+#flow-act span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}#flow-act small{font-size:11px;font-weight:650;color:var(--text-secondary)}#flow-act b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#flow-act button{flex:none;height:46px;min-width:62px;padding:0 14px;border:none;border-radius:12px;background:var(--surface-2,#f1f2f4);color:var(--text);font:inherit;font-weight:650}#flow-act button.pri{background:var(--text);color:#fff}
+body.phone-ui .fa-open :is(#big-dims-hud,#big-minimap,#minimap-panel,.minimap-wrap,.hud-hint-wrap,:has(>#minimap-hdr)){visibility:hidden!important}
+body.land-ui .fa-open #flow-act{left:auto;top:8px;width:184px;flex-direction:column;align-items:stretch;justify-content:center;padding:12px}body.land-ui #flow-act span{flex:0 1 auto;margin-bottom:4px}body.land-ui #flow-act b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+body.phone-ui:not(.sheet-on):not(:has(.mode-banner.visible)) #edit-canvas-wrap #edit-dims-hud{top:12px!important;left:auto!important;right:8px!important}
+/* 手機橫放 */
+body.land-ui #dwg-win .dw-head strong{display:none}
+body.land-ui{--lw:min(330px,46vw)}
+body.land-ui header{flex-wrap:nowrap;height:48px!important;min-height:0!important;padding:2px 8px!important;gap:4px}body.land-ui header::after,body.land-ui .cmdk-trigger,body.land-ui #btn-tutorial,body.land-ui #lib-rail{display:none!important}body.land-ui .mode-switch{margin-right:auto;flex:none}body.land-ui .item-name-input{max-width:260px}
+body.land-ui:has(#mode-edit.active) header :is(.item-meta-inline,.save-status){display:none}
+body.land-ui .app-body{position:relative}body.land-ui #edit-workspace>.sub-toolbar{position:fixed;top:0;left:172px;right:176px;height:48px;min-height:0;padding:0;margin:0;flex-wrap:nowrap!important;background:none;border:none;box-shadow:none;z-index:61}body.land-ui #btn-toggle-sidebar{font-size:0;gap:0}
+body.land-ui #big-canvas-workspace>.sub-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;height:46px;min-height:0;padding:0 8px}body.land-ui #big-canvas-workspace>.sub-toolbar>*{flex:none;flex-wrap:nowrap}
+body.land-ui #edit-canvas-wrap{margin:0 6px 0 4px}body.land-ui #substep-timeline{height:58px;padding:0 8px}body.land-ui .timeline-track{padding-top:5px;padding-bottom:5px}
+body.land-ui .dock[data-dock=left]{min-height:0;margin:0 0 0 4px;padding:0}
+body.land-ui #add-palette.docked{flex:0 1 auto!important;display:grid;grid-auto-flow:row;grid-template-columns:56px;grid-auto-rows:max-content;grid-auto-columns:auto;height:100%;max-height:100%;max-width:none;padding:3px 3px 22px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),rgba(0,0,0,.15));mask-image:linear-gradient(#000 calc(100% - 24px),rgba(0,0,0,.15))}body.land-ui #add-palette.docked>*{grid-column:1!important;grid-row:auto!important}body.land-ui #add-palette button{width:56px;min-width:0;height:48px}
+body.land-ui aside.sidebar{position:absolute;left:0;top:0;bottom:0;z-index:64;width:min(330px,60vw)!important;box-shadow:var(--sh-3)}body.land-ui aside.sidebar.collapsed{width:0!important;box-shadow:none}
+body.land-ui #library-drawer{position:absolute;right:0;top:0;bottom:0;z-index:66;width:300px;box-shadow:var(--sh-3);transition:none}body.land-ui #library-drawer.collapsed{width:0;box-shadow:none}body.land-ui #library-drawer>*{min-width:300px}
+body.land-ui #right-inspector.peek{left:350px;right:84px;bottom:66px;top:auto;width:auto;max-width:330px;margin-left:auto}
+@media (max-width:760px){body.land-ui #right-inspector.peek{left:72px;right:auto;bottom:66px;margin-left:0;width:310px}body.land-ui:has(#right-inspector.peek.visible) #view-bar{display:none!important}}
+body.land-ui.land-ui .as-sheet:not(#_):not(#_){left:auto!important;right:0!important;top:0!important;bottom:0!important;width:var(--lw)!important;height:auto!important;max-height:none!important;border-radius:18px 0 0 18px!important;box-shadow:-8px 0 28px rgba(24,24,32,.16)!important}
+body.land-ui.sheet-on .edit-viewport-col{padding-bottom:0;padding-right:var(--lw)}body.land-ui.sheet-on .dock[data-dock=left]{display:none!important}body.land-ui.sheet-on #edit-workspace>.sub-toolbar{right:calc(var(--lw) + 6px);overflow:hidden}
+body.land-ui #touch-bar.open.as-sheet{justify-content:center}body.land-ui.tb-on #axis-gizmo{display:none!important}
+body.land-ui.land-ui.kb-open .as-sheet:not(#_):not(#_){bottom:var(--kb,0px)!important}body.land-ui.kb-open.sheet-on .edit-viewport-col{padding-bottom:var(--kb,0px)}
+body.land-ui #sk-win .sk-head{flex-wrap:nowrap;padding:4px 8px}body.land-ui #sk-win .sk-head>b{display:none}body.land-ui #sk-win .sk-tools{order:1;flex:0 1 auto}body.land-ui #sk-win #sk-touch{order:2;flex:1 1 0}body.land-ui #sk-win .sk-x{order:3}body.land-ui #sk-win .sk-body{flex-direction:row}body.land-ui #sk-win .sk-side{width:250px;height:auto;border-top:none;border-left:1px solid rgba(24,24,32,.12)}
 /* 可點範圍 */
 body.touch-ui .left-x,body.touch-ui #dwg-win .dw-ib{min-width:40px;min-height:44px;display:inline-grid;place-items:center;font-size:20px}body.touch-ui #dwg-win .dw-head select,body.touch-ui #dwg-win .dw-head .btn,body.touch-ui #dwg-win .dw-fit{min-height:44px}
 body.touch-ui #split-panel .sp-row button,body.touch-ui #split-panel .sp-row .sp-sw{min-width:40px;height:44px}body.touch-ui #split-panel .sp-row input{height:44px}body.touch-ui #split-panel .sp-head button,body.touch-ui #split-panel .sp-new,body.touch-ui #tile-panel .tp-btn button{min-height:44px}body.touch-ui #tile-panel label input:not([type=checkbox]){height:40px}
@@ -1364,8 +1393,9 @@ const selKey = (k, id) => `${k}:${id}`, isSelected = (k, id) => appState.selecte
 const historyMap = new Map(), getHistory = (id) => { if (!historyMap.has(id)) historyMap.set(id, { undo: [], redo: [] }); return historyMap.get(id); };
 function pushUndoSnapshot(label = '修改工項') { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id), snap = JSON.stringify(item), top = h.undo[h.undo.length - 1]; if (top && top.data === snap) { top.label = label; if (h.redo.length) top.prevRedo = h.redo; } else { h.undo.push({ label, data: snap, prevRedo: h.redo }); if (h.undo.length > 50) h.undo.shift(); } h.redo = []; updateUndoButtons(); }
 function dropNoopUndo(h, item) { const cur = JSON.stringify(item); while (h.undo.length && h.undo[h.undo.length - 1].data === cur) { const e = h.undo.pop(); if (!h.redo.length && e.prevRedo && e.prevRedo.length) h.redo = e.prevRedo; } }
-function performUndo() { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id); dropNoopUndo(h, item); updateUndoButtons(); if (!h.undo.length) return showToast('沒有可以復原的動作', 'warning'); const e = h.undo.pop(); h.redo.push({ label: e.label, data: JSON.stringify(item) }); appState.library[appState.library.findIndex(x => x.id === item.id)] = JSON.parse(e.data); appState.selectedObjs = []; saveLibraryToStorage(); updateUndoButtons(); showToast(`已復原：${e.label}`); renderAll(false); }
-function performRedo() { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id); if (!h.redo.length) dropNoopUndo(h, item); updateUndoButtons(); if (!h.redo.length) return; const e = h.redo.pop(); h.undo.push({ label: e.label, data: JSON.stringify(item) }); appState.library[appState.library.findIndex(x => x.id === item.id)] = JSON.parse(e.data); appState.selectedObjs = []; saveLibraryToStorage(); updateUndoButtons(); showToast(`已重做：${e.label}`); renderAll(false); }
+function keepSelection() { const it = getCurrentItem(), at = it ? it.assemblySteps.findIndex(x => x.id === appState.activeSubStepId) : -1; appState.selectedObjs = it ? appState.selectedObjs.filter(r => { const d = getObjectData(it, r), i = d ? it.assemblySteps.findIndex(x => x.id === d.stepId) : -1; return !!d && (i < 0 || at < 0 || i <= at); }) : []; }
+function performUndo() { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id); dropNoopUndo(h, item); updateUndoButtons(); if (!h.undo.length) return showToast('沒有可以復原的動作', 'warning'); const e = h.undo.pop(); h.redo.push({ label: e.label, data: JSON.stringify(item) }); appState.library[appState.library.findIndex(x => x.id === item.id)] = JSON.parse(e.data); keepSelection(); saveLibraryToStorage(); updateUndoButtons(); showToast(`已復原：${e.label}`); renderAll(false); }
+function performRedo() { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id); if (!h.redo.length) dropNoopUndo(h, item); updateUndoButtons(); if (!h.redo.length) return; const e = h.redo.pop(); h.undo.push({ label: e.label, data: JSON.stringify(item) }); appState.library[appState.library.findIndex(x => x.id === item.id)] = JSON.parse(e.data); keepSelection(); saveLibraryToStorage(); updateUndoButtons(); showToast(`已重做：${e.label}`); renderAll(false); }
 function updateUndoButtons() {
   const item = getCurrentItem(), h = item ? getHistory(item.id) : { undo: [], redo: [] }, u = document.getElementById('btn-undo'), r = document.getElementById('btn-redo');
   u.disabled = !h.undo.length; r.disabled = !h.redo.length;
@@ -1890,7 +1920,7 @@ function syncMinimapCollapseState() {
   if (!flowNodes.length) return;
   const item = getCurrentItem(), vw = bigViewport.clientWidth || 900, vh = bigViewport.clientHeight || 550; let allIn = true;
   for (const n of flowNodes) { const p = item.nodePositions[n.key]; if (!p) continue; if (p.x * viewTransform.scale + viewTransform.x < -8 || p.y * viewTransform.scale + viewTransform.y < -8 || (p.x + CARD_W) * viewTransform.scale + viewTransform.x > vw + 8 || (p.y + CARD_H) * viewTransform.scale + viewTransform.y > vh + 8) { allIn = false; break; } }
-  const col = appState.minimapUserOverride !== null ? (appState.minimapUserOverride === 'closed') : allIn;
+  const col = appState.minimapUserOverride !== null ? (appState.minimapUserOverride === 'closed') : (allIn || document.body.classList.contains('phone-ui'));
   minimapEl.classList.toggle('collapsed', col);
   const btn = document.getElementById('btn-toggle-minimap'); if (btn) btn.innerHTML = col ? ic('chevronUp') : ic('chevronDown');
   applyMinimapPosition();
@@ -2101,7 +2131,7 @@ new ResizeObserver(() => {
 
 function focusNode(nodeObj, triggerAnim = false) {
   const item = getCurrentItem(); flowNodes.forEach(n => n.el.classList.toggle('highlight', n === nodeObj));
-  const p = item.nodePositions[nodeObj.key], cw = bigViewport.clientWidth, ch = bigViewport.clientHeight, scale = Math.min(1.3, (cw * 0.62) / CARD_W, (ch * 0.72) / CARD_H);
+  const p = item.nodePositions[nodeObj.key], ph = document.body.classList.contains('phone-ui'), fa = bigViewport.classList.contains('fa-open'), ld = document.body.classList.contains('land-ui'), cw = bigViewport.clientWidth - (fa && ld ? 200 : 0), ch = bigViewport.clientHeight - (fa && !ld ? 78 : 0), scale = Math.min(1.3, (cw * (ph ? 0.94 : 0.62)) / CARD_W, (ch * (ph ? 0.96 : 0.72)) / CARD_H);
   targetTransform = { x: cw / 2 - (p.x + CARD_W / 2) * scale, y: ch / 2 - (p.y + CARD_H / 2) * scale, scale };
   if (triggerAnim && nodeObj.animateStepIds) { populateNodeObjects(nodeObj.contentGroup, item, nodeObj.renderStepKey, { animateStepIds: nodeObj.animateStepIds, dimPrev: !!appState.stepDiff, ghostPrev: !!appState.stepDiff, curIds: nodeObj.kind === 'phaseSummary' ? nodeObj.animateStepIds : null }); nodeObj.needsRender = true; }
 }
@@ -3067,6 +3097,12 @@ function commitSubMove(from, to) {
   saveLibraryToStorage(); renderAll(false);
   showToast(plan.hint ? `已移動步驟，並${plan.hint}階段` : '已移動步驟');
 }
+const tlTip = document.createElement('div'); tlTip.id = 'tl-tip'; document.body.append(tlTip);
+function tlTipShow(chip) {
+  const t = chip?.dataset.dropHint; tlTip.classList.toggle('on', !!t); if (!t) return;
+  tlTip.classList.toggle('bad', chip.dataset.dropBad === '1'); if (tlTip.textContent !== t) tlTip.textContent = t;
+  const r = chip.getBoundingClientRect(), h = tlTip.offsetWidth / 2 + 8, x = Math.max(h, Math.min(innerWidth - h, r.left + r.width / 2)); tlTip.style.left = x + 'px'; tlTip.style.top = (timelineEl.getBoundingClientRect().top - 6) + 'px';
+}
 timelineEl.addEventListener('pointerdown', (e) => {
   const chip = e.target.closest('.sub-chip'); if (!chip || e.target.closest('button') || e.button !== 0) return;
   const track = chip.closest('.timeline-track'), chips = [...track.querySelectorAll('.sub-chip')], from = chips.indexOf(chip); if (chips.length < 2) return;
@@ -3082,9 +3118,10 @@ timelineEl.addEventListener('pointerdown', (e) => {
     if (t !== to) {
       to = t;
       chips.forEach((c, i) => { if (i === from) return; const oi = i < from ? i : i - 1; c.style.transform = (i < from && oi >= to) ? `translateX(${shift}px)` : (i > from && oi < to) ? `translateX(${-shift}px)` : ''; });
-      const hint = to !== from ? planSubMove(steps, from, to).hint : '';
-      if (hint) chip.dataset.dropHint = hint; else delete chip.dataset.dropHint;
+      const plan = to !== from ? planSubMove(steps, from, to) : null, hint = !plan ? '' : !plan.ok ? '放這裡會把階段拆開，不能放' : plan.hint ? `放開會${plan.hint}階段` : '';
+      if (hint) chip.dataset.dropHint = hint; else delete chip.dataset.dropHint; chip.dataset.dropBad = plan && !plan.ok ? '1' : '';
     }
+    tlTipShow(chip);
   };
   const tick = () => {
     raf = 0; if (!dragging) return;
@@ -3099,10 +3136,10 @@ timelineEl.addEventListener('pointerdown', (e) => {
   };
   const onC = () => onU(true);
   const onU = (stop) => {
-    clearTimeout(hold); if (touch) { tlHold = false; chip.classList.remove('held'); window.removeEventListener('pointercancel', onC); }
+    tlTipShow(null); clearTimeout(hold); if (touch) { tlHold = false; chip.classList.remove('held'); window.removeEventListener('pointercancel', onC); }
     window.removeEventListener('pointermove', onM); window.removeEventListener('pointerup', onU); if (raf) cancelAnimationFrame(raf);
     if (!dragging) return;
-    dragging = false; if (stop === true) to = from; else update();
+    dragging = false; if (stop === true) to = from; else update(); tlTipShow(null);
     const swallow = (ce) => { ce.stopPropagation(); ce.preventDefault(); }; timelineEl.addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => timelineEl.removeEventListener('click', swallow, true), 60);
     tlScroll = track.scrollLeft;
     if (to !== from && to >= 0) commitSubMove(from, to);
@@ -5428,7 +5465,8 @@ for (const side of ['top', 'left', 'right', 'bottom']) { const d = document.crea
 dockArea.append(DOCKS.left, editCanvasWrap, DOCKS.right, DOCKS.bottom);
 { const tb = document.querySelector('#edit-workspace > .sub-toolbar'); tb.insertBefore(DOCKS.top, tb.children[1] || null); }
 const barLoad = () => { try { return JSON.parse(localStorage.getItem(BAR_KEY) || '{}'); } catch { return {}; } };
-const PHONE_MQ = matchMedia('(max-width:600px)'); // 直式手機：工具列與視角列的位置固定，不用也不改電腦上存的位置
+const LAND_Q = '(pointer:coarse) and (orientation:landscape) and (max-height:520px) and (max-width:960px)', LAND_MQ = matchMedia(LAND_Q); // 手機橫放：沿用手機版的操作方式，只是面板改從右邊出來
+const PHONE_MQ = matchMedia('(max-width:600px),' + LAND_Q); // 手機：工具列與視角列的位置固定，不用也不改電腦上存的位置
 function barSaveAll() { const s = barLoad(); for (const [k, b] of Object.entries(BARS)) { if (PHONE_MQ.matches && k !== 'gizmo') continue; const side = b.el.parentElement?.dataset?.dock; if (side) s[k] = { dock: side, i: [...b.el.parentElement.children].indexOf(b.el) }; else if (b.el.style.left) s[k] = [parseFloat(b.el.style.left), parseFloat(b.el.style.top)]; else delete s[k]; } localStorage.setItem(BAR_KEY, JSON.stringify(s)); }
 function barDraggable(el, key, opt = {}) {
   const grip = document.createElement('div'); grip.className = 'bar-grip'; grip.title = opt.dockable === false ? '拖曳移動（雙擊回到原位）' : '拖曳移動；拖到畫面邊緣會停靠固定（雙擊回到預設位置）'; grip.innerHTML = '<b></b>'; el.prepend(grip);
@@ -5460,7 +5498,7 @@ palette._onPlace = () => {
   f.style.setProperty('left', x + 'px', 'important'); f.style.setProperty('top', y + 'px', 'important');
 };
 barDraggable(viewBar, 'view', { def: 'top' }); barDraggable(palette, 'palette', { def: 'left' }); axisGz.style.pointerEvents = 'auto'; barDraggable(axisGz, 'gizmo', { dockable: false });
-function barApplyAll() { const s = barLoad(); Object.keys(BARS).sort((a, b) => (s[a]?.i ?? 0) - (s[b]?.i ?? 0)).forEach(k => BARS[k].apply()); if (PHONE_MQ.matches) { BARS.view.floatAt(null); BARS.palette.dockTo('bottom'); } }
+function barApplyAll() { const s = barLoad(); Object.keys(BARS).sort((a, b) => (s[a]?.i ?? 0) - (s[b]?.i ?? 0)).forEach(k => BARS[k].apply()); if (PHONE_MQ.matches) { BARS.view.floatAt(null); BARS.palette.dockTo(LAND_MQ.matches ? 'left' : 'bottom'); } }
 barApplyAll();
 new ResizeObserver(() => palette._onPlace()).observe(editCanvasWrap);
 
@@ -6640,7 +6678,7 @@ document.getElementById('sidebar').addEventListener('click', (e) => {
   const b = e.target.closest('[data-s3]'); if (!b) return; const a = b.dataset.s3;
   if (a === 'tab-put' || a === 'tab-obj') s3SetTab(a.slice(4));
   else if (a === 'desc') { s3DescOpen = !s3DescOpen; b.classList.toggle('open', s3DescOpen); b.setAttribute('aria-expanded', String(s3DescOpen)); b.title = s3DescOpen ? '收成一行' : '點一下看完整說明'; }
-  else if (a === 'free') { if (innerWidth <= 760) document.getElementById('sidebar').classList.add('collapsed'); if (!palFlyOpen) palette.querySelector('[data-pal="free"]').click(); else palFly.querySelector('#pal-len')?.focus(); }
+  else if (a === 'free') { if (innerWidth <= 760 || PHONE_MQ.matches) document.getElementById('sidebar').classList.add('collapsed'); if (!palFlyOpen) palette.querySelector('[data-pal="free"]').click(); else palFly.querySelector('#pal-len')?.focus(); }
   else if (a === 'layer-menu') { const cl = appState.commonLayers.find(x => x.id === b.dataset.id); if (cl) menuFrom(b, e, [{ label: '從清單移除', danger: true, run: () => { appState.commonLayers = appState.commonLayers.filter(x => x.id !== cl.id); saveCommonLayers(); renderSidebar(); showToast(`已從清單移除「${cl.name}」，已經放進 3D 的不受影響`); } }], cl.name); }
 });
 document.getElementById('sidebar').addEventListener('keydown', (e) => { if (e.target.getAttribute?.('role') === 'tab' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); e.stopPropagation(); s3SetTab(s3Tab === 'put' ? 'obj' : 'put', true); } });
@@ -6683,7 +6721,7 @@ function rawTag(item, c) {
 }
 const partRawTag = (item, p) => rawTag(item, item.cutRequests.find(c => c.id === p.cutReqId));
 /* ── 95. 手機與矮畫面：側欄和屬性面板不互相蓋住；正在輸入的欄位留在看得到的地方 ── */
-{ const sb = document.getElementById('sidebar'), hide = () => { if (innerWidth <= 760 && !multiOn) sb.classList.add('collapsed'); };
+{ const sb = document.getElementById('sidebar'), hide = () => { if ((innerWidth <= 760 || PHONE_MQ.matches) && !multiOn) sb.classList.add('collapsed'); };
   sb.addEventListener('click', (e) => { const b = e.target.closest('[data-action]'); if (!b) return; const a = b.dataset.action; if (a === 'spawn-part' || a === 'spawn-common-layer' || (a === 'pick-obj' && !e.shiftKey)) hide(); });
   sb.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('obj-row') && !e.shiftKey) hide(); });
   const insp = document.getElementById('right-inspector'), vv = window.visualViewport;
@@ -6702,10 +6740,10 @@ window.addEventListener('input', (e) => { if (!e.isComposing && isHalfField(e.ta
 window.addEventListener('compositionend', (e) => { const el = e.target; if (isHalfField(el) && halfFix(el)) el.dispatchEvent(new Event('input', { bubbles: true })); }, true);
 
 /* ── 100. 直式手機：寬度留給畫布。工具列橫放在畫布下面、左右滑；視角列浮在畫布左下角；工項庫蓋在畫布上而不是把它推窄 ── */
-{ const sync = () => { const on = PHONE_MQ.matches; if (document.body.classList.contains('phone-ui') === on && sync.ran) return; sync.ran = true; document.body.classList.toggle('phone-ui', on); barApplyAll(); if (on) document.getElementById('library-drawer').classList.add('collapsed'); window.dispatchEvent(new Event('resize')); };
-  sync(); PHONE_MQ.addEventListener('change', sync);
+{ const sync = () => { const on = PHONE_MQ.matches, land = LAND_MQ.matches, c = document.body.classList; if (c.contains('phone-ui') === on && c.contains('land-ui') === land && sync.ran) return; sync.ran = true; c.toggle('phone-ui', on); c.toggle('land-ui', land); barApplyAll(); if (on) document.getElementById('library-drawer').classList.add('collapsed'); window.dispatchEvent(new Event('resize')); };
+  sync(); PHONE_MQ.addEventListener('change', sync); LAND_MQ.addEventListener('change', sync);
   const lib = document.getElementById('library-drawer');
-  document.getElementById('lib-list').addEventListener('click', (e) => { if (innerWidth <= 760 && e.target.closest('.lib-card') && !e.target.closest('button,input,select')) lib.classList.add('collapsed'); });
+  document.getElementById('lib-list').addEventListener('click', (e) => { if ((innerWidth <= 760 || PHONE_MQ.matches) && e.target.closest('.lib-card') && !e.target.closest('button,input,select')) lib.classList.add('collapsed'); });
 }
 
 /* ── 102. 手指操作的容錯：放開才算點、滑動不算點；複製／拉伸／貼牆先預覽再確定；多選開關；復原按鈕；畫骨架兩指縮放；圖面校正放大鏡。滑鼠流程不變 ── */
@@ -6902,6 +6940,24 @@ skWin.addEventListener('click', (e) => { const b = e.target.closest('[data-skb]'
   const _cd = dwgCalDraw; dwgCalDraw = function () { _cd(); if (!byTouch() || !on()) return; const n = dwgCal.pts.length; dwgEl('dw-cal-t').textContent = n === 0 ? '① 按住圖面，用放大鏡對準要對到 3D 位置的點（例如牆角），放開就定點' : n === 1 ? '② 再點第二點：你知道它和 ① 的實際距離（離越遠越準）' : '拖 ①② 可以微調，對準後按「輸入距離」'; };
 }
 
+/* ── 103. 總覽：手機上點一張卡片，底下出現「聚焦／編輯」大按鈕（卡片裡的小按鈕會跟著畫布縮小，手指點不到） ── */
+var flowPick = null;
+{ const bar = document.createElement('div'); bar.id = 'flow-act'; bigViewport.append(bar);
+  const node = () => flowNodes.find(n => n.key === flowPick);
+  const draw = () => { const n = document.body.classList.contains('phone-ui') ? node() : null; if (!n) flowPick = null; flowNodes.forEach(x => x.el.classList.toggle('fa-on', x === n)); bigViewport.classList.toggle('fa-open', !!n); if (!n) { bar.innerHTML = ''; return; }
+    const t = n.el.querySelector('.flow-card-title span:last-child')?.textContent || '', b = n.el.querySelector('.step-badge')?.textContent || '';
+    bar.innerHTML = `<span><small>${esc(b)}</small><b>${esc(t)}</b></span>${n.el.querySelector('.btn-expand-phase') ? '<button type="button" data-fa="expand-phase">展開</button>' : ''}<button type="button" data-fa="focus-node">聚焦</button>${isViewer() ? '' : '<button type="button" class="pri" data-fa="edit-node">編輯</button>'}`; };
+  let st = null; const ids = new Set();
+  bigViewport.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && !document.body.classList.contains('touch-ui')) return; ids.add(e.pointerId); st = ids.size === 1 && !e.target.closest('button,#flow-act,.minimap-hdr,.minimap-body') ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), key: flowNodes.find(n => n.el.contains(e.target))?.key || null } : null; }, true);
+  window.addEventListener('pointermove', (e) => { if (st && e.pointerId === st.id && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) st = null; }, true);
+  window.addEventListener('pointerup', (e) => { ids.delete(e.pointerId); const s = st; if (!s || e.pointerId !== s.id) return; st = null; if (performance.now() - s.t > 900 || !document.body.classList.contains('phone-ui')) return; flowPick = s.key; draw(); }, true);
+  window.addEventListener('pointercancel', (e) => { ids.delete(e.pointerId); st = null; }, true);
+  bar.addEventListener('pointerdown', (e) => e.stopPropagation()); bar.addEventListener('dblclick', (e) => e.stopPropagation());
+  bar.addEventListener('click', (e) => { const b = e.target.closest('[data-fa]'), n = node(); if (!b || !n) return; n.el.querySelector('.btn-' + b.dataset.fa)?.click(); });
+  const _b = buildBigCanvasFlowchart; buildBigCanvasFlowchart = function (...a) { const r = _b(...a); draw(); return r; };
+  PHONE_MQ.addEventListener('change', () => { draw(); syncMinimapCollapseState(); });
+}
+
 /* ── 101. 直式手機：會一邊看畫布一邊操作的面板一律從底部升起，畫布縮到面板上方，兩者不重疊。選到料時先只顯示一小條，要改數字再展開 ── */
 var inspOpen = false;
 { const insp = document.getElementById('right-inspector'), root = document.documentElement, col = document.querySelector('.edit-viewport-col');
@@ -6938,7 +6994,7 @@ var inspOpen = false;
 loadLibraryFromStorage(); loadCommonLayers(); libBaseReset();
 if (!restoreOpen()) { appState.activeItemId = appState.library[0].id; appState.activeSubStepId = appState.library[0].assemblySteps[0].id; }
 { const lc = localStorage.getItem('work_item_lib_collapsed'); if (lc === '1' || window.innerWidth <= 760 || (lc === null && window.innerWidth < 1200)) document.getElementById('library-drawer').classList.add('collapsed'); }
-if (window.innerWidth < 760) document.getElementById('sidebar').classList.add('collapsed');
+if (window.innerWidth < 760 || PHONE_MQ.matches) document.getElementById('sidebar').classList.add('collapsed');
 renderAll(true); animate(); { const a = document.querySelector('#lib-list .lib-card.active'), l = a && a.closest('#lib-list'); if (a && l) l.scrollTop = Math.max(0, a.offsetTop - l.offsetTop - 60); }
 if (skippedStorageCount > 0) showToast(`載入本機資料時跳過 ${skippedStorageCount} 筆格式損毀的工項${backedUpStorage ? '（原始資料已另存備份）' : ''}`, 'warning');
 else if (skippedStorageCount === -1) showToast('本機儲存資料損毀，已恢復預設範例庫', 'error');
