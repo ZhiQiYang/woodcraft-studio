@@ -401,7 +401,7 @@ kbd{font-family:inherit;font-size:11.5px;font-weight:600;color:var(--text-muted)
 .cmdk-empty{padding:28px;text-align:center;color:var(--text-muted)}
 .cmdk-foot{display:flex;gap:16px;padding:9px 16px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-muted)}.cmdk-foot kbd{margin-right:3px}
 /* 3D 物件名稱提示與清單連動 */
-#obj-tip{position:absolute;z-index:20;pointer-events:none;background:rgba(28,29,33,.92);color:#fff;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.4;display:flex;flex-direction:column;opacity:0;transform:translateY(4px) scale(.96);transition:opacity .12s,transform .25s var(--spring);box-shadow:0 8px 20px -6px rgba(24,24,32,.5);max-width:240px;white-space:nowrap}
+#obj-tip{position:absolute;z-index:20;pointer-events:none;background:rgba(28,29,33,.92);color:#fff;padding:6px 10px;border-radius:9px;font-size:12px;line-height:1.4;display:flex;flex-direction:column;opacity:0;transform:translateY(4px) scale(.96);transition:opacity .12s,transform .25s var(--spring);box-shadow:0 8px 20px -6px rgba(24,24,32,.5);max-width:min(360px,calc(100% - 16px));white-space:normal;overflow-wrap:anywhere}
 #obj-tip.show{opacity:1;transform:none}#obj-tip strong{font-weight:600}#obj-tip span{font-size:11px;color:rgba(255,255,255,.65);font-variant-numeric:tabular-nums}
 .obj-row.hover-linked:not(.selected){background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
 /* 時間軸拖曳重排 */
@@ -3637,7 +3637,7 @@ timelineEl.addEventListener('pointerdown', (e) => {
   if (touch) { window.addEventListener('pointercancel', onC); hold = setTimeout(() => { tlHold = true; chip.classList.add('held'); try { navigator.vibrate?.(15); } catch {} }, 380); }
 });
 
-function placeTip(e) { const wr = editCanvasWrap.getBoundingClientRect(); objTip.style.left = `${Math.max(8, Math.min(wr.width - 220, e.clientX - wr.left + 16))}px`; objTip.style.top = `${e.clientY - wr.top + 18}px`; objTip.classList.add('show'); editCanvasWrap.classList.toggle('over-obj', !transformControls.dragging); }
+function placeTip(e) { const wr = editCanvasWrap.getBoundingClientRect(); objTip.style.left = `${Math.max(8, Math.min(wr.width - Math.max(220, (objTip.offsetWidth || 0) + 8), e.clientX - wr.left + 16))}px`; objTip.style.top = `${e.clientY - wr.top + 18}px`; objTip.classList.add('show'); editCanvasWrap.classList.toggle('over-obj', !transformControls.dragging); }
 
 // 10) 按住空白鍵或滑鼠中鍵：在任何位置（包含卡片上）都能平移畫布；輕點空白鍵仍是播放導覽；雙擊空白處適應全部畫面
 let spaceHeld = false, spaceDownAt = 0, spacePanned = false;
