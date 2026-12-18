@@ -512,6 +512,12 @@ body.viewer-mode .mode-switch{display:none !important}
 body.viewer-mode .toast,body.viewer-mode #toast{bottom:auto;top:64px}
 /* 尺寸標註與結構健檢 */
 #dim-banner{background:var(--text);color:#fff}
+#dim-banner{width:max-content;max-width:calc(100% - 24px)}
+#dim-banner .dim-seg{pointer-events:auto;display:inline-flex;gap:2px;padding:2px;border-radius:99px;background:rgba(255,255,255,.16);flex:none}
+#dim-banner .dim-seg button{all:unset;cursor:var(--cur-hand,pointer);padding:3px 11px;border-radius:99px;font-size:12px;font-weight:700;color:rgba(255,255,255,.78);white-space:nowrap}
+#dim-banner .dim-seg button.on{background:#fff;color:var(--text)}
+#dim-banner .dim-seg button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+
 #edit-canvas-wrap.dim-cursor canvas{cursor:var(--cur-box)}
 #check-pill{position:absolute;left:12px;top:112px;z-index:8;display:none}
 #check-pill button{border:none;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);box-shadow:var(--sh-1);border-radius:99px;font:inherit;font-size:11.5px;font-weight:550;color:var(--text-secondary);padding:5px 11px;cursor:var(--cur-hand);transition:background .15s,color .15s}
@@ -1461,7 +1467,7 @@ function validateWorkItem(raw) {
   repairRefs(rawMaterials, cutRequests, assemblyItems, repairs);
   const exPh = new Set(assemblySteps.map(s => s.phase).filter(Boolean));
   const collapsedPhases = Array.isArray(raw.collapsedPhases) ? [...new Set(raw.collapsedPhases.filter(p => typeof p === 'string' && exPh.has(p.trim())).map(p => p.trim()))] : [];
-  return { ok: true, repairs, item: { id: typeof raw.id === 'string' && raw.id.trim() ? raw.id : uid('item'), name, category: typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim().slice(0, 20) : '', kerf, rawMaterials, cutRequests, assemblySteps, assemblyItems, fasteners, extraLayers, ...(Array.isArray(raw.modRules) && raw.modRules.length ? { modRules: raw.modRules.filter(r => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.first === 'string' && typeof r.last === 'string' && Number.isFinite(r.module) && r.module > 0).slice(0, 50).map(r => ({ id: r.id, ...(typeof r.fg === 'string' && r.fg.length <= 60 ? { fg: r.fg } : {}), ...(typeof r.at === 'string' && r.at.length <= 12 ? { at: r.at } : {}), first: r.first, last: r.last, mids: (Array.isArray(r.mids) ? r.mids : []).filter(x => typeof x === 'string').slice(0, 400), module: r.module, ...(Number.isFinite(r.within) && r.within > r.module ? { within: r.within } : {}), ...(r.grid && typeof r.grid === 'object' && Number.isFinite(r.grid.P) && r.grid.P > 0 ? { grid: { P: r.grid.P, gap: Math.max(0, Number(r.grid.gap) || 0), shift: Number(r.grid.shift) || 0, g0: Number(r.grid.g0) || 0 } } : {}), ...(r.sub ? { sub: true } : {}), ...(typeof r.seamSkip === 'boolean' ? { seamSkip: r.seamSkip } : {}), ...(r.endSkip ? { endSkip: true } : {}), ...(r.sheetOnly ? { sheetOnly: true } : {}), ...(r.blockOnly && r.block && typeof r.block === 'object' && typeof r.block.rawId === 'string' ? { blockOnly: true, block: { rawId: r.block.rawId, w: Number(r.block.w) || 30, h: Number(r.block.h) || 30, rot: (Array.isArray(r.block.rot) ? r.block.rot : [0, 0, 0]).slice(0, 3).map(v => Number(v) || 0), offs: (Array.isArray(r.block.offs) ? r.block.offs : []).filter(Array.isArray).slice(0, 40).map(o => o.slice(0, 3).map(v => Number(v) || 0)), stepId: typeof r.block.stepId === 'string' ? r.block.stepId : '' }, blockIds: (Array.isArray(r.blockIds) ? r.blockIds : []).filter(x => typeof x === 'string').slice(0, 2000) } : {}), ...(r.sheet && typeof r.sheet === 'object' && Number.isFinite(r.sheet.w) && Number.isFinite(r.sheet.h) ? { sheet: { stockId: typeof r.sheet.stockId === 'string' ? r.sheet.stockId : '', name: String(r.sheet.name || '面材').slice(0, 60), w: r.sheet.w, h: r.sheet.h, ...(Array.isArray(r.sheet.off) ? { off: r.sheet.off.slice(0, 3).map(v => Number(v) || 0) } : Number.isFinite(r.sheet.x) ? { x: r.sheet.x, y: Number(r.sheet.y) || 0 } : {}), rot: (Array.isArray(r.sheet.rot) ? r.sheet.rot : [0, 0, 0]).slice(0, 3).map(v => Number(v) || 0), color: sanitizeColor(r.sheet.color, '#e2e8f0'), opacity: Number.isFinite(r.sheet.opacity) ? r.sheet.opacity : 0.9, stepId: typeof r.sheet.stepId === 'string' ? r.sheet.stepId : '' }, layerIds: (Array.isArray(r.layerIds) ? r.layerIds : []).filter(x => typeof x === 'string').slice(0, 400), sig: typeof r.sig === 'string' ? r.sig.slice(0, 4000) : '' } : {}), ...(Array.isArray(r.rails) && r.rails.length ? { rails: r.rails.filter(x => typeof x === 'string').slice(0, 20), g0: Number(r.g0) || 0, g1: Number(r.g1) || 0 } : {}), fx: r.fx && typeof r.fx === 'object' ? Object.fromEntries(Object.entries(r.fx).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter(x => typeof x === 'string').slice(0, 40)])) : {} })) } : {}), notes: (Array.isArray(raw.notes) ? raw.notes : []).filter(n => n && typeof n === 'object' && typeof n.id === 'string' && typeof n.stepId === 'string' && isVec3(n.pos) && typeof n.text === 'string' && n.text.trim()).slice(0, 1000).map(n => ({ id: n.id, stepId: n.stepId, pos: [...n.pos], text: n.text.trim().slice(0, 120) })), dims: (Array.isArray(raw.dims) ? raw.dims : []).filter(d => d && typeof d === 'object' && typeof d.id === 'string' && typeof d.stepId === 'string' && isVec3(d.a) && isVec3(d.b)).slice(0, 1000).map(d => ({ id: d.id, stepId: d.stepId, a: [...d.a], b: [...d.b] })), site: (Array.isArray(raw.site) ? raw.site : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string' && isVec3(x.pos) && isVec3(x.size) && x.size.every(v => v > 0)).slice(0, 300).map(x => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '現場物件', pos: [...x.pos], size: [...x.size], ...(x.room ? { room: 1 } : {}), ...(x.imp ? { imp: 1 } : {}), ...(x.hide ? { hide: 1 } : {}) })), ...(Array.isArray(raw.cutSteps) && raw.cutSteps.length > 1 ? { cutSteps: raw.cutSteps.filter(x => x && typeof x === 'object' && typeof x.id === 'string').slice(0, 40).map(x => ({ id: x.id, title: typeof x.title === 'string' ? x.title.slice(0, 40) : '', desc: typeof x.desc === 'string' ? x.desc.slice(0, 200) : '' })) } : {}), ...(Array.isArray(raw.guides) ? { guides: raw.guides.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && (x.axis === 'x' || x.axis === 'y' || x.axis === 'z') && isFiniteNum(x.v)).slice(0, 500).map(x => ({ id: x.id, axis: x.axis, v: x.v, ...(x.hide ? { hide: 1 } : {}) })) } : {}), ...(Array.isArray(raw.sticks) ? { sticks: raw.sticks.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.rawId === 'string' && Array.isArray(x.segs)).slice(0, 3000).map(x => ({ id: x.id, rawId: x.rawId, segs: x.segs.filter(v => typeof v === 'string').slice(0, 300) })) } : {}), ...(Array.isArray(raw.stock) ? { stock: raw.stock.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && [x.w, x.h, x.d, x.qty].every(v => isFiniteNum(v) && v > 0)).slice(0, 500).map(x => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '構件', w: x.w, h: x.h, d: x.d, color: sanitizeColor(x.color, '#a78bfa'), opacity: isFiniteNum(x.opacity) && x.opacity > 0 && x.opacity <= 1 ? x.opacity : 0.9, qty: Math.round(x.qty), ...(x.auto ? { auto: 1 } : {}) })) } : {}), ...(Array.isArray(raw.fixTypes) ? { fixTypes: raw.fixTypes.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.name === 'string' && x.name.trim()).slice(0, 100).map(x => ({ id: x.id, name: x.name.trim().slice(0, 30), color: sanitizeColor(x.color, '#ef4444') })) } : {}), ...(Array.isArray(raw.drawings) && raw.drawings.length ? { drawings: raw.drawings.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id && x.id.length <= 80 && typeof x.name === 'string' && isFiniteNum(x.w) && x.w >= 1 && x.w <= 40000 && isFiniteNum(x.h) && x.h >= 1 && x.h <= 40000).slice(0, 40).map(x => { const q = x.pin, ok = q && typeof q === 'object' && (q.pl === 'floor' || q.pl === 'wall') && [0, 1, 2, 3].includes(q.r) && isFiniteNum(q.W) && q.W >= 10 && q.W <= 2e6 && isFiniteNum(q.ax) && isFiniteNum(q.ay) && isVec3(q.p) && q.p.every(n => Math.abs(n) <= 1e6); return { id: x.id, name: x.name.trim().slice(0, 60) || '圖面', w: Math.round(x.w), h: Math.round(x.h), ...(ok ? { pin: { pl: q.pl, r: q.r, st: q.st === 'full' ? 'full' : 'line', W: q.W, ax: Math.min(1, Math.max(0, q.ax)), ay: Math.min(1, Math.max(0, q.ay)), p: [...q.p], ...(q.hide ? { hide: 1 } : {}) } } : {}) }; }) } : {}), ...(datums.length ? { datums } : {}), ...(marks.length ? { marks } : {}), nodePositions, manualLayout: typeof raw.manualLayout === 'boolean' ? raw.manualLayout : Object.keys(nodePositions).length > 0, layoutMode: (raw.layoutMode === 'auto' || raw.layoutMode === 'grid' || raw.layoutMode === 'row') ? raw.layoutMode : 'auto', collapsedPhases } };
+  return { ok: true, repairs, item: { id: typeof raw.id === 'string' && raw.id.trim() ? raw.id : uid('item'), name, category: typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim().slice(0, 20) : '', kerf, rawMaterials, cutRequests, assemblySteps, assemblyItems, fasteners, extraLayers, ...(Array.isArray(raw.modRules) && raw.modRules.length ? { modRules: raw.modRules.filter(r => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.first === 'string' && typeof r.last === 'string' && Number.isFinite(r.module) && r.module > 0).slice(0, 50).map(r => ({ id: r.id, ...(typeof r.fg === 'string' && r.fg.length <= 60 ? { fg: r.fg } : {}), ...(typeof r.at === 'string' && r.at.length <= 12 ? { at: r.at } : {}), first: r.first, last: r.last, mids: (Array.isArray(r.mids) ? r.mids : []).filter(x => typeof x === 'string').slice(0, 400), module: r.module, ...(Number.isFinite(r.within) && r.within > r.module ? { within: r.within } : {}), ...(r.grid && typeof r.grid === 'object' && Number.isFinite(r.grid.P) && r.grid.P > 0 ? { grid: { P: r.grid.P, gap: Math.max(0, Number(r.grid.gap) || 0), shift: Number(r.grid.shift) || 0, g0: Number(r.grid.g0) || 0 } } : {}), ...(r.sub ? { sub: true } : {}), ...(typeof r.seamSkip === 'boolean' ? { seamSkip: r.seamSkip } : {}), ...(r.endSkip ? { endSkip: true } : {}), ...(r.sheetOnly ? { sheetOnly: true } : {}), ...(r.blockOnly && r.block && typeof r.block === 'object' && typeof r.block.rawId === 'string' ? { blockOnly: true, block: { rawId: r.block.rawId, w: Number(r.block.w) || 30, h: Number(r.block.h) || 30, rot: (Array.isArray(r.block.rot) ? r.block.rot : [0, 0, 0]).slice(0, 3).map(v => Number(v) || 0), offs: (Array.isArray(r.block.offs) ? r.block.offs : []).filter(Array.isArray).slice(0, 40).map(o => o.slice(0, 3).map(v => Number(v) || 0)), stepId: typeof r.block.stepId === 'string' ? r.block.stepId : '' }, blockIds: (Array.isArray(r.blockIds) ? r.blockIds : []).filter(x => typeof x === 'string').slice(0, 2000) } : {}), ...(r.sheet && typeof r.sheet === 'object' && Number.isFinite(r.sheet.w) && Number.isFinite(r.sheet.h) ? { sheet: { stockId: typeof r.sheet.stockId === 'string' ? r.sheet.stockId : '', name: String(r.sheet.name || '面材').slice(0, 60), w: r.sheet.w, h: r.sheet.h, ...(Array.isArray(r.sheet.off) ? { off: r.sheet.off.slice(0, 3).map(v => Number(v) || 0) } : Number.isFinite(r.sheet.x) ? { x: r.sheet.x, y: Number(r.sheet.y) || 0 } : {}), rot: (Array.isArray(r.sheet.rot) ? r.sheet.rot : [0, 0, 0]).slice(0, 3).map(v => Number(v) || 0), color: sanitizeColor(r.sheet.color, '#e2e8f0'), opacity: Number.isFinite(r.sheet.opacity) ? r.sheet.opacity : 0.9, stepId: typeof r.sheet.stepId === 'string' ? r.sheet.stepId : '' }, layerIds: (Array.isArray(r.layerIds) ? r.layerIds : []).filter(x => typeof x === 'string').slice(0, 400), sig: typeof r.sig === 'string' ? r.sig.slice(0, 4000) : '' } : {}), ...(Array.isArray(r.rails) && r.rails.length ? { rails: r.rails.filter(x => typeof x === 'string').slice(0, 20), g0: Number(r.g0) || 0, g1: Number(r.g1) || 0 } : {}), fx: r.fx && typeof r.fx === 'object' ? Object.fromEntries(Object.entries(r.fx).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter(x => typeof x === 'string').slice(0, 40)])) : {} })) } : {}), notes: (Array.isArray(raw.notes) ? raw.notes : []).filter(n => n && typeof n === 'object' && typeof n.id === 'string' && typeof n.stepId === 'string' && isVec3(n.pos) && typeof n.text === 'string' && n.text.trim()).slice(0, 1000).map(n => ({ id: n.id, stepId: n.stepId, pos: [...n.pos], text: n.text.trim().slice(0, 120) })), dims: (Array.isArray(raw.dims) ? raw.dims : []).filter(d => d && typeof d === 'object' && typeof d.id === 'string' && typeof d.stepId === 'string' && isVec3(d.a) && isVec3(d.b)).slice(0, 1000).map(d => ({ id: d.id, stepId: d.stepId, a: [...d.a], b: [...d.b], ...(d.h === 1 ? { h: 1 } : {}) })), site: (Array.isArray(raw.site) ? raw.site : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string' && isVec3(x.pos) && isVec3(x.size) && x.size.every(v => v > 0)).slice(0, 300).map(x => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '現場物件', pos: [...x.pos], size: [...x.size], ...(x.room ? { room: 1 } : {}), ...(x.imp ? { imp: 1 } : {}), ...(x.hide ? { hide: 1 } : {}) })), ...(Array.isArray(raw.cutSteps) && raw.cutSteps.length > 1 ? { cutSteps: raw.cutSteps.filter(x => x && typeof x === 'object' && typeof x.id === 'string').slice(0, 40).map(x => ({ id: x.id, title: typeof x.title === 'string' ? x.title.slice(0, 40) : '', desc: typeof x.desc === 'string' ? x.desc.slice(0, 200) : '' })) } : {}), ...(Array.isArray(raw.guides) ? { guides: raw.guides.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && (x.axis === 'x' || x.axis === 'y' || x.axis === 'z') && isFiniteNum(x.v)).slice(0, 500).map(x => ({ id: x.id, axis: x.axis, v: x.v, ...(x.hide ? { hide: 1 } : {}) })) } : {}), ...(Array.isArray(raw.sticks) ? { sticks: raw.sticks.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.rawId === 'string' && Array.isArray(x.segs)).slice(0, 3000).map(x => ({ id: x.id, rawId: x.rawId, segs: x.segs.filter(v => typeof v === 'string').slice(0, 300) })) } : {}), ...(Array.isArray(raw.stock) ? { stock: raw.stock.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && [x.w, x.h, x.d, x.qty].every(v => isFiniteNum(v) && v > 0)).slice(0, 500).map(x => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '構件', w: x.w, h: x.h, d: x.d, color: sanitizeColor(x.color, '#a78bfa'), opacity: isFiniteNum(x.opacity) && x.opacity > 0 && x.opacity <= 1 ? x.opacity : 0.9, qty: Math.round(x.qty), ...(x.auto ? { auto: 1 } : {}) })) } : {}), ...(Array.isArray(raw.fixTypes) ? { fixTypes: raw.fixTypes.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.name === 'string' && x.name.trim()).slice(0, 100).map(x => ({ id: x.id, name: x.name.trim().slice(0, 30), color: sanitizeColor(x.color, '#ef4444') })) } : {}), ...(Array.isArray(raw.drawings) && raw.drawings.length ? { drawings: raw.drawings.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id && x.id.length <= 80 && typeof x.name === 'string' && isFiniteNum(x.w) && x.w >= 1 && x.w <= 40000 && isFiniteNum(x.h) && x.h >= 1 && x.h <= 40000).slice(0, 40).map(x => { const q = x.pin, ok = q && typeof q === 'object' && (q.pl === 'floor' || q.pl === 'wall') && [0, 1, 2, 3].includes(q.r) && isFiniteNum(q.W) && q.W >= 10 && q.W <= 2e6 && isFiniteNum(q.ax) && isFiniteNum(q.ay) && isVec3(q.p) && q.p.every(n => Math.abs(n) <= 1e6); return { id: x.id, name: x.name.trim().slice(0, 60) || '圖面', w: Math.round(x.w), h: Math.round(x.h), ...(ok ? { pin: { pl: q.pl, r: q.r, st: q.st === 'full' ? 'full' : 'line', W: q.W, ax: Math.min(1, Math.max(0, q.ax)), ay: Math.min(1, Math.max(0, q.ay)), p: [...q.p], ...(q.hide ? { hide: 1 } : {}) } } : {}) }; }) } : {}), ...(datums.length ? { datums } : {}), ...(marks.length ? { marks } : {}), nodePositions, manualLayout: typeof raw.manualLayout === 'boolean' ? raw.manualLayout : Object.keys(nodePositions).length > 0, layoutMode: (raw.layoutMode === 'auto' || raw.layoutMode === 'grid' || raw.layoutMode === 'row') ? raw.layoutMode : 'auto', collapsedPhases } };
 }
 /* ── 119A. 基準面／雷射水平儀＋墨線（A1：資料與純函式）──
    基準面 item.datums：{id, name?, ax:'y'|'x'|'z'|'n', v, n?, src?, laser?, o?, hide?}，平面 n·p = v。
@@ -2806,7 +2812,7 @@ document.getElementById('substep-timeline').addEventListener('keydown', (e) => {
 
 function renderEditStepTools() {
   const el = document.getElementById('edit-step-tools'); if (appState.editStep !== 3) { el.innerHTML = ''; return; }
-  el.innerHTML = `<button class="btn btn-sm ${appState.assemblyTool === 'translate' ? 'toggled' : ''}" data-tool="translate">${ic('move')}移動 (W)</button><button class="btn btn-sm ${appState.assemblyTool === 'rotate' ? 'toggled' : ''}" data-tool="rotate">${ic('rotate')}旋轉 (E)</button><button class="btn btn-sm ${appState.assemblyTool === 'fastener' ? 'toggled-warn' : ''}" data-tool="fastener">${ic('pin')}固定點</button><button class="btn btn-sm ${appState.assemblyTool === 'note' ? 'toggled' : ''}" data-tool="note" title="在模型上釘帶編號的施工備忘 (N)">${tIc('note')}備忘</button><button class="btn btn-sm ${appState.assemblyTool === 'paint' ? 'toggled' : ''}" data-tool="paint" title="顯示完整結構，點物件把它歸入目前選中的步驟 (O)">${tIc('order')}順序畫筆</button><button class="btn btn-sm ${appState.assemblyTool === 'dim' ? 'toggled' : ''}" data-tool="dim" title="依序點兩個面，拉出尺寸標線 (M)">${tIc('ruler')}尺寸</button><span class="divider-v"></span><div class="dropdown"><button class="btn btn-sm" id="btn-assist-menu" aria-haspopup="true" aria-expanded="false">${ic('sliders')}輔助${ic('chevronDown')}</button><div class="dropdown-menu" id="menu-assist"><button class="btn dropdown-item ${appState.magneticSnap ? 'toggled' : ''}" data-assist="snap">${appState.magneticSnap ? ic('check') : ''}磁吸對齊表面</button><button class="btn dropdown-item ${appState.dimPreviousSteps ? 'toggled' : ''}" data-assist="dim">${appState.dimPreviousSteps ? ic('check') : ''}淡化先前步驟</button><button class="btn dropdown-item ${appState.lockPreviousSteps ? 'toggled' : ''}" data-assist="lock">${appState.lockPreviousSteps ? ic('check') : ''}鎖定先前步驟</button></div></div>`;
+  el.innerHTML = `<button class="btn btn-sm ${appState.assemblyTool === 'translate' ? 'toggled' : ''}" data-tool="translate">${ic('move')}移動 (W)</button><button class="btn btn-sm ${appState.assemblyTool === 'rotate' ? 'toggled' : ''}" data-tool="rotate">${ic('rotate')}旋轉 (E)</button><button class="btn btn-sm ${appState.assemblyTool === 'fastener' ? 'toggled-warn' : ''}" data-tool="fastener">${ic('pin')}固定點</button><button class="btn btn-sm ${appState.assemblyTool === 'note' ? 'toggled' : ''}" data-tool="note" title="在模型上釘帶編號的施工備忘 (N)">${tIc('note')}備忘</button><button class="btn btn-sm ${appState.assemblyTool === 'paint' ? 'toggled' : ''}" data-tool="paint" title="顯示完整結構，點物件把它歸入目前選中的步驟 (O)">${tIc('order')}順序畫筆</button><button class="btn btn-sm ${appState.assemblyTool === 'dim' ? 'toggled' : ''}" data-tool="dim" title="依序點兩個面量距離；切到「量高度」點一下量離地高度 (M)">${tIc('ruler')}尺寸</button><span class="divider-v"></span><div class="dropdown"><button class="btn btn-sm" id="btn-assist-menu" aria-haspopup="true" aria-expanded="false">${ic('sliders')}輔助${ic('chevronDown')}</button><div class="dropdown-menu" id="menu-assist"><button class="btn dropdown-item ${appState.magneticSnap ? 'toggled' : ''}" data-assist="snap">${appState.magneticSnap ? ic('check') : ''}磁吸對齊表面</button><button class="btn dropdown-item ${appState.dimPreviousSteps ? 'toggled' : ''}" data-assist="dim">${appState.dimPreviousSteps ? ic('check') : ''}淡化先前步驟</button><button class="btn dropdown-item ${appState.lockPreviousSteps ? 'toggled' : ''}" data-assist="lock">${appState.lockPreviousSteps ? ic('check') : ''}鎖定先前步驟</button></div></div>`;
 }
 document.getElementById('edit-step-tools').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -3985,7 +3991,7 @@ flowLabelsStage.addEventListener('dblclick', (e) => { const h = e.target.closest
 const KEY_SHEET = [
   ['任何地方', [['Ctrl K', '指令面板：找任何步驟或功能'], ['?', '開關這張快捷鍵一覽'], ['Q', '切換 流程總覽／工項編輯'], ['Ctrl Z ／ Ctrl Y', '復原／重做'], ['右鍵', '就地開啟選單']]],
   ['流程總覽', [['← →', '逐步檢視'], ['空白鍵', '輕點：播放導覽　按住：拖曳平移'], ['F ／ 0', '適應全部畫面'], ['+ ／ −', '放大／縮小'], ['D', '本步高亮'], ['X', 'X 光透視'], ['V', '純檢視模式（Esc 離開）'], ['S', '單一舞台：拉進度桿看組裝順序'], ['B', '工料總表'], ['Enter', '編輯目前這一步'], ['雙擊卡片', '進入該步驟編輯']]],
-  ['工項編輯', [['1 2 3', '切換 原料／裁切／施工'], ['[ ／ ]', '上一個／下一個子步驟'], ['W ／ E', '移動／旋轉工具'], ['P ／ N', '固定點／備忘 放置模式'], ['O', '順序畫筆：點物件改所屬步驟'], ['M', '尺寸標註：點兩個面量間距'], ['F', '聚焦選取物件（沒選取則回到講解視角，沒記過就顯示全部）'], ['H', '隱藏選取物件'], ['Ctrl A', '選取這一步全部物件'], ['Ctrl D ／ Del', '複製／刪除'], ['方向鍵', '移動選取的料：每次 10mm（Shift 100mm、Ctrl 1mm，Alt＋上下＝升降）'], ['Shift 拖曳', '框選'], ['R ／ Esc', '放料時旋轉 90°／放回預設位置'], ['雙擊物件', '聚焦該物件']]]
+  ['工項編輯', [['1 2 3', '切換 原料／裁切／施工'], ['[ ／ ]', '上一個／下一個子步驟'], ['W ／ E', '移動／旋轉工具'], ['P ／ N', '固定點／備忘 放置模式'], ['O', '順序畫筆：點物件改所屬步驟'], ['M', '尺寸標註：點兩個面量間距（Tab 切換量高度）'], ['F', '聚焦選取物件（沒選取則回到講解視角，沒記過就顯示全部）'], ['H', '隱藏選取物件'], ['Ctrl A', '選取這一步全部物件'], ['Ctrl D ／ Del', '複製／刪除'], ['方向鍵', '移動選取的料：每次 10mm（Shift 100mm、Ctrl 1mm，Alt＋上下＝升降）'], ['Shift 拖曳', '框選'], ['R ／ Esc', '放料時旋轉 90°／放回預設位置'], ['雙擊物件', '聚焦該物件']]]
 ];
 const keySheet = document.createElement('div'); keySheet.id = 'key-sheet';
 keySheet.innerHTML = `<div class="key-sheet-panel" role="dialog" aria-label="鍵盤快捷鍵"><div class="key-sheet-head"><span>鍵盤快捷鍵</span><kbd>Esc</kbd></div><div class="key-sheet-cols">${KEY_SHEET.map(([g, rows]) => `<div class="key-sheet-col"><div class="key-sheet-group">${g}</div>${rows.map(([k, d]) => `<div class="key-row"><span class="key-keys">${k.split(' ／ ').map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span>${esc(d)}</span></div>`).join('')}</div>`).join('')}</div></div>`;
@@ -4198,7 +4204,7 @@ function addDimLines(targetGroup, item, renderStepKey, visibleIds, dimPrev) {
     const dim = dimPrev && d.stepId !== renderStepKey, a = new THREE.Vector3(...d.a), b = new THREE.Vector3(...d.b), g = new THREE.Group(), col = dim ? 0x9a9ea8 : 0x1c1d21;
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); line.renderOrder = 18; g.add(line);
     [a, b].forEach(p => { const dot = new THREE.Mesh(new THREE.SphereGeometry(h * 0.09, 10, 10), new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true })); dot.position.copy(p); dot.renderOrder = 18; g.add(dot); });
-    const tex = dimTexture(String(Math.round(dimLen(d))), dim), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    const tex = dimTexture((d.h ? '離地 ' : '') + Math.round(dimLen(d)), dim), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     sp.scale.set(h * 0.62 * tex.userData.aspect, h * 0.62, 1); sp.position.copy(a).add(b).multiplyScalar(0.5); sp.renderOrder = 21; g.add(sp);
     g.userData = { dim: d.id, stepId: d.stepId }; targetGroup.add(g);
   });
@@ -4225,7 +4231,7 @@ function dimHover(e) {
 }
 function dimMenu(id, x, y) {
   const item = getCurrentItem(), d = (item.dims || []).find(k => k.id === id); if (!d) return;
-  showCtxMenu(x, y, [{ label: '刪除這條尺寸標線', danger: true, run: () => { pushUndoSnapshot('刪除尺寸標線'); item.dims = item.dims.filter(k => k.id !== id); saveLibraryToStorage(); renderAll(false); } }], `尺寸 ${Math.round(dimLen(d))} mm`);
+  showCtxMenu(x, y, [{ label: '刪除這條尺寸標線', danger: true, run: () => { pushUndoSnapshot('刪除尺寸標線'); item.dims = item.dims.filter(k => k.id !== id); saveLibraryToStorage(); renderAll(false); } }], `${d.h === 1 ? '離地' : '尺寸'} ${Math.round(dimLen(d))} mm`);
 }
 
 // 27) 結構健檢：找出互相穿插的料，以及沒有接觸地面或先前結構的懸空料（依步驟順序判斷）。結果是提醒，不是錯誤
@@ -4327,7 +4333,7 @@ function tIc(name) {
 function syncEditHint() {
   const el = document.querySelector('#edit-hint-wrap .hud-hint-text'); if (!el) return;
   const T = { translate: '點選物件後拖曳箭頭移動 ｜ Shift+點擊多選、拖曳框選 ｜ 方向鍵移動 10mm（Shift 100、Ctrl 1，Alt+上下＝升降） ｜ 右鍵開啟選單 ｜ ? 快捷鍵一覽', rotate: '點選物件後拖曳圓環旋轉 ｜ Shift+點擊多選、拖曳框選 ｜ 右鍵開啟選單 ｜ ? 快捷鍵一覽',
-    fastener: '固定點：游標移到表面會先預覽落點 ｜ 釘子自動垂直於該面 ｜ 靠近中線會吸附', note: '備忘：點物件表面留一則 ｜ 點既有編號可修改', dim: '尺寸：依序點兩個面 ｜ 兩面平行時量垂直間距 ｜ 點數字可刪除', paint: '順序畫筆：點物件改到目前這一步 ｜ 拖曳空白處仍可旋轉視角' };
+    fastener: '固定點：游標移到表面會先預覽落點 ｜ 釘子自動垂直於該面 ｜ 靠近中線會吸附', note: '備忘：點物件表面留一則 ｜ 點既有編號可修改', dim: dimMode === 'h' ? '量高度：點一下標出離地高度 ｜ 靠近邊緣會貼齊 ｜ 點數字可刪除 ｜ Tab 換回兩點距離' : '尺寸：依序點兩個面 ｜ 兩面平行時量垂直間距 ｜ 點數字可刪除 ｜ Tab 換成量高度', paint: '順序畫筆：點物件改到目前這一步 ｜ 拖曳空白處仍可旋轉視角' };
   const txt = appState.editStep === 3 ? (T[appState.assemblyTool] || T.translate) : '左鍵拖曳旋轉 ｜ 滾輪縮放 ｜ 數字欄位可輸入算式（例 2424/2）｜ ? 快捷鍵一覽';
   if (el.textContent !== txt) el.textContent = txt;
 }
@@ -4337,7 +4343,7 @@ function ghostGuard() { if (!ghost) return; if (ghost.mesh.parent !== editConten
 // 32) 工料表與列印：每一步帶出它的備忘與尺寸
 function stepExtras(item, s) {
   const notes = sortedNotes(item).filter(n => n.stepId === s.id).map(n => ({ num: noteNumber(item, n), text: n.text || '' }));
-  const dims = (item.dims || []).filter(d => d.stepId === s.id).map(d => Math.round(Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1], d.a[2] - d.b[2])));
+  const dims = (item.dims || []).filter(d => d.stepId === s.id).map(d => (d.h === 1 ? '離地 ' : '') + Math.round(Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1], d.a[2] - d.b[2])));
   const types = item.fixTypes || [], fx = item.fasteners.filter(f => f.stepId === s.id), fixes = [];
   if (types.length && fx.length) { types.forEach(t => { const n = fx.filter(f => f.typeId === t.id).length; if (n) fixes.push(`${t.name} ${n} 處`); }); const none = fx.filter(f => !types.some(t => t.id === f.typeId)).length; if (none && fixes.length) fixes.push(`未指定 ${none} 處`); }
   const memos = fx.filter(f => f.memo).map(f => `${f.label && f.label !== '固定點' ? f.label + '：' : ''}${f.memo}`);
@@ -5402,7 +5408,7 @@ function modeNow() {
   if (bodyDrag?.on) return ['select', bodyDrag.copy ? '複製中' : '移動中', `放開就定位 · 打數字按 Enter＝照拖的方向移這段距離 · 按一下 Ctrl ${bodyDrag.copy ? '改回移動' : '變成複製'} · R 轉 90° · 按住 Alt 可穿牆`];
   if (relMode) return relMode.type === 'attach' ? ['rel', '貼齊', '點另一支料的面'] : ['rel', '兩面間補一支', !relMode.a ? '點第一個面' : '點第二個面'];
   if (palFlyOpen) return ['place', '放一支角材', '選長度'];
-  const t = appState.assemblyTool; if (t === 'fastener') return ['tool', '固定點', '點在料的表面放置']; if (t === 'note') return ['tool', '備忘', '點在料上留言']; if (t === 'dim') return ['tool', '尺寸', '點兩個點量距離']; if (t === 'paint') return ['tool', '順序畫筆', '依序點料排順序']; if (t === 'rotate') return ['select', '旋轉', '點料選取，拖圓環旋轉'];
+  const t = appState.assemblyTool; if (t === 'fastener') return ['tool', '固定點', '點在料的表面放置']; if (t === 'note') return ['tool', '備忘', '點在料上留言']; if (t === 'dim') return ['tool', '尺寸', dimMode === 'h' ? '點一下量離地高度' : '依序點兩個面量距離']; if (t === 'paint') return ['tool', '順序畫筆', '依序點料排順序']; if (t === 'rotate') return ['select', '旋轉', '點料選取，拖圓環旋轉'];
   const ns = appState.selectedObjs.length; return ['select', '選取／移動', ns > 1 ? `已選 ${ns} 件 · 拖曳一起移動 · Ctrl+C 複製、Ctrl+V 貼上` : '點料選取 · Shift＋點＝多選 · Shift＋拖＝框選 · Ctrl+C／V 複製貼上'];
 }
 function modeSync() {
@@ -5609,7 +5615,7 @@ window.addEventListener('keydown', (e) => {
     + sep
     + mk('data-ptool="fastener"', '固定點：點在料的表面，標出釘或鎖的位置（可不標）', '<path d="M12 3v11"/><path d="M8 3h8"/><path d="M9 14h6l-3 7z"/>')
     + mk('data-ptool="note"', '備忘 (N)：點在料上留一則施工備註', '<path d="M5 4h14v11H11l-4 4v-4H5z"/><path d="M8.5 8h7M8.5 11h4.5"/>')
-    + mk('data-ptool="dim"', '尺寸 (M)：依序點兩個面，拉出尺寸標線', '<path d="M3 8v8M21 8v8M3 12h18"/><path d="M6 10l-3 2 3 2M18 10l3 2-3 2"/>')
+    + mk('data-ptool="dim"', '尺寸 (M)：依序點兩個面量距離；切到「量高度」點一下量離地高度', '<path d="M3 8v8M21 8v8M3 12h18"/><path d="M6 10l-3 2 3 2M18 10l3 2-3 2"/>')
     + mk('data-ptool="paint"', '順序畫筆 (O)：點料，把它歸到目前選中的步驟', '<path d="M4 20l4.5-1 10-10-3.5-3.5-10 10z"/><path d="M13.5 7l3.5 3.5"/>');
   palette.setAttribute('aria-label', '工具');
   palette.querySelector('[data-pal="select"]').dataset.tip = '選取／移動 (W)：點料選取，按住拖曳移動。Ctrl＋點料＝複製';
@@ -8340,7 +8346,7 @@ function ownFollow() {
   item.assemblyItems.forEach(d => look('wood', d.instanceId, d)); item.extraLayers.forEach(d => look('layer', d.id, d)); if (!mv.length) return 0;
   item.fasteners.forEach(f => { const o = c.F.get(f.id); if (!o || !ownSame(o, f.pos)) return; const m = mv.find(x => x.on(o)); if (!m) return; f.pos = m.T(o); if (Array.isArray(f.n)) f.n = m.T.dir(f.n); n++; });
   (item.notes || []).forEach(t => { const o = c.N.get(t.id); if (!o || !ownSame(o, t.pos)) return; const m = mv.find(x => x.on(o)); if (m) { t.pos = m.T(o); n++; } });
-  (item.dims || []).forEach(d => { const o = c.D.get(d.id); if (!o) return; ['a', 'b'].forEach((k, i) => { if (!ownSame(o[i], d[k])) return; const m = mv.find(x => x.on(o[i])); if (m) { d[k] = m.T(o[i]); n++; } }); });
+  (item.dims || []).forEach(d => { const o = c.D.get(d.id); if (!o) return; ['a', 'b'].forEach((k, i) => { if (d.h === 1 && k === 'a') return; if (!ownSame(o[i], d[k])) return; const m = mv.find(x => x.on(o[i])); if (m) { d[k] = m.T(o[i]); n++; } }); if (d.h === 1) d.a = [d.b[0], 0, d.b[2]]; });
   return n;
 }
 { const _p = pushUndoSnapshot; pushUndoSnapshot = function (l) { _p(l); try { ownCap = ownCatch(getCurrentItem()); } catch { ownCap = null; } };
@@ -8356,7 +8362,7 @@ deleteSelectedObjects = function () {
   const sel = [...appState.selectedObjs]; if (!sel.length) return; const item = getCurrentItem(); pushUndoSnapshot(`移除 ${sel.length} 個物件`); const un = ruleDrop(item, sel), K = new Set(sel.map(r => r.kind + r.id)), gone = [], stay = [];
   item.assemblyItems.forEach(d => (K.has('wood' + d.instanceId) ? gone : stay).push(['wood', d])); item.extraLayers.forEach(d => (K.has('layer' + d.id) ? gone : stay).push(['layer', d]));
   const gb = gone.map(([k, d]) => ownBox(k, d)), lost = (p) => gb.some(b => b(p)) && !stay.some(([k, d]) => ownBox(k, d)(p)); let nf = 0;
-  item.fasteners = item.fasteners.filter(f => { if (K.has('fastener' + f.id)) return false; if (!gb.length || !lost(f.pos)) return true; nf++; return false; }); if (Array.isArray(item.dims) && gb.length) item.dims = item.dims.filter(d => !lost(d.a) && !lost(d.b));
+  item.fasteners = item.fasteners.filter(f => { if (K.has('fastener' + f.id)) return false; if (!gb.length || !lost(f.pos)) return true; nf++; return false; }); if (Array.isArray(item.dims) && gb.length) item.dims = item.dims.filter(d => (d.h === 1 || !lost(d.a)) && !lost(d.b));
   item.assemblyItems = item.assemblyItems.filter(d => !K.has('wood' + d.instanceId)); item.extraLayers = item.extraLayers.filter(d => !K.has('layer' + d.id)); appState.selectedObjs = []; saveLibraryToStorage(); renderAll(false);
   const t = [nf && `連同上面的 ${nf} 個固定點`, un && '這一排改成不再自動排列，其他料留在原位'].filter(Boolean).join('；'); if (byTouch() || t) showToast(`已移除 ${sel.length} 件${t ? '；' + t : ''}`);
 };
@@ -11242,6 +11248,82 @@ datumPanel.addEventListener('click', (e) => {
 /* 按鈕列的按鈕會隨狀態出現／消失（例如「圖面」），面板開著時跟著重排 */
 try { const pl = document.getElementById('edit-pills'); if (pl) new MutationObserver(() => { if (DT.on && datumPanel.style.display === 'flex') { try { dtPanelFit(); } catch (err) { console.warn(err); } } }).observe(pl, { attributes: true, subtree: true, childList: true, attributeFilter: ['style', 'class'] }); } catch (err) { console.warn(err); }
 /* ── 119Q end ── */
+
+/* ── 119R 尺寸工具：量高度 ── */
+var dimMode = 'two', dimHPrev = null;
+function dimBannerHtml() {
+  const main = dimMode === 'h' ? '點要量的地方，標出離地高度（靠近邊緣會貼齊）' : '依序點兩個面，平行的面量垂直間距｜點數字可刪除';
+  return `<span class="dim-seg" role="group" aria-label="量法"><button type="button" data-dm="two" class="${dimMode === 'two' ? 'on' : ''}" aria-pressed="${dimMode === 'two'}">兩點距離</button><button type="button" data-dm="h" class="${dimMode === 'h' ? 'on' : ''}" aria-pressed="${dimMode === 'h'}">量高度</button></span><span>${main}<i class="kb-only">｜Tab 切換｜Esc 退出</i></span>`;
+}
+function dimHPrevClear() { if (dimHPrev) { dimHPrev.visible = false; dimHPrev.userData.k = ''; } }
+function dimModeSet(m) {
+  dimMode = m === 'h' ? 'h' : 'two'; dimFirst = null; dimHPrevClear(); clearTip(); dimBanner.innerHTML = dimBannerHtml();
+  renderEditStepTools(); buildEditScene(false); try { modeSync(); } catch {}
+}
+/* 這個點可能貼齊的高度：現場物件用「含這個點的方塊」上下緣；料用它的外框上下緣 */
+function dimHCands(item, hit) {
+  const p = hit.point, out = [];
+  if (hit.object?.userData?.site) {
+    (item?.site || []).forEach(x => { if (!x || x.hide || !Array.isArray(x.size) || !Array.isArray(x.pos)) return; const lo = x.pos.map((v, k) => v - x.size[k] / 2), hi = x.pos.map((v, k) => v + x.size[k] / 2);
+      if ([p.x, p.y, p.z].every((v, k) => v >= lo[k] - 1.5 && v <= hi[k] + 1.5)) out.push({ y: lo[1], lo: true, name: x.name || '' }, { y: hi[1], lo: false, name: x.name || '' }); });
+  } else if (hit.object) { hit.object.updateMatrixWorld?.(); const ax = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; hit.object.matrixWorld.extractBasis(ax[0], ax[1], ax[2]);
+    if (!ax.some(v => v.lengthSq() > 0 && Math.abs(v.clone().normalize().y) > 0.9995)) return out; /* 斜放的料：外框的上下緣不是這裡的邊，不貼齊 */
+    const b = new THREE.Box3().setFromObject(hit.object), wid = hit.object.userData?.id, nm = (item?.assemblyItems || []).find(q => q.instanceId === wid)?.name || ''; if (!b.isEmpty()) out.push({ y: b.min.y, lo: true, name: nm }, { y: b.max.y, lo: false, name: nm }); }
+  return out;
+}
+/* 純計算：p＝點到的位置、ny＝面法向的 Y、cands＝可貼齊的高度、toScr＝3D→螢幕、tol＝貼齊範圍（px）。回傳 { y, snap } */
+function dimHSnap(p, ny, cands, toScr, tol) {
+  if (Math.abs(ny) > 0.985) return { y: p.y, snap: ny < 0 ? '底面' : '頂面' };
+  const c = toScr(p); let best = tol, y = p.y, snap = '';
+  cands.forEach(k => { const s = toScr({ x: p.x, y: k.y, z: p.z }), d = Math.hypot(s[0] - c[0], s[1] - c[1]); if (d <= best) { best = d; y = k.y; snap = `貼齊${k.name ? '「' + k.name + '」' : ''}${k.lo ? '下緣' : '上緣'}`; } });
+  return { y, snap };
+}
+function dimHPick(e, hit) {
+  const item = getCurrentItem(), n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld), rect = editRenderer.domElement.getBoundingClientRect();
+  const toScr = (v) => { const q = new THREE.Vector3(v.x, v.y, v.z).project(editCamera); return [(q.x + 1) / 2 * rect.width, (1 - q.y) / 2 * rect.height]; };
+  const r = dimHSnap(hit.point, n.y, dimHCands(item, hit), toScr, e?.pointerType === 'touch' ? 24 : 14);
+  return { x: Math.round(hit.point.x * 10) / 10, y: Math.round(r.y * 10) / 10, z: Math.round(hit.point.z * 10) / 10, snap: r.snap };
+}
+function dimHPrevShow(q) {
+  if (!dimHPrev) { /* 只建一次，掛在場景上（不跟著重建），移動游標時只改位置 */
+    const g = new THREE.Group(), ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]), new THREE.LineDashedMaterial({ color: 0xe5590f, dashSize: 40, gapSize: 25, depthTest: false, transparent: true }));
+    ln.renderOrder = 22; ln.frustumCulled = false; g.add(ln); const sg = new THREE.SphereGeometry(9, 12, 12), sm = new THREE.MeshBasicMaterial({ color: 0xe5590f, depthTest: false });
+    for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(sg, sm); m.renderOrder = 22; g.add(m); } g.userData = { dimPrev: 1, k: '' }; g.visible = false; editScene.add(g); dimHPrev = g; }
+  const g = dimHPrev, k = `${q.x},${q.y},${q.z}`; g.visible = true; if (g.userData.k === k) return; g.userData.k = k;
+  const [ln, m0, m1] = g.children, pa = ln.geometry.attributes.position; pa.setXYZ(0, q.x, 0, q.z); pa.setXYZ(1, q.x, q.y, q.z); pa.needsUpdate = true; ln.geometry.computeBoundingSphere(); ln.computeLineDistances();
+  m0.position.set(q.x, 0, q.z); m1.position.set(q.x, q.y, q.z);
+}
+function dimHHover(e) {
+  if (e.buttons) { dimHPrevClear(); return clearTip(); }
+  const rect = editRenderer.domElement.getBoundingClientRect(); pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1; raycaster.setFromCamera(pointer, editCamera);
+  const hit = surfPick(null, true); if (!hit || !hit.face) { dimHPrevClear(); return clearTip(); }
+  const q = dimHPick(e, hit); dimHPrevShow(q);
+  objTip.innerHTML = `<strong class="tip-delta">離地 ${Math.round(q.y)} mm</strong>${q.snap ? `<span style="display:block;font-size:11px;opacity:.75;margin-top:2px;">${esc(q.snap)}</span>` : ''}`; placeTip(e); editCanvasWrap.classList.remove('over-obj');
+}
+function dimHClick(e) {
+  const hit = surfPick(e, true); if (!hit || !hit.face) { showToast('請點在模型表面上', 'warning'); return true; }
+  const q = dimHPick(e, hit); dimHPrevClear(); clearTip();
+  if (q.y < 1) { showToast('這裡就是地面（離地 0），點要量的地方', 'warning'); return true; }
+  const item = getCurrentItem(); pushUndoSnapshot('新增高度標線'); item.dims = item.dims || [];
+  item.dims.push({ id: uid('dim'), stepId: appState.activeSubStepId, a: [q.x, 0, q.z], b: [q.x, q.y, q.z], h: 1 }); saveLibraryToStorage(); renderAll(false);
+  showToast(`已標註離地 ${Math.round(q.y)} mm${q.snap ? '（' + q.snap + '）' : ''}`); return true;
+}
+{ const _dc = dimClickAt; dimClickAt = function (e) { return dimMode === 'h' ? dimHClick(e) : _dc(e); }; }
+{ const _dh = dimHover; dimHover = function (e) { if (dimMode === 'h') return dimHHover(e); dimHPrevClear(); return _dh(e); }; }
+{ const _st = setTool; setTool = function (t) { const was = appState.assemblyTool; dimHPrevClear(); const r = _st(t); if (t === 'dim' && was !== 'dim' && dimMode === 'h') showToast('尺寸：目前是「量高度」（標語上可換回兩點距離）'); return r; }; }
+{ const _be = buildEditScene; buildEditScene = function (...a) { if (appState.assemblyTool !== 'dim' || dimMode !== 'h' || appState.editStep !== 3) dimHPrevClear(); return _be.apply(this, a); }; }
+dimBanner.innerHTML = dimBannerHtml();
+['pointerdown', 'pointerup', 'dblclick', 'wheel', 'contextmenu'].forEach(t => dimBanner.addEventListener(t, (e) => { if (e.target.closest?.('.dim-seg')) e.stopPropagation(); }));
+dimBanner.addEventListener('click', (e) => { const b = e.target.closest?.('[data-dm]'); if (!b) return; e.stopPropagation(); if (b.dataset.dm !== dimMode) dimModeSet(b.dataset.dm); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return; if (appState.viewMode !== 'edit' || appState.editStep !== 3 || appState.assemblyTool !== 'dim') return;
+  const t = e.target; if (e.isComposing || (t && t !== document.body && t !== document.documentElement && t.tagName !== 'CANVAS' && !t.closest?.('#dim-banner'))) return;
+  if (keySheet.classList.contains('open')) return;
+  if (modalBackdrop.classList.contains('open') || document.querySelector('dialog[open]')) return;
+  e.preventDefault(); e.stopPropagation(); dimModeSet(dimMode === 'h' ? 'two' : 'h');
+}, true);
+editRenderer.domElement.addEventListener('pointerleave', () => { if (dimHPrev?.visible) { dimHPrevClear(); clearTip(); } });
+/* ── 119R end ── */
 </script>
 </body>
 </html>
