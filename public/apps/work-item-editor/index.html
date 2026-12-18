@@ -3525,7 +3525,7 @@ function tipTick() {
   raycaster.setFromCamera(pointer, editCamera);
   const nHit = raycaster.intersectObjects(editContentGroup.children.filter(c => c.userData?.note), false)[0];
   if (nHit) { const n = (getCurrentItem().notes || []).find(x => x.id === nHit.object.userData.note); if (n) { if (tipRow) { tipRow.classList.remove('hover-linked'); tipRow = null; } objTip.innerHTML = `<strong>備忘 ${noteNumber(getCurrentItem(), n)}</strong><span class="tip-note">${esc(n.text)}</span>`; placeTip(e); return; } }
-  const hits = raycaster.intersectObjects(editContentGroup.children.filter(c => c.userData?.kind), true);
+  const hits = tolPick(e, editContentGroup.children.filter(c => { const k = c.userData?.kind; return (k === 'wood' || k === 'layer' || k === 'fastener') && !(appState.lockPreviousSteps && c.userData.stepId !== appState.activeSubStepId); }), true);
   if (!hits.length) return clearTip();
   let root = hits[0].object; while (root.parent && root.parent !== editContentGroup) root = root.parent;
   const ref = { kind: root.userData.kind, id: root.userData.id }, d = getObjectData(getCurrentItem(), ref); if (!d) return clearTip();
