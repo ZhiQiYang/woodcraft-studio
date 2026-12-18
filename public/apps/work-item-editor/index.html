@@ -995,7 +995,7 @@ body.phone-ui.sheet-on .edit-viewport-col{padding-bottom:var(--sheet-h,0px)}body
 body.phone-ui .sheet-wait{visibility:hidden!important;pointer-events:none!important}
 .kb-only{font-style:normal}body.phone-ui .kb-only{display:none}body.phone-ui .mode-banner{top:10px;bottom:auto;left:8px;right:auto;transform:none;max-width:calc(100% - 16px);padding:7px 13px;line-height:1.4;animation:none;pointer-events:none}body.phone-ui:has(.mode-banner.visible) #edit-pills,body.phone-ui:has(.mode-banner.visible) .cam-mode-pill{display:none!important}body.phone-ui:has(.mode-banner.visible) #edit-canvas-wrap #edit-dims-hud{top:52px!important}body.phone-ui #mode-chip{pointer-events:auto;cursor:pointer}body.phone-ui #mode-chip::after{content:'\2715';margin-left:8px;font-size:12px;opacity:.85}
 body.phone-ui #toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 48px);width:max-content;max-width:calc(100vw - 20px)}body.phone-ui.kb-open #toast{top:calc(var(--vt,0px) + 6px)}
-body.phone-ui .as-sheet:not(#dwg-win){overflow-x:hidden!important}body.phone-ui.sheet-on .cam-mode-pill{display:none!important}body.phone-ui.sheet-on:has(#modal-dialog.as-sheet,#note-editor.as-sheet,#pal-fly.as-sheet,#split-panel.as-sheet,#tile-panel.as-sheet,#right-inspector.as-sheet) #edit-pills{display:none!important}body.phone-ui.sheet-on #edit-canvas-wrap #edit-dims-hud{top:10px!important}body.phone-ui.sheet-on:has(#guide-panel.as-sheet,#site-panel.as-sheet,#check-panel.as-sheet,#dwg-win.as-sheet) #edit-canvas-wrap #edit-dims-hud{top:64px!important}body.phone-ui.sheet-on #edit-pills{top:10px!important}
+body.phone-ui .as-sheet:not(#dwg-win){overflow-x:hidden!important}body.phone-ui.sheet-on .cam-mode-pill{display:none!important}body.phone-ui.sheet-on:has(#modal-dialog.as-sheet,#note-editor.as-sheet,#pal-fly.as-sheet,#split-panel.as-sheet,#tile-panel.as-sheet,#right-inspector.as-sheet) #edit-pills{display:none!important}body.phone-ui.sheet-on #edit-canvas-wrap #edit-dims-hud{top:10px!important}body.phone-ui.sheet-on:has(#guide-panel.as-sheet,#site-panel.as-sheet,#check-panel.as-sheet,#dwg-win.as-sheet,#datum-panel.as-sheet) #edit-canvas-wrap #edit-dims-hud{top:64px!important}body.phone-ui.sheet-on #edit-pills{top:10px!important}
 body.phone-ui #modal-dialog.as-sheet{display:flex;flex-direction:column}body.phone-ui #modal-dialog.as-sheet .modal-header{padding:12px 14px 2px 18px;flex:none;font-size:15px}body.phone-ui #modal-dialog.as-sheet .modal-body{padding:6px 18px 10px;gap:8px;overflow:auto;min-height:0}body.phone-ui #modal-dialog.as-sheet .modal-footer{padding:8px 18px 12px;flex:none;border-top:1px solid var(--border)}
 .insp-peek{display:none}body.phone-ui .insp-peek{display:flex;gap:4px;align-items:center;flex:1 1 100%;min-width:0}body.phone-ui #right-inspector>.card-title{display:none}
 .insp-peek button{flex:none;width:38px;height:38px;border:none;border-radius:10px;background:transparent;color:var(--text);display:grid;place-items:center;font:inherit}.insp-peek [data-ip=del]{color:var(--danger)}
@@ -1118,6 +1118,17 @@ body.phone-ui #add-palette.pal-slim button{min-width:44px;padding:0 2px}
 /* 115C 畫骨架視窗的材料選單：跟著欄寬，太長就用「…」 */
 #sk-win select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #sk-win .sk-spec{margin-top:-1px;font-variant-numeric:tabular-nums}
+/* 119B 基準面／雷射面板：樣式照 #guide-panel，電腦版浮在畫布右側（右邊的屬性面板先讓開） */
+#datum-panel{position:absolute;right:14px;top:56px;z-index:9;width:318px;max-height:calc(100% - 320px);overflow:auto;display:none;flex-direction:column;gap:10px;padding:12px 13px 13px;background:rgba(255,255,255,.96);backdrop-filter:blur(18px);border-radius:16px;box-shadow:var(--sh-3);font-size:12px;cursor:var(--cur-arrow)}
+body:has(#datum-panel[style*="flex"]) #right-inspector{display:none}
+.dt-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dt-all{display:flex;justify-content:flex-end}
+.dt-seg{display:inline-flex;border-radius:9px;background:#e6e8ec;padding:2px;flex:none}.dt-seg button{border:none;background:transparent;border-radius:7px;padding:3px 9px;font:inherit;font-weight:650;cursor:var(--cur-hand);color:var(--text-secondary)}.dt-seg button.on{background:#fff;color:#2563eb;box-shadow:var(--sh-1)}.dt-seg button.on[data-n="1"]{color:#dc2626}
+.dt-name{font-weight:650;border-color:transparent!important;background:transparent!important;padding-left:2px}.dt-name:focus{border-color:var(--border-strong)!important;background:#fff!important}
+.dt-cnt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dt-row .guide-top input.num{min-width:0}
+.dt-draft{background:#eff6ff;outline:1.5px solid #93c5fd}.dt-act{justify-content:flex-end}
+.dt-foot{line-height:1.6;border-top:1px solid var(--border);padding-top:8px}
+body.phone-ui #datum-panel .btn,body.phone-ui #datum-panel .dt-seg button,body.phone-ui #datum-panel .left-x{min-height:44px;min-width:44px}body.phone-ui #datum-panel .input{font-size:16px;min-height:44px}body.phone-ui #datum-panel .dt-val{flex:1}
+#touch-bar .tb-u{align-self:center;padding:0 2px;font-weight:650}#touch-bar .dt-seg2 button{flex:1}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -1437,13 +1448,320 @@ function validateWorkItem(raw) {
     if (!raw.nodePositions || typeof raw.nodePositions !== 'object' || Array.isArray(raw.nodePositions)) return { ok: false, reason: 'nodePositions 必須為物件' };
     for (const [k, v] of Object.entries(raw.nodePositions)) { if (!v || typeof v !== 'object' || !isFiniteNum(v.x) || !isFiniteNum(v.y)) return { ok: false, reason: `nodePositions.${k} 無效` }; nodePositions[k] = { x: v.x, y: v.y }; }
   }
+  const datums = dtClean(raw.datums), marks = mkClean(raw.marks, raw);
   const repairs = [];
-  [[rawMaterials, 'id', '原料', 'raw'], [cutRequests, 'id', '加工件', 'cut'], [assemblySteps, 'id', '步驟', 'sub'], [assemblyItems, 'instanceId', '角材', 'inst'], [fasteners, 'id', '固定點', 'fx'], [extraLayers, 'id', '構件', 'layer']].forEach(([list, key, label, pre]) => { const seen = new Set(); list.forEach(x => { if (seen.has(x[key])) { repairs.push(`已補建新 ID：${label} ID「${x[key]}」重複`); x[key] = uid(pre); } seen.add(x[key]); }); });
-  { const sids = new Set(assemblySteps.map(s => s.id)); let n = 0; [assemblyItems, fasteners, extraLayers].forEach(list => list.forEach(x => { if (!sids.has(x.stepId)) { x.stepId = fbSub; n++; } })); if (n) repairs.push(`已補建：${n} 個物件指向不存在的步驟，已放到第一個步驟`); }
+  [[rawMaterials, 'id', '原料', 'raw'], [cutRequests, 'id', '加工件', 'cut'], [assemblySteps, 'id', '步驟', 'sub'], [assemblyItems, 'instanceId', '角材', 'inst'], [fasteners, 'id', '固定點', 'fx'], [extraLayers, 'id', '構件', 'layer'], [datums, 'id', '基準面', 'dt'], [marks, 'id', '墨線', 'mk']].forEach(([list, key, label, pre]) => { const seen = new Set(); list.forEach(x => { if (seen.has(x[key])) { repairs.push(`已補建新 ID：${label} ID「${x[key]}」重複`); x[key] = uid(pre); } seen.add(x[key]); }); });
+  { const sids = new Set(assemblySteps.map(s => s.id)); let n = 0; [assemblyItems, fasteners, extraLayers, marks].forEach(list => list.forEach(x => { if (!sids.has(x.stepId)) { x.stepId = fbSub; n++; } })); if (n) repairs.push(`已補建：${n} 個物件指向不存在的步驟，已放到第一個步驟`); }
   repairRefs(rawMaterials, cutRequests, assemblyItems, repairs);
   const exPh = new Set(assemblySteps.map(s => s.phase).filter(Boolean));
   const collapsedPhases = Array.isArray(raw.collapsedPhases) ? [...new Set(raw.collapsedPhases.filter(p => typeof p === 'string' && exPh.has(p.trim())).map(p => p.trim()))] : [];
-  return { ok: true, repairs, item: { id: typeof raw.id === 'string' && raw.id.trim() ? raw.id : uid('item'), name, category: typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim().slice(0, 20) : '', kerf, rawMaterials, cutRequests, assemblySteps, assemblyItems, fasteners, extraLayers, ...(Array.isArray(raw.modRules) && raw.modRules.length ? { modRules: raw.modRules.filter(r => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.first === 'string' && typeof r.last === 'string' && Number.isFinite(r.module) && r.module > 0).slice(0, 50).map(r => ({ id: r.id, ...(typeof r.fg === 'string' && r.fg.length <= 60 ? { fg: r.fg } : {}), ...(typeof r.at === 'string' && r.at.length <= 12 ? { at: r.at } : {}), first: r.first, last: r.last, mids: (Array.isArray(r.mids) ? r.mids : []).filter(x => typeof x === 'string').slice(0, 400), module: r.module, ...(Number.isFinite(r.within) && r.within > r.module ? { within: r.within } : {}), ...(r.grid && typeof r.grid === 'object' && Number.isFinite(r.grid.P) && r.grid.P > 0 ? { grid: { P: r.grid.P, gap: Math.max(0, Number(r.grid.gap) || 0), shift: Number(r.grid.shift) || 0, g0: Number(r.grid.g0) || 0 } } : {}), ...(r.sub ? { sub: true } : {}), ...(typeof r.seamSkip === 'boolean' ? { seamSkip: r.seamSkip } : {}), ...(r.endSkip ? { endSkip: true } : {}), ...(r.sheetOnly ? { sheetOnly: true } : {}), ...(r.blockOnly && r.block && typeof r.block === 'object' && typeof r.block.rawId === 'string' ? { blockOnly: true, block: { rawId: r.block.rawId, w: Number(r.block.w) || 30, h: Number(r.block.h) || 30, rot: (Array.isArray(r.block.rot) ? r.block.rot : [0, 0, 0]).slice(0, 3).map(v => Number(v) || 0), offs: (Array.isArray(r.block.offs) ? r.block.offs : []).filter(Array.isArray).slice(0, 40).map(o => o.slice(0, 3).map(v => Number(v) || 0)), stepId: typeof r.block.stepId === 'string' ? r.block.stepId : '' }, blockIds: (Array.isArray(r.blockIds) ? r.blockIds : []).filter(x => typeof x === 'string').slice(0, 2000) } : {}), ...(r.sheet && typeof r.sheet === 'object' && Number.isFinite(r.sheet.w) && Number.isFinite(r.sheet.h) ? { sheet: { stockId: typeof r.sheet.stockId === 'string' ? r.sheet.stockId : '', name: String(r.sheet.name || '面材').slice(0, 60), w: r.sheet.w, h: r.sheet.h, ...(Array.isArray(r.sheet.off) ? { off: r.sheet.off.slice(0, 3).map(v => Number(v) || 0) } : Number.isFinite(r.sheet.x) ? { x: r.sheet.x, y: Number(r.sheet.y) || 0 } : {}), rot: (Array.isArray(r.sheet.rot) ? r.sheet.rot : [0, 0, 0]).slice(0, 3).map(v => Number(v) || 0), color: sanitizeColor(r.sheet.color, '#e2e8f0'), opacity: Number.isFinite(r.sheet.opacity) ? r.sheet.opacity : 0.9, stepId: typeof r.sheet.stepId === 'string' ? r.sheet.stepId : '' }, layerIds: (Array.isArray(r.layerIds) ? r.layerIds : []).filter(x => typeof x === 'string').slice(0, 400), sig: typeof r.sig === 'string' ? r.sig.slice(0, 4000) : '' } : {}), ...(Array.isArray(r.rails) && r.rails.length ? { rails: r.rails.filter(x => typeof x === 'string').slice(0, 20), g0: Number(r.g0) || 0, g1: Number(r.g1) || 0 } : {}), fx: r.fx && typeof r.fx === 'object' ? Object.fromEntries(Object.entries(r.fx).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter(x => typeof x === 'string').slice(0, 40)])) : {} })) } : {}), notes: (Array.isArray(raw.notes) ? raw.notes : []).filter(n => n && typeof n === 'object' && typeof n.id === 'string' && typeof n.stepId === 'string' && isVec3(n.pos) && typeof n.text === 'string' && n.text.trim()).slice(0, 1000).map(n => ({ id: n.id, stepId: n.stepId, pos: [...n.pos], text: n.text.trim().slice(0, 120) })), dims: (Array.isArray(raw.dims) ? raw.dims : []).filter(d => d && typeof d === 'object' && typeof d.id === 'string' && typeof d.stepId === 'string' && isVec3(d.a) && isVec3(d.b)).slice(0, 1000).map(d => ({ id: d.id, stepId: d.stepId, a: [...d.a], b: [...d.b] })), site: (Array.isArray(raw.site) ? raw.site : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string' && isVec3(x.pos) && isVec3(x.size) && x.size.every(v => v > 0)).slice(0, 300).map(x => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '現場物件', pos: [...x.pos], size: [...x.size], ...(x.room ? { room: 1 } : {}), ...(x.imp ? { imp: 1 } : {}), ...(x.hide ? { hide: 1 } : {}) })), ...(Array.isArray(raw.cutSteps) && raw.cutSteps.length > 1 ? { cutSteps: raw.cutSteps.filter(x => x && typeof x === 'object' && typeof x.id === 'string').slice(0, 40).map(x => ({ id: x.id, title: typeof x.title === 'string' ? x.title.slice(0, 40) : '', desc: typeof x.desc === 'string' ? x.desc.slice(0, 200) : '' })) } : {}), ...(Array.isArray(raw.guides) ? { guides: raw.guides.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && (x.axis === 'x' || x.axis === 'y' || x.axis === 'z') && isFiniteNum(x.v)).slice(0, 500).map(x => ({ id: x.id, axis: x.axis, v: x.v, ...(x.hide ? { hide: 1 } : {}) })) } : {}), ...(Array.isArray(raw.sticks) ? { sticks: raw.sticks.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.rawId === 'string' && Array.isArray(x.segs)).slice(0, 3000).map(x => ({ id: x.id, rawId: x.rawId, segs: x.segs.filter(v => typeof v === 'string').slice(0, 300) })) } : {}), ...(Array.isArray(raw.stock) ? { stock: raw.stock.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && [x.w, x.h, x.d, x.qty].every(v => isFiniteNum(v) && v > 0)).slice(0, 500).map(x => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '構件', w: x.w, h: x.h, d: x.d, color: sanitizeColor(x.color, '#a78bfa'), opacity: isFiniteNum(x.opacity) && x.opacity > 0 && x.opacity <= 1 ? x.opacity : 0.9, qty: Math.round(x.qty), ...(x.auto ? { auto: 1 } : {}) })) } : {}), ...(Array.isArray(raw.fixTypes) ? { fixTypes: raw.fixTypes.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.name === 'string' && x.name.trim()).slice(0, 100).map(x => ({ id: x.id, name: x.name.trim().slice(0, 30), color: sanitizeColor(x.color, '#ef4444') })) } : {}), ...(Array.isArray(raw.drawings) && raw.drawings.length ? { drawings: raw.drawings.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id && x.id.length <= 80 && typeof x.name === 'string' && isFiniteNum(x.w) && x.w >= 1 && x.w <= 40000 && isFiniteNum(x.h) && x.h >= 1 && x.h <= 40000).slice(0, 40).map(x => { const q = x.pin, ok = q && typeof q === 'object' && (q.pl === 'floor' || q.pl === 'wall') && [0, 1, 2, 3].includes(q.r) && isFiniteNum(q.W) && q.W >= 10 && q.W <= 2e6 && isFiniteNum(q.ax) && isFiniteNum(q.ay) && isVec3(q.p) && q.p.every(n => Math.abs(n) <= 1e6); return { id: x.id, name: x.name.trim().slice(0, 60) || '圖面', w: Math.round(x.w), h: Math.round(x.h), ...(ok ? { pin: { pl: q.pl, r: q.r, st: q.st === 'full' ? 'full' : 'line', W: q.W, ax: Math.min(1, Math.max(0, q.ax)), ay: Math.min(1, Math.max(0, q.ay)), p: [...q.p], ...(q.hide ? { hide: 1 } : {}) } } : {}) }; }) } : {}), nodePositions, manualLayout: typeof raw.manualLayout === 'boolean' ? raw.manualLayout : Object.keys(nodePositions).length > 0, layoutMode: (raw.layoutMode === 'auto' || raw.layoutMode === 'grid' || raw.layoutMode === 'row') ? raw.layoutMode : 'auto', collapsedPhases } };
+  return { ok: true, repairs, item: { id: typeof raw.id === 'string' && raw.id.trim() ? raw.id : uid('item'), name, category: typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim().slice(0, 20) : '', kerf, rawMaterials, cutRequests, assemblySteps, assemblyItems, fasteners, extraLayers, ...(Array.isArray(raw.modRules) && raw.modRules.length ? { modRules: raw.modRules.filter(r => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.first === 'string' && typeof r.last === 'string' && Number.isFinite(r.module) && r.module > 0).slice(0, 50).map(r => ({ id: r.id, ...(typeof r.fg === 'string' && r.fg.length <= 60 ? { fg: r.fg } : {}), ...(typeof r.at === 'string' && r.at.length <= 12 ? { at: r.at } : {}), first: r.first, last: r.last, mids: (Array.isArray(r.mids) ? r.mids : []).filter(x => typeof x === 'string').slice(0, 400), module: r.module, ...(Number.isFinite(r.within) && r.within > r.module ? { within: r.within } : {}), ...(r.grid && typeof r.grid === 'object' && Number.isFinite(r.grid.P) && r.grid.P > 0 ? { grid: { P: r.grid.P, gap: Math.max(0, Number(r.grid.gap) || 0), shift: Number(r.grid.shift) || 0, g0: Number(r.grid.g0) || 0 } } : {}), ...(r.sub ? { sub: true } : {}), ...(typeof r.seamSkip === 'boolean' ? { seamSkip: r.seamSkip } : {}), ...(r.endSkip ? { endSkip: true } : {}), ...(r.sheetOnly ? { sheetOnly: true } : {}), ...(r.blockOnly && r.block && typeof r.block === 'object' && typeof r.block.rawId === 'string' ? { blockOnly: true, block: { rawId: r.block.rawId, w: Number(r.block.w) || 30, h: Number(r.block.h) || 30, rot: (Array.isArray(r.block.rot) ? r.block.rot : [0, 0, 0]).slice(0, 3).map(v => Number(v) || 0), offs: (Array.isArray(r.block.offs) ? r.block.offs : []).filter(Array.isArray).slice(0, 40).map(o => o.slice(0, 3).map(v => Number(v) || 0)), stepId: typeof r.block.stepId === 'string' ? r.block.stepId : '' }, blockIds: (Array.isArray(r.blockIds) ? r.blockIds : []).filter(x => typeof x === 'string').slice(0, 2000) } : {}), ...(r.sheet && typeof r.sheet === 'object' && Number.isFinite(r.sheet.w) && Number.isFinite(r.sheet.h) ? { sheet: { stockId: typeof r.sheet.stockId === 'string' ? r.sheet.stockId : '', name: String(r.sheet.name || '面材').slice(0, 60), w: r.sheet.w, h: r.sheet.h, ...(Array.isArray(r.sheet.off) ? { off: r.sheet.off.slice(0, 3).map(v => Number(v) || 0) } : Number.isFinite(r.sheet.x) ? { x: r.sheet.x, y: Number(r.sheet.y) || 0 } : {}), rot: (Array.isArray(r.sheet.rot) ? r.sheet.rot : [0, 0, 0]).slice(0, 3).map(v => Number(v) || 0), color: sanitizeColor(r.sheet.color, '#e2e8f0'), opacity: Number.isFinite(r.sheet.opacity) ? r.sheet.opacity : 0.9, stepId: typeof r.sheet.stepId === 'string' ? r.sheet.stepId : '' }, layerIds: (Array.isArray(r.layerIds) ? r.layerIds : []).filter(x => typeof x === 'string').slice(0, 400), sig: typeof r.sig === 'string' ? r.sig.slice(0, 4000) : '' } : {}), ...(Array.isArray(r.rails) && r.rails.length ? { rails: r.rails.filter(x => typeof x === 'string').slice(0, 20), g0: Number(r.g0) || 0, g1: Number(r.g1) || 0 } : {}), fx: r.fx && typeof r.fx === 'object' ? Object.fromEntries(Object.entries(r.fx).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter(x => typeof x === 'string').slice(0, 40)])) : {} })) } : {}), notes: (Array.isArray(raw.notes) ? raw.notes : []).filter(n => n && typeof n === 'object' && typeof n.id === 'string' && typeof n.stepId === 'string' && isVec3(n.pos) && typeof n.text === 'string' && n.text.trim()).slice(0, 1000).map(n => ({ id: n.id, stepId: n.stepId, pos: [...n.pos], text: n.text.trim().slice(0, 120) })), dims: (Array.isArray(raw.dims) ? raw.dims : []).filter(d => d && typeof d === 'object' && typeof d.id === 'string' && typeof d.stepId === 'string' && isVec3(d.a) && isVec3(d.b)).slice(0, 1000).map(d => ({ id: d.id, stepId: d.stepId, a: [...d.a], b: [...d.b] })), site: (Array.isArray(raw.site) ? raw.site : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string' && isVec3(x.pos) && isVec3(x.size) && x.size.every(v => v > 0)).slice(0, 300).map(x => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '現場物件', pos: [...x.pos], size: [...x.size], ...(x.room ? { room: 1 } : {}), ...(x.imp ? { imp: 1 } : {}), ...(x.hide ? { hide: 1 } : {}) })), ...(Array.isArray(raw.cutSteps) && raw.cutSteps.length > 1 ? { cutSteps: raw.cutSteps.filter(x => x && typeof x === 'object' && typeof x.id === 'string').slice(0, 40).map(x => ({ id: x.id, title: typeof x.title === 'string' ? x.title.slice(0, 40) : '', desc: typeof x.desc === 'string' ? x.desc.slice(0, 200) : '' })) } : {}), ...(Array.isArray(raw.guides) ? { guides: raw.guides.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && (x.axis === 'x' || x.axis === 'y' || x.axis === 'z') && isFiniteNum(x.v)).slice(0, 500).map(x => ({ id: x.id, axis: x.axis, v: x.v, ...(x.hide ? { hide: 1 } : {}) })) } : {}), ...(Array.isArray(raw.sticks) ? { sticks: raw.sticks.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.rawId === 'string' && Array.isArray(x.segs)).slice(0, 3000).map(x => ({ id: x.id, rawId: x.rawId, segs: x.segs.filter(v => typeof v === 'string').slice(0, 300) })) } : {}), ...(Array.isArray(raw.stock) ? { stock: raw.stock.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && [x.w, x.h, x.d, x.qty].every(v => isFiniteNum(v) && v > 0)).slice(0, 500).map(x => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '構件', w: x.w, h: x.h, d: x.d, color: sanitizeColor(x.color, '#a78bfa'), opacity: isFiniteNum(x.opacity) && x.opacity > 0 && x.opacity <= 1 ? x.opacity : 0.9, qty: Math.round(x.qty), ...(x.auto ? { auto: 1 } : {}) })) } : {}), ...(Array.isArray(raw.fixTypes) ? { fixTypes: raw.fixTypes.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.name === 'string' && x.name.trim()).slice(0, 100).map(x => ({ id: x.id, name: x.name.trim().slice(0, 30), color: sanitizeColor(x.color, '#ef4444') })) } : {}), ...(Array.isArray(raw.drawings) && raw.drawings.length ? { drawings: raw.drawings.filter(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id && x.id.length <= 80 && typeof x.name === 'string' && isFiniteNum(x.w) && x.w >= 1 && x.w <= 40000 && isFiniteNum(x.h) && x.h >= 1 && x.h <= 40000).slice(0, 40).map(x => { const q = x.pin, ok = q && typeof q === 'object' && (q.pl === 'floor' || q.pl === 'wall') && [0, 1, 2, 3].includes(q.r) && isFiniteNum(q.W) && q.W >= 10 && q.W <= 2e6 && isFiniteNum(q.ax) && isFiniteNum(q.ay) && isVec3(q.p) && q.p.every(n => Math.abs(n) <= 1e6); return { id: x.id, name: x.name.trim().slice(0, 60) || '圖面', w: Math.round(x.w), h: Math.round(x.h), ...(ok ? { pin: { pl: q.pl, r: q.r, st: q.st === 'full' ? 'full' : 'line', W: q.W, ax: Math.min(1, Math.max(0, q.ax)), ay: Math.min(1, Math.max(0, q.ay)), p: [...q.p], ...(q.hide ? { hide: 1 } : {}) } } : {}) }; }) } : {}), ...(datums.length ? { datums } : {}), ...(marks.length ? { marks } : {}), nodePositions, manualLayout: typeof raw.manualLayout === 'boolean' ? raw.manualLayout : Object.keys(nodePositions).length > 0, layoutMode: (raw.layoutMode === 'auto' || raw.layoutMode === 'grid' || raw.layoutMode === 'row') ? raw.layoutMode : 'auto', collapsedPhases } };
+}
+/* ── 119A. 基準面／雷射水平儀＋墨線（A1：資料與純函式）──
+   基準面 item.datums：{id, name?, ax:'y'|'x'|'z'|'n', v, n?, src?, laser?, o?, hide?}，平面 n·p = v。
+   墨線 item.marks：{id, stepId, own:{k,id}, f:'+x'…'-z', a, b, dm, dt?}，a、b 是擁有者的局部座標（盒子中心為原點）。
+   擁有者局部軸：角材 x=length y=h z=w；板材 x=w y=h z=d；現場物件不旋轉（局部＝世界−pos）。
+   🔒1A 雷射只照到第一個碰到的表面（laserVis 事件角度掃描）；🔒2A 墨線跟著擁有者走（存局部座標）。 */
+function dtClean(list) {
+  const out = [];
+  for (const d of Array.isArray(list) ? list : []) {
+    if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !['y', 'x', 'z', 'n'].includes(d.ax) || typeof d.v !== 'number' || !Number.isFinite(d.v)) continue;
+    let n = null;
+    if (d.ax === 'n') { if (!isVec3(d.n)) continue; const L = Math.hypot(d.n[0], d.n[1], d.n[2]); if (!(L > 1e-6)) continue; n = Math.abs(L - 1) > 1e-12 ? d.n.map(x => x / L) : [...d.n]; }
+    const nm = typeof d.name === 'string' ? d.name.trim().slice(0, 30) : '', s = d.src, srcOk = s && typeof s === 'object' && ['wood', 'layer', 'site'].includes(s.k) && typeof s.id === 'string' && s.id.length <= 80;
+    out.push({ id: d.id, ...(nm ? { name: nm } : {}), ax: d.ax, v: d.v, ...(n ? { n } : {}), ...(srcOk ? { src: { k: s.k, id: s.id, off: typeof s.off === 'number' && Number.isFinite(s.off) ? s.off : 0 } } : {}), ...(d.laser ? { laser: 1 } : {}), ...(isVec3(d.o) ? { o: [...d.o] } : {}), ...(d.hide ? { hide: 1 } : {}) });
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+function mkClean(list, src) {
+  const out = [], ok3 = (v) => isVec3(v) && v.every(x => Math.abs(x) <= 1e6);
+  for (const m of Array.isArray(list) ? list : []) {
+    if (!m || typeof m !== 'object' || typeof m.id !== 'string' || typeof m.stepId !== 'string' || !m.own || typeof m.own !== 'object' || !['wood', 'layer', 'site'].includes(m.own.k) || typeof m.own.id !== 'string' || !['+x', '-x', '+y', '-y', '+z', '-z'].includes(m.f) || !ok3(m.a) || !ok3(m.b)) continue;
+    const dm = isVec3(m.dm) && m.dm.every(x => x > 0) ? [...m.dm] : (src && typeof src === 'object' ? (() => { const o = m.own, L = o.k === 'wood' ? src.assemblyItems : o.k === 'layer' ? src.extraLayers : src.site, d = Array.isArray(L) ? L.find(x => x && (o.k === 'wood' ? x.instanceId : x.id) === o.id) : null, v = !d ? null : o.k === 'wood' ? [d.length, d.h, d.w] : o.k === 'layer' ? [d.w, d.h, d.d] : d.size; return Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && Number.isFinite(x) && x > 0) ? [...v] : null; })() : null) || [0, 1, 2].map(i => Math.max(0.1, 2 * Math.max(Math.abs(m.a[i]), Math.abs(m.b[i]))));
+    out.push({ id: m.id, stepId: m.stepId, own: { k: m.own.k, id: m.own.id }, f: m.f, a: [...m.a], b: [...m.b], dm, ...(typeof m.dt === 'string' ? { dt: m.dt } : {}) });
+    if (out.length >= 3000) break;
+  }
+  return out;
+}
+/* 旋轉矩陣（列優先 9 格，第 i 欄＝局部第 i 軸在世界的方向），同 THREE.Euler(rot,'XYZ') */
+function dtRot(rot) {
+  const r = rot || [0, 0, 0], a = Math.cos(r[0]), b = Math.sin(r[0]), c = Math.cos(r[1]), d = Math.sin(r[1]), e = Math.cos(r[2]), f = Math.sin(r[2]), ae = a * e, af = a * f, be = b * e, bf = b * f;
+  return [c * e, -c * f, d, af + be * d, ae - bf * d, -b * c, bf - ae * d, be + af * d, a * c];
+}
+function dtSolidOf(k, d) {
+  const dm = k === 'wood' ? [d.length, d.h, d.w] : k === 'layer' ? [d.w, d.h, d.d] : [...d.size], rot = k === 'site' ? [0, 0, 0] : [...(d.rot || [0, 0, 0])];
+  return { k, id: k === 'wood' ? d.instanceId : d.id, name: typeof d.name === 'string' ? d.name : '', pos: [...d.pos], rot, dm, h: dm.map(x => x / 2), R: dtRot(rot), ...(k === 'site' && d.room ? { room: 1 } : {}) };
+}
+/* 參與計算的物件；visKeys＝畫面上真的有畫的（'wood:id'、'layer:id'、'site:id'），null＝全部（隱藏的現場物件除外） */
+function dtSolids(item, visKeys) {
+  const L = [], ok = (k, id) => visKeys ? visKeys.has(k + ':' + id) : true;
+  (item.assemblyItems || []).forEach(p => { if (ok('wood', p.instanceId)) L.push(dtSolidOf('wood', p)); });
+  (item.extraLayers || []).forEach(l => { if (ok('layer', l.id)) L.push(dtSolidOf('layer', l)); });
+  (item.site || []).forEach(x => { if (visKeys ? ok('site', x.id) : !x.hide) L.push(dtSolidOf('site', x)); });
+  return L;
+}
+function dtVisKeys(g) {
+  const S = new Set();
+  ((g && g.children) || []).forEach(o => { const u = o.userData || {}; if (o.visible === false) return; if (u.kind === 'wood' || u.kind === 'layer') S.add(u.kind + ':' + u.id); else if (u.site) S.add('site:' + u.site); });
+  return S;
+}
+function dtPlane(d) {
+  if (d.ax === 'x') return { n: [1, 0, 0], c: d.v };
+  if (d.ax === 'z') return { n: [0, 0, 1], c: d.v };
+  if (d.ax === 'n' && Array.isArray(d.n)) { const L = Math.hypot(d.n[0], d.n[1], d.n[2]) || 1; return { n: d.n.map(x => x / L), c: d.v }; }
+  return { n: [0, 1, 0], c: d.v };
+}
+/* 面內座標軸 [U, V]：水平面 U=+X V=+Z；直立面 U 水平、V=+Y */
+function dtBasis(n) {
+  const x = n[0], y = n[1], z = n[2], E = 1e-12;
+  if (Math.abs(x) < E && Math.abs(z) < E) return [[1, 0, 0], [0, 0, 1]];
+  if (Math.abs(y) < E && Math.abs(z) < E) return [[0, 0, 1], [0, 1, 0]];
+  if (Math.abs(x) < E && Math.abs(y) < E) return [[1, 0, 0], [0, 1, 0]];
+  const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], e = Math.abs(y) < 0.9 ? [0, 1, 0] : [1, 0, 0], u = cr(e, n), L = Math.hypot(u[0], u[1], u[2]), U = u.map(v => v / L);
+  return [U, cr(n, U)];
+}
+function dtProj(pl, p) {
+  const n = pl.n, d = n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - pl.c;
+  return [p[0] - d * n[0], p[1] - d * n[1], p[2] - d * n[2]];
+}
+/* 平面切定向盒 → [{f, a, b, cop?, f2?}]（局部座標）。共面（0.05mm）回傳那一面四邊＋cop；落在稜上的段只回一次，f2＝共用的另一面 */
+function dtBoxSegs(pl, s) {
+  const n = pl.n, R = s.R || dtRot(s.rot), h = s.h || s.dm.map(x => x / 2), P = s.pos, out = [], E = 1e-6, AX = 'xyz', FN = ['+x', '-x', '+y', '-y', '+z', '-z'];
+  const nl = [n[0] * R[0] + n[1] * R[3] + n[2] * R[6], n[0] * R[1] + n[1] * R[4] + n[2] * R[7], n[0] * R[2] + n[1] * R[5] + n[2] * R[8]], cl = pl.c - (n[0] * P[0] + n[1] * P[1] + n[2] * P[2]);
+  if (Math.abs(cl) > Math.abs(nl[0]) * h[0] + Math.abs(nl[1]) * h[1] + Math.abs(nl[2]) * h[2] + 0.05) return out;
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3, k = (i + 2) % 3;
+    if (nl[j] * nl[j] + nl[k] * nl[k] >= 1e-12) continue;
+    for (const sg of [1, -1]) {
+      if (Math.abs(nl[i] * sg * h[i] - cl) > 0.05) continue;
+      const f = (sg > 0 ? '+' : '-') + AX[i], C = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, w]) => { const p = [0, 0, 0]; p[i] = sg * h[i]; p[j] = u * h[j]; p[k] = w * h[k]; return p; });
+      return C.map((p, q) => ({ f, a: p, b: C[(q + 1) % 4], cop: 1 }));
+    }
+  }
+  for (let fi = 0; fi < 6; fi++) {
+    const i = fi >> 1, sg = fi & 1 ? -1 : 1, j = (i + 1) % 3, k = (i + 2) % 3, dd = nl[j] * nl[j] + nl[k] * nl[k];
+    if (dd < 1e-12) continue;
+    const r = cl - nl[i] * sg * h[i], u0 = r * nl[j] / dd, w0 = r * nl[k] / dd, L = Math.sqrt(dd), du = -nl[k] / L, dw = nl[j] / L;
+    let t0 = -Infinity, t1 = Infinity, bad = false;
+    for (let q = 0; q < 2; q++) {
+      const p0 = q ? w0 : u0, dv = q ? dw : du, hh = q ? h[k] : h[j];
+      if (Math.abs(dv) < 1e-12) { if (Math.abs(p0) > hh + E) bad = true; continue; }
+      let ta = (-hh - p0) / dv, tb = (hh - p0) / dv;
+      if (ta > tb) { const tt = ta; ta = tb; tb = tt; }
+      if (ta > t0) t0 = ta;
+      if (tb < t1) t1 = tb;
+    }
+    if (bad || !(t1 - t0 >= 0.05)) continue;
+    const a = [0, 0, 0], b = [0, 0, 0];
+    a[i] = b[i] = sg * h[i];
+    a[j] = Math.max(-h[j], Math.min(h[j], u0 + du * t0)); a[k] = Math.max(-h[k], Math.min(h[k], w0 + dw * t0));
+    b[j] = Math.max(-h[j], Math.min(h[j], u0 + du * t1)); b[k] = Math.max(-h[k], Math.min(h[k], w0 + dw * t1));
+    const seg = { f: FN[fi], a, b };
+    let skip = false;
+    for (let e = 0; e < 4; e++) {
+      const m = e < 2 ? j : k, sm = e & 1 ? -1 : 1;
+      if (sm * a[m] >= h[m] - E && sm * b[m] >= h[m] - E) { if (m * 2 + (e & 1) < fi) skip = true; else seg.f2 = FN[m * 2 + (e & 1)]; }
+    }
+    if (!skip) out.push(seg);
+  }
+  return out;
+}
+/* 🔒1A 雷射：從 o 在面內 360° 打出去，只留第一個碰到的表面。事件角度法 O(E·K)。
+   回傳 {vis:[{si,s,k,id,name,f,a,b,w:1}]（世界座標）, inside:[被排除的物件名], n:照到幾個物件}；opt.min＝碎片下限（預設 0.5mm） */
+function laserVis(pl, o, solids, segs, opt) {
+  const n = pl.n, B = dtBasis(n), U = B[0], V = B[1], O = dtProj(pl, o), minL = opt && Number.isFinite(opt.min) ? opt.min : 0.5, PI = Math.PI;
+  /* 119D：雷射點剛好在表面上＝當作在外面（容許 -0.5mm），那個物件照樣擋光 */
+  for (let pass = 0; pass < 3; pass++) { let mv = false; for (const s of solids) { const R = s.R || dtRot(s.rot), h = s.h || s.dm.map(x => x / 2), d = [O[0] - s.pos[0], O[1] - s.pos[1], O[2] - s.pos[2]], lo = [0, 1, 2].map(i => d[0] * R[i] + d[1] * R[3 + i] + d[2] * R[6 + i]); if (lo.every((v, i) => Math.abs(v) < h[i] - 0.5) || !lo.every((v, i) => Math.abs(v) <= h[i] + 0.01)) continue; let bd = Infinity, bm = null; for (let i = 0; i < 3; i++) { const g = lo[i] < 0 ? -1 : 1, N = [R[i] * g, R[3 + i] * g, R[6 + i] * g], dn = N[0] * n[0] + N[1] * n[1] + N[2] * n[2], Np = [N[0] - dn * n[0], N[1] - dn * n[1], N[2] - dn * n[2]], q2 = Np[0] * Np[0] + Np[1] * Np[1] + Np[2] * Np[2]; if (q2 < 1e-4) continue; const t = (h[i] + 0.05 - Math.abs(lo[i])) / q2, dist = t * Math.sqrt(q2); if (dist < bd) { bd = dist; bm = Np.map(x => x * t); } } if (bm && bd <= 1) { for (let k = 0; k < 3; k++) O[k] += bm[k]; mv = true; } } if (!mv) break; }
+  const to2 = (Q) => { const x = Q[0] - O[0], y = Q[1] - O[1], z = Q[2] - O[2]; return [x * U[0] + y * U[1] + z * U[2], x * V[0] + y * V[1] + z * V[2]]; };
+  const KR = { wood: 0, layer: 1, site: 2 }, inside = [], S = [], box = [];
+  solids.forEach((s, si) => {
+    const R = s.R || dtRot(s.rot), h = s.h || s.dm.map(x => x / 2), P = s.pos, dx = O[0] - P[0], dy = O[1] - P[1], dz = O[2] - P[2];
+    const W = (p) => [P[0] + R[0] * p[0] + R[1] * p[1] + R[2] * p[2], P[1] + R[3] * p[0] + R[4] * p[1] + R[5] * p[2], P[2] + R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
+    if ([0, 1, 2].every(i => Math.abs(dx * R[i] + dy * R[3 + i] + dz * R[6 + i]) < h[i] - 0.5)) { inside.push(s.name || s.id); return; }
+    const L = segs ? segs[si] || [] : dtBoxSegs(pl, s), mine = [];
+    L.forEach(g => {
+      if (g.cop) return;
+      const A = W(g.a), Bw = W(g.b), M = [(A[0] + Bw[0]) / 2 - O[0], (A[1] + Bw[1]) / 2 - O[1], (A[2] + Bw[2]) / 2 - O[2]];
+      const fd = (f) => { const i = 'xyz'.indexOf(f[1]), sg = f[0] === '-' ? -1 : 1; return sg * (R[i] * M[0] + R[3 + i] * M[1] + R[6 + i] * M[2]); };
+      let f = g.f, dv = fd(f);
+      if (g.f2) { const d2 = fd(g.f2); if (d2 < dv) { f = g.f2; dv = d2; } }
+      if (!(dv < -1e-6)) return;
+      const a2 = to2(A), b2 = to2(Bw), wx = b2[0] - a2[0], wy = b2[1] - a2[1], len = Math.sqrt(wx * wx + wy * wy);
+      if (!(len > 1e-9) || Math.abs(a2[0] * b2[1] - a2[1] * b2[0]) / len < 1e-6) return;
+      const q = S.length; S.push({ si, s, f, A, B: Bw, p: a2, w: [wx, wy], len, rk: KR[s.k] ?? 3 }); mine.push(q);
+    });
+    if (mine.length) { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; mine.forEach(q => { const g = S[q]; for (const v of [g.p, [g.p[0] + g.w[0], g.p[1] + g.w[1]]]) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < y0) y0 = v[1]; if (v[1] > y1) y1 = v[1]; } }); box.push({ si, q: mine, x0, x1, y0, y1 }); }
+  });
+  const ev = [-PI, PI], pcs = [];
+  S.forEach((g, q) => {
+    const a = g.p, b = [a[0] + g.w[0], a[1] + g.w[1]], ccw = a[0] * b[1] - a[1] * b[0] > 0, st = ccw ? a : b, en = ccw ? b : a, ts = Math.atan2(st[1], st[0]), te = Math.atan2(en[1], en[0]);
+    if (te >= ts) pcs.push({ q, s: ts, e: te }); else { pcs.push({ q, s: ts, e: PI }); pcs.push({ q, s: -PI, e: te }); }
+    ev.push(ts, te);
+  });
+  box.sort((a, b) => a.x0 - b.x0);
+  for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length && box[j].x0 <= box[i].x1; j++) {
+    const A = box[i], Bx = box[j]; if (Bx.y0 > A.y1 || Bx.y1 < A.y0) continue;
+    A.q.forEach(qa => Bx.q.forEach(qb => { const g = S[qa], k = S[qb], den = g.w[0] * k.w[1] - g.w[1] * k.w[0]; if (Math.abs(den) < 1e-12) return; const ex = k.p[0] - g.p[0], ey = k.p[1] - g.p[1], t = (ex * k.w[1] - ey * k.w[0]) / den, u = (ex * g.w[1] - ey * g.w[0]) / den; if (t > 0 && t < 1 && u > 0 && u < 1) ev.push(Math.atan2(g.p[1] + t * g.w[1], g.p[0] + t * g.w[0])); }));
+  }
+  ev.sort((a, b) => a - b);
+  const E = [ev[0]]; for (let i = 1; i < ev.length; i++) if (ev[i] - E[E.length - 1] > 1e-9) E.push(ev[i]);
+  pcs.sort((a, b) => a.s - b.s);
+  const better = (ga, gb) => ga.rk !== gb.rk ? ga.rk < gb.rk : ga.s.id !== gb.s.id ? ga.s.id < gb.s.id : ga.f < gb.f, uAt = (g, c, sn) => { const den = c * g.w[1] - sn * g.w[0]; return Math.max(0, Math.min(1, (g.p[0] * sn - g.p[1] * c) / den)); };
+  const cs = E.map(Math.cos), sn = E.map(Math.sin), parts = new Map();
+  let act = [], ptr = 0;
+  for (let k = 0; k + 1 < E.length; k++) {
+    const mid = (E[k] + E[k + 1]) / 2, c = Math.cos(mid), sm = Math.sin(mid);
+    while (ptr < pcs.length && pcs[ptr].s < mid) act.push(pcs[ptr++]);
+    act = act.filter(x => x.e > mid);
+    let bq = -1, bt = Infinity;
+    for (const x of act) {
+      const g = S[x.q], den = c * g.w[1] - sm * g.w[0]; if (Math.abs(den) < 1e-15) continue;
+      const t = (g.p[0] * g.w[1] - g.p[1] * g.w[0]) / den; if (!(t > 0)) continue;
+      if (bq < 0 || t < bt - 1e-7 * Math.max(1, bt) || (Math.abs(t - bt) <= 1e-7 * Math.max(1, bt) && better(g, S[bq]))) { bq = x.q; bt = t; }
+    }
+    if (bq < 0) continue;
+    const g = S[bq], u1 = uAt(g, cs[k], sn[k]), u2 = uAt(g, cs[k + 1], sn[k + 1]);
+    (parts.get(bq) || parts.set(bq, []).get(bq)).push([Math.min(u1, u2), Math.max(u1, u2)]);
+  }
+  const vis = [], hit = new Set();
+  [...parts.keys()].sort((a, b) => a - b).forEach(q => {
+    const g = S[q], L = parts.get(q).sort((a, b) => a[0] - b[0]), M = [], gap = 1e-3 / g.len;
+    L.forEach(r => { const last = M[M.length - 1]; if (last && r[0] <= last[1] + gap) last[1] = Math.max(last[1], r[1]); else M.push([...r]); });
+    M.forEach(([u0, u1]) => { if ((u1 - u0) * g.len < minL) return; const at = (u) => [0, 1, 2].map(i => g.A[i] + (g.B[i] - g.A[i]) * u); vis.push({ si: g.si, s: g.s, k: g.s.k, id: g.s.id, name: g.s.name, f: g.f, a: at(u0), b: at(u1), w: 1 }); hit.add(g.si); });
+  });
+  return { vis, inside, n: hit.size };
+}
+/* 雷射結果快取：基準面內容＋雷射點＋參與物件的位置、方向、尺寸都沒變就不重算 */
+function dtLaser(d, solids, o) {
+  const C = dtLaser.c || (dtLaser.c = new Map()), sig = JSON.stringify([d.ax, d.v, d.n || 0, o, solids.map(s => [s.k, s.id, s.pos, s.rot, s.dm, s.name])]);
+  const hit = C.get(sig); if (hit) return hit;
+  const r = laserVis(dtPlane(d), o, solids);
+  if (C.size > 40) C.clear();
+  C.set(sig, r); return r;
+}
+/* 面名：依世界法向量最接近哪一軸（X 大＝右、Z 大＝前） */
+function dtFaceName(s, f) {
+  const R = s.R || dtRot(s.rot), i = 'xyz'.indexOf(f[1]), g = f[0] === '-' ? -1 : 1, w = [R[i] * g, R[3 + i] * g, R[6 + i] * g];
+  const m = Math.abs(w[1]) >= Math.abs(w[0]) - 1e-9 && Math.abs(w[1]) >= Math.abs(w[2]) - 1e-9 ? 1 : Math.abs(w[0]) >= Math.abs(w[2]) - 1e-9 ? 0 : 2;
+  return [['右面', '左面'], ['頂面', '底面'], ['前面', '後面']][m][w[m] > 0 ? 0 : 1];
+}
+/* 🔒3B「點一個面再偏移」：點 P、世界法向 N（單位）、往外偏移 off → 基準面（貼著軸就存成 x/y/z） */
+function dtFromFace(P, N, off, src) {
+  const L = Math.hypot(N[0], N[1], N[2]) || 1, n = N.map(x => x / L), o = Number(off) || 0;
+  for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, k = (i + 2) % 3; if (Math.hypot(n[j], n[k]) < 1e-6) return { ax: 'xyz'[i], v: r10(P[i] + Math.sign(n[i]) * o), ...(src ? { src: { k: src.k, id: src.id, off: o } } : {}) }; }
+  return { ax: 'n', n, v: r10(n[0] * P[0] + n[1] * P[1] + n[2] * P[2] + o), ...(src ? { src: { k: src.k, id: src.id, off: o } } : {}) };
+}
+function dtAutoName(d, srcName, faceName) {
+  if (d.src) { const o = Number(d.src.off) || 0; return `貼『${String(srcName || '物件').slice(0, 12)}』${faceName || ''} ${o >= 0 ? '+' : ''}${o}`.slice(0, 30); }
+  return d.ax === 'x' ? `前後向 X=${d.v}` : d.ax === 'z' ? `左右向 Z=${d.v}` : d.ax === 'y' ? `水平 ${d.v}` : '斜面';
+}
+/* 🔒2A 局部↔世界：mkW2L＝R⁻¹(P−pos)、mkL2W＝pos+R·p；現場物件 R＝單位矩陣 */
+function mkW2L(own, P) {
+  const R = own.R || dtRot(own.rot), x = P[0] - own.pos[0], y = P[1] - own.pos[1], z = P[2] - own.pos[2];
+  return [R[0] * x + R[3] * y + R[6] * z, R[1] * x + R[4] * y + R[7] * z, R[2] * x + R[5] * y + R[8] * z];
+}
+function mkL2W(own, p) {
+  const R = own.R || dtRot(own.rot), P = own.pos;
+  return [P[0] + R[0] * p[0] + R[1] * p[1] + R[2] * p[2], P[1] + R[3] * p[0] + R[4] * p[1] + R[5] * p[2], P[2] + R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
+}
+function mkOwner(item, own) {
+  const d = !own ? null : own.k === 'wood' ? (item.assemblyItems || []).find(p => p.instanceId === own.id) : own.k === 'layer' ? (item.extraLayers || []).find(l => l.id === own.id) : own.k === 'site' ? (item.site || []).find(x => x.id === own.id) : null;
+  return d ? dtSolidOf(own.k, d) : null;
+}
+/* 彈線：段（dtBoxSegs 的局部段，或 laserVis 的世界段 w:1）→ 墨線內容；marks 裡已有同一條（兩端 0.5mm 內、不論方向）就帶 dup */
+function mkFromSeg(seg, marks) {
+  const s = seg.s, a = seg.w ? mkW2L(s, seg.a) : seg.a, b = seg.w ? mkW2L(s, seg.b) : seg.b, m = { own: { k: s.k, id: s.id }, f: seg.f, a: a.map(r10), b: b.map(r10), dm: [...s.dm] };
+  const nr = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= 0.5, d = (marks || []).find(x => x.own.k === m.own.k && x.own.id === m.own.id && x.f === m.f && ((nr(x.a, m.a) && nr(x.b, m.b)) || (nr(x.a, m.b) && nr(x.b, m.a))));
+  if (d) m.dup = d.id;
+  return m;
+}
+/* 擁有者尺寸變了：old＝pushUndoSnapshot 記下的舊姿態 {pos,rot,dm}（沒有就 null，改用「跟著近端走」），now＝擁有者現況（dtSolidOf）。
+   回傳調整後的新墨線；整條都在料外回傳 null */
+function mkRebase(mark, old, now) {
+  const nd = now.dm, od = mark.dm, a = [...mark.a], b = [...mark.b], Rn = now.R || dtRot(now.rot), Ro = old ? dtRot(old.rot) : null;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(nd[i] - od[i]) < 0.02) continue;
+    let sh = 0;
+    if (old) {
+      const pd = old.dm || od, end = (pos, R, L, sg) => [0, 1, 2].map(k => pos[k] + sg * R[k * 3 + i] * L / 2), far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) >= 0.5;
+      const negFix = !far(end(old.pos, Ro, pd[i], -1), end(now.pos, Rn, nd[i], -1)), posFix = !far(end(old.pos, Ro, pd[i], 1), end(now.pos, Rn, nd[i], 1));
+      sh = negFix && !posFix ? (od[i] - nd[i]) / 2 : posFix && !negFix ? (nd[i] - od[i]) / 2 : 0;
+    } else { const mid = (a[i] + b[i]) / 2; sh = Math.abs(mid) < 0.05 ? 0 : mid < 0 ? (od[i] - nd[i]) / 2 : (nd[i] - od[i]) / 2; }
+    a[i] += sh; b[i] += sh;
+  }
+  const fi = 'xyz'.indexOf(mark.f[1]), fs = mark.f[0] === '-' ? -1 : 1, h = nd.map(x => x / 2);
+  a[fi] = b[fi] = fs * h[fi];
+  let t0 = 0, t1 = 1;
+  for (let k = 0; k < 3; k++) {
+    if (k === fi) continue;
+    const d = b[k] - a[k];
+    if (Math.abs(d) < 1e-12) { if (Math.abs(a[k]) > h[k] + 1e-6) return null; continue; }
+    let ta = (-h[k] - a[k]) / d, tb = (h[k] - a[k]) / d;
+    if (ta > tb) { const tt = ta; ta = tb; tb = tt; }
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+  }
+  const A = a.map((v, k) => v + (b[k] - v) * t0), B = a.map((v, k) => v + (b[k] - v) * t1);
+  if (!(t1 > t0) || Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) < 0.5) return null;
+  return { ...mark, own: { ...mark.own }, a: A.map(r10), b: B.map(r10), dm: [...nd] };
+}
+/* pushUndoSnapshot 時記下每個有墨線的擁有者 {pos, rot, dm, name, room} */
+function mkCatch(item) {
+  if (!item || !Array.isArray(item.marks) || !item.marks.length) return null;
+  const P = new Map();
+  item.marks.forEach(m => { const key = m.own.k + ':' + m.own.id; if (P.has(key)) return; const s = mkOwner(item, m.own); if (s) P.set(key, { pos: s.pos, rot: s.rot, dm: s.dm, name: s.name, room: s.room ? 1 : 0 }); });
+  return P;
+}
+/* 擁有者已經不在的墨線刪掉，回傳刪掉幾條 */
+function mkSweep(item) {
+  const M = item.marks; if (!Array.isArray(M) || !M.length) return 0;
+  const K = new Set([...(item.assemblyItems || []).map(p => 'wood:' + p.instanceId), ...(item.extraLayers || []).map(l => 'layer:' + l.id), ...(item.site || []).map(x => 'site:' + x.id)]), keep = M.filter(m => K.has(m.own.k + ':' + m.own.id)), n = M.length - keep.length;
+  if (n) item.marks = keep;
+  return n;
+}
+/* 房間重建（buildRoom 會換掉牆的 id）：牆上的墨線依舊名字找新的同名房間物件，轉進新牆局部座標；不在新牆上的刪掉 */
+function mkRoomRemap(item, cat) {
+  const r = { moved: 0, gone: 0 }; if (!cat || !Array.isArray(item.marks) || !item.marks.length) return r;
+  const has = new Set((item.site || []).map(x => x.id)), out = [];
+  item.marks.forEach(m => {
+    if (m.own.k !== 'site' || has.has(m.own.id)) return out.push(m);
+    const o = cat.get('site:' + m.own.id), nw = o && o.room ? (item.site || []).find(x => x.room && x.name === o.name) : null;
+    if (!nw) { if (o && o.room && (item.site || []).some(x => x.room)) { r.gone++; return; } return out.push(m); }
+    const s = dtSolidOf('site', nw), tmp = { ...m, own: { k: 'site', id: nw.id }, a: mkW2L(s, mkL2W(o, m.a)), b: mkW2L(s, mkL2W(o, m.b)), dm: s.dm }, nm = mkRebase(tmp, null, s);
+    if (nm) { out.push(nm); r.moved++; } else r.gone++;
+  });
+  item.marks = out; return r;
+}
+/* 存檔前整理：房間重建轉移 → 尺寸變了的擁有者 mkRebase → 孤兒清掉。回傳 {room, roomGone, cut, swept} */
+function mkFix(item, cat) {
+  const r = { room: 0, roomGone: 0, cut: 0, swept: 0 }; if (!item || !Array.isArray(item.marks) || !item.marks.length) return r;
+  const rm = mkRoomRemap(item, cat); r.room = rm.moved; r.roomGone = rm.gone;
+  const own = new Map(), out = [];
+  item.marks.forEach(m => {
+    const key = m.own.k + ':' + m.own.id; if (!own.has(key)) own.set(key, mkOwner(item, m.own));
+    const s = own.get(key); if (!s || s.dm.every((v, i) => Math.abs(v - m.dm[i]) < 0.02)) return out.push(m);
+    const nm = mkRebase(m, (cat && cat.get(key)) || null, s); if (nm) out.push(nm); else r.cut++;
+  });
+  item.marks = out; r.swept = mkSweep(item); return r;
+}
+/* 複製料時墨線跟著複製：pairs＝[[舊 own, 新 own, 新 stepId], …]，回傳複製幾條（上限 3000） */
+function mkCopy(item, pairs) {
+  const M = Array.isArray(item.marks) ? item.marks : []; if (!M.length || !pairs || !pairs.length) return 0;
+  const add = [];
+  pairs.forEach(([o, nw, st]) => M.forEach(m => { if (m.own.k === o.k && m.own.id === o.id) add.push({ ...m, id: uid('mk'), stepId: st || m.stepId, own: { k: nw.k, id: nw.id }, a: [...m.a], b: [...m.b], dm: [...m.dm] }); }));
+  const room = Math.max(0, 3000 - M.length), n = Math.min(add.length, room);
+  item.marks = M.concat(add.slice(0, n)); return n;
+}
+function mkStepDel(item, ids) {
+  const M = item.marks; if (!Array.isArray(M) || !M.length) return 0;
+  const S = new Set(ids), keep = M.filter(m => !S.has(m.stepId)), n = M.length - keep.length;
+  if (n) item.marks = keep;
+  return n;
+}
+function mkStepMove(item, ids, to) {
+  const S = new Set(ids); let n = 0;
+  (item.marks || []).forEach(m => { if (S.has(m.stepId) && m.stepId !== to) { m.stepId = to; n++; } });
+  return n;
 }
 const sanitizeCommonLayersList = (arr) => Array.isArray(arr) ? arr.filter(l => l && typeof l === 'object' && typeof l.id === 'string' && typeof l.name === 'string' && isFiniteNum(l.w) && l.w > 0 && isFiniteNum(l.h) && l.h > 0 && isFiniteNum(l.d) && l.d > 0).map(l => ({ id: l.id, name: l.name, w: l.w, h: l.h, d: l.d, color: sanitizeColor(l.color, '#a78bfa'), opacity: isFiniteNum(l.opacity) && l.opacity > 0 && l.opacity <= 1 ? l.opacity : 0.9 })) : [];
 const createDefaultCommonLayers = () => [{ id: 'cl_board_915', name: '915×1830 矽酸鈣板 (6mm)', w: 915, h: 6, d: 1830, color: '#e2e8f0', opacity: 0.94 }, { id: 'cl_insul_840', name: '隔音岩棉塊 (840×410×24mm)', w: 840, h: 24, d: 410, color: '#ca8a04', opacity: 0.72 }];
@@ -1654,7 +1972,7 @@ function populateNodeObjects(targetGroup, item, renderStepKey, opts = {}) {
   addGuides(targetGroup, item);
   applyViewFx(targetGroup, item);
 }
-function computeGroupBounds(group) { group.updateMatrixWorld(true); let box = new THREE.Box3(); group.children.forEach(c => { if (!c.userData?.site && !c.userData?.guide) box.expandByObject(c); }); if (box.isEmpty()) box = new THREE.Box3().setFromObject(group); if (box.isEmpty()) return null; const center = new THREE.Vector3(), size = new THREE.Vector3(); box.getCenter(center); box.getSize(size); return { box, center, size }; }
+function computeGroupBounds(group) { group.updateMatrixWorld(true); let box = new THREE.Box3(); group.children.forEach(c => { if (!c.userData?.site && !c.userData?.guide && !c.userData?.mark) box.expandByObject(c); }); if (box.isEmpty()) box = new THREE.Box3().setFromObject(group); if (box.isEmpty()) return null; const center = new THREE.Vector3(), size = new THREE.Vector3(); box.getCenter(center); box.getSize(size); return { box, center, size }; }
 function computeSmartCameraFocus(group) { const b = computeGroupBounds(group); if (!b) return { target: new THREE.Vector3(0, 0, 0), pos: new THREE.Vector3(1700, 1450, 2100) }; const d = Math.max(b.size.x, b.size.y, b.size.z, 900) * 1.45; return { target: b.center, pos: new THREE.Vector3(b.center.x + d * 0.72, b.center.y + d * 0.58, b.center.z + d * 0.85) }; }
 // 78-04) 成品／階段尺寸只算角材與板材本身（不含固定點、註記、尺寸線等標註圖形，也不受爆炸視圖影響）
 function dataBoundsIds(item, ids) { const sub = { assemblyItems: item.assemblyItems.filter(p => ids.has(p.stepId)), extraLayers: item.extraLayers.filter(l => ids.has(l.stepId)) }; return dataBounds(sub); }
@@ -3181,6 +3499,7 @@ function tipTick() {
   if (transformControls.dragging) { placeTip(e); return; }
   if (ghost || boxSelState) return clearTip();
   if (relMode || bodyDrag?.on || cp || st || tl) return clearTip();
+  if (typeof DT === 'object' && DT.on && typeof mkHover === 'function') return mkHover(e);
   if (appState.assemblyTool === 'dim' && appState.editStep === 3) return dimHover(e);
   if (appState.viewMode === 'edit' && appState.editStep === 3 && appState.assemblyTool === 'fastener' && !e.buttons) fastenerHover(e); else hideFastenerPreview();
   if (appState.viewMode !== 'edit' || appState.editStep !== 3 || e.buttons || appState.assemblyTool === 'fastener' || noteEditor.classList.contains('open')) return clearTip();
@@ -3633,7 +3952,7 @@ function setTool(tool) { closeNoteEditor(); dimFirst = null; appState.assemblyTo
 
 // 18) 更多雙擊互動
 editRenderer.domElement.addEventListener('dblclick', (e) => {
-  if (appState.viewMode !== 'edit' || ghost || appState.assemblyTool === 'fastener' || appState.assemblyTool === 'note') return;
+  if (appState.viewMode !== 'edit' || ghost || appState.assemblyTool === 'fastener' || appState.assemblyTool === 'note' || (typeof DT === 'object' && DT.on)) return;
   if (appState.editStep !== 3) return buildEditScene(true);
   const rect = editRenderer.domElement.getBoundingClientRect(); pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1; raycaster.setFromCamera(pointer, editCamera);
   const hit = raycaster.intersectObjects(editContentGroup.children.filter(c => c.userData?.kind), true)[0];
@@ -3692,6 +4011,7 @@ window.addEventListener('keydown', (e) => {
     else if (k === 'p') { stop(); setTool(appState.assemblyTool === 'fastener' ? 'translate' : 'fastener'); }
     else if (k === 'o') { stop(); setTool(appState.assemblyTool === 'paint' ? 'translate' : 'paint'); }
     else if (k === 'm') { stop(); setTool(appState.assemblyTool === 'dim' ? 'translate' : 'dim'); }
+    else if (k === 'l') { stop(); dtToggle(); }
     else if (e.key === 'Home') { stop(); setEditCameraView('iso'); }
   }
 }, true);
@@ -4629,14 +4949,14 @@ var annoVisible = localStorage.getItem('work_item_anno_v5') !== '0';
 function annoOn() { return annoVisible; }
 function setAnno(v, quiet) {
   annoVisible = !!v; try { localStorage.setItem('work_item_anno_v5', annoVisible ? '1' : '0'); } catch {} syncFxPanel(); refreshFlowNodeContents();
-  if (appState.viewMode === 'edit') buildEditScene(false); if (!quiet) showToast(annoVisible ? '已顯示標註（固定點、備忘、尺寸）' : '已隱藏標註，只看結構');
+  if (appState.viewMode === 'edit') buildEditScene(false); if (!quiet) showToast(annoVisible ? '已顯示標註（固定點、備忘、尺寸、墨線）' : '已隱藏標註，只看結構');
 }
 const annoPill = document.createElement('div'); annoPill.id = 'anno-pill'; annoPill.innerHTML = `<button type="button" id="btn-anno" title="固定點、備忘、尺寸標線是補充說明，不影響結構。關掉就只看純結構"></button>`; document.getElementById('edit-pills').appendChild(annoPill);
 document.getElementById('btn-anno').onclick = () => setAnno(!annoVisible);
 document.getElementById('fx-anno').onclick = () => setAnno(!annoVisible);
 function syncAnno(s3) {
   annoPill.style.display = s3 ? 'flex' : 'none'; const b = document.getElementById('btn-anno'); b.textContent = annoVisible ? '標註' : '標註已隱藏'; b.classList.toggle('on', !annoVisible);
-  if (s3 && !annoVisible && ['fastener', 'note', 'dim'].includes(appState.assemblyTool)) { annoVisible = true; try { localStorage.setItem('work_item_anno_v5', '1'); } catch {} queueMicrotask(() => { buildEditScene(false); refreshFlowNodeContents(); syncFxPanel(); }); }
+  if (s3 && !annoVisible && (['fastener', 'note', 'dim'].includes(appState.assemblyTool) || (typeof DT === 'object' && DT.on))) { annoVisible = true; try { localStorage.setItem('work_item_anno_v5', '1'); } catch {} queueMicrotask(() => { buildEditScene(false); refreshFlowNodeContents(); syncFxPanel(); }); }
 }
 syncFxPanel();
 
@@ -4914,7 +5234,7 @@ function dragGaps(mesh, skip) {
 }
 editCanvasWrap.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || e.pointerType === 'touch' || e.shiftKey || e.ctrlKey || e.metaKey || e.target !== editRenderer.domElement) return;
-  if (appState.viewMode !== 'edit' || appState.editStep !== 3 || appState.assemblyTool !== 'translate' || relMode || ghost || transformControls.axis || transformControls.dragging) return;
+  if (appState.viewMode !== 'edit' || appState.editStep !== 3 || appState.assemblyTool !== 'translate' || relMode || ghost || (typeof DT === 'object' && DT.on) || transformControls.axis || transformControls.dragging) return;
   if (transformControls.object && typeof transformControls._getPointer === 'function') { try { transformControls.pointerHover(transformControls._getPointer(e)); } catch {} if (transformControls.axis) return; }
   const h = relHit(e, false); if (!h || (appState.lockPreviousSteps && h.root.userData.stepId !== appState.activeSubStepId)) return;
   const dir = editCamera.getWorldDirection(new THREE.Vector3()), lk = editCamera.isOrthographicCamera && Math.abs(dir.y) < 0.3 ? (Math.abs(dir.x) > Math.abs(dir.z) ? 0 : 2) : 1, nv = new THREE.Vector3().setComponent(lk, 1);
@@ -5310,7 +5630,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === ' ' && tg?.matches?.('button:focus-visible,[role=button]:focus-visible')) return;
   if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); document.activeElement?.blur?.(); if (bodyDrag?.on) return; return toSelectTool(); }
   if (tl) { e.preventDefault(); e.stopPropagation(); return tlEnd(); }
-  if (cp || st || ghost || relMode || bodyDrag?.on || palFlyOpen) return;
+  if (cp || st || ghost || relMode || bodyDrag?.on || palFlyOpen || dtBusy()) return;
   if (appState.assemblyTool !== 'translate') { e.preventDefault(); e.stopPropagation(); toSelectTool(); }
 }, true);
 
@@ -5434,7 +5754,7 @@ window.addEventListener('keydown', (e) => {
 
 function typingDist() {
   return !!(bodyDrag?.on || ghost?.fresh || (cp && cp.stage !== 'pick') ||
-    st?.stage === 'drag' || sk?.segs || wl);
+    st?.stage === 'drag' || sk?.segs || wl || dtTyping());
 }
 
 // 88) 圖面瀏覽：把平面圖、立面圖（PDF 或圖片）放進畫布上的浮動視窗，邊看圖邊做。
@@ -6671,7 +6991,7 @@ function openAiPaste() {
 function scrKeepList(cur) {
   const k = [], n = (a) => Array.isArray(a) ? a.length : 0;
   if (n(cur.site)) k.push(`現場物件 ${n(cur.site)} 個`); if (n(cur.notes)) k.push(`註記 ${n(cur.notes)} 個`); if (n(cur.dims)) k.push(`尺寸標註 ${n(cur.dims)} 個`);
-  if (n(cur.guides)) k.push(`參考線 ${n(cur.guides)} 條`); if (n(cur.drawings)) k.push(`圖面 ${n(cur.drawings)} 張`); if (cur.assemblySteps.some(s => s.cam)) k.push('步驟視角'); if (cur.fasteners.some(f => f.typeId || f.n)) k.push('固定點種類與朝向');
+  if (n(cur.guides)) k.push(`參考線 ${n(cur.guides)} 條`); if (n(cur.datums)) k.push(`基準面 ${n(cur.datums)} 個`); { const sm = (cur.marks || []).filter(m => m && m.own && m.own.k === 'site').length; if (sm) k.push(`現場物件上的墨線 ${sm} 條`); } if (n(cur.drawings)) k.push(`圖面 ${n(cur.drawings)} 張`); if (cur.assemblySteps.some(s => s.cam)) k.push('步驟視角'); if (cur.fasteners.some(f => f.typeId || f.n)) k.push('固定點種類與朝向');
   if (cur.manualLayout) k.push('流程圖排版'); return k;
 }
 // 取代時：劇本表達不了的資料從目前工項帶過來（步驟先依標題、再依順序對應）
@@ -6683,6 +7003,7 @@ function scrCarryOver(cur, it) {
   cur.assemblySteps.forEach(s => { const t = ns.find(x => x.id === ms(s.id)); if (s.cam && t && !t.cam) t.cam = cl(s.cam); if (s.dwg && t && !t.dwg) t.dwg = cl(s.dwg); });
   if (Array.isArray(cur.drawings) && cur.drawings.length) it.drawings = cl(cur.drawings);
   ['site', 'guides', 'fixTypes'].forEach(k => { if (Array.isArray(cur[k]) && cur[k].length) it[k] = cl(cur[k]); });
+  if (Array.isArray(cur.datums) && cur.datums.length) it.datums = cl(cur.datums); { const sm = (cur.marks || []).filter(m => m && m.own && m.own.k === 'site' && (cur.site || []).some(x => x.id === m.own.id)); if (sm.length) it.marks = cl(sm).map(m => ({ ...m, stepId: ms(m.stepId) })); }
   ['notes', 'dims'].forEach(k => { if (Array.isArray(cur[k]) && cur[k].length) it[k] = cl(cur[k]).map(x => ({ ...x, stepId: ms(x.stepId) })); });
   const usedF = new Set(); it.fasteners.forEach(f => { const o = cur.fasteners.find(g => !usedF.has(g.id) && (g.typeId || g.n) && g.pos.every((v, i) => Math.abs(v - f.pos[i]) <= 0.2)); if (o) { usedF.add(o.id); if (o.typeId) f.typeId = o.typeId; if (o.n) f.n = [...o.n]; } });
   const bn = (n) => String(n || '').replace(/ \(\d+\)$/, ''), rawKey = (r) => `${bn(r.name)}|${r.w}|${r.h}|${r.length}`, oldRaw = new Map(cur.rawMaterials.map(r => [rawKey(r), r]));
@@ -6852,7 +7173,7 @@ function frameBuild(o) {
   // 面的方向：先定主料走向，再傾斜，最後水平轉向。面上的座標：x＝橫跨主料、y＝面的法線、z＝順著主料
   const Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rad(pl.yaw), 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(pl.tilt), 0, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rad(pl.spin), 0)));
   const toW = p => { const v = new THREE.Vector3(p[0], p[1], p[2]).applyQuaternion(Q); return [v.x, v.y, v.z]; }, rotOf = (ey, rl) => { const q = Q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ey, 0))); if (rl) q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(H, 0, 0))); const e = new THREE.Euler().setFromQuaternion(q, 'XYZ'); return [e.x, e.y, e.z]; };
-  const fg = uid('fg'), nU0 = getHistory(item.id).undo.length, H0 = getHistory(item.id), u0 = H0.undo.slice(), r0 = H0.redo.slice(), t0 = u0[u0.length - 1], tl = t0 ? { label: t0.label, has: 'prevRedo' in t0, prevRedo: t0.prevRedo } : null; pushUndoSnapshot(st ? '依面材排骨架' : '用參數產生骨架'); const delN = o.dup === 'replace' && o._del ? (() => { const d = o._del, Wd = new Set(d.w), Ld = new Set(d.l), Fd = new Set(d.f), Rd = new Set(d.r), Hd = new Set(d.hw || []), gone = item.assemblyItems.filter(q => Wd.has(q.instanceId)), ls = new Set(item.extraLayers.filter(l => Ld.has(l.id)).map(l => l.stepId)), wS = new Set(gone.filter(q => !Hd.has(q.instanceId)).map(q => q.stepId)), n = { w: gone.filter(q => !Hd.has(q.instanceId)).length, l: item.extraLayers.filter(l => Ld.has(l.id)).length, h: d.nh || 0 }; item.assemblyItems = item.assemblyItems.filter(q => !Wd.has(q.instanceId)); item.extraLayers = item.extraLayers.filter(l => !Ld.has(l.id)); item.fasteners = item.fasteners.filter(f => !Fd.has(f.id)); if (Array.isArray(item.modRules)) item.modRules = item.modRules.filter(r => !Rd.has(r.id)); appState.selectedObjs = appState.selectedObjs.filter(x => !Wd.has(x.id) && !Ld.has(x.id) && !Fd.has(x.id)); const hs = new Set(gone.filter(q => Hd.has(q.instanceId)).map(q => q.stepId)), home = (gone.find(q => !Hd.has(q.instanceId) && !hs.has(q.stepId) && item.assemblySteps.some(x => x.id === q.stepId)) || {}).stepId, used = id => item.assemblyItems.some(q => q.stepId === id) || item.extraLayers.some(l => l.stepId === id) || item.fasteners.some(f => f.stepId === id) || (item.notes || []).some(x => x && x.stepId === id) || (item.dims || []).some(x => x && x.stepId === id); if ((hs.has(appState.activeSubStepId) || (ls.has(appState.activeSubStepId) && !wS.has(appState.activeSubStepId))) && home) appState.activeSubStepId = home; item.assemblySteps.filter(x => ((hs.has(x.id) && String(x.title || '').trim() === '吊筋') || (ls.has(x.id) && String(x.title || '').trim() === '封板' && (x.hgr || /^吊筋都釘好/.test(String(x.desc || ''))))) && !used(x.id)).forEach(x => { if (item.assemblySteps.length < 2) return; item.assemblySteps.splice(item.assemblySteps.indexOf(x), 1); if (item.nodePositions) delete item.nodePositions[x.id]; n.st = 1; if (appState.activeSubStepId === x.id) appState.activeSubStepId = home || item.assemblySteps[0].id; }); if (n.st) { try { if (typeof pruneCollapsedPhases === 'function') pruneCollapsedPhases(item); if (!item.manualLayout && typeof computeLayoutPositions === 'function') item.nodePositions = computeLayoutPositions(item, item.layoutMode || 'auto'); } catch {} } try { reconcileSupply(item); } catch {} return n; })() : null; if (st?._new) { delete st._new; if (!Array.isArray(item.stock)) item.stock = []; item.stock.push(st); } const sid = item.assemblySteps.some(x => x.id === appState.activeSubStepId) ? appState.activeSubStepId : item.assemblySteps[0].id, made = [], fxs = [];
+  const fg = uid('fg'), nU0 = getHistory(item.id).undo.length, H0 = getHistory(item.id), u0 = H0.undo.slice(), r0 = H0.redo.slice(), t0 = u0[u0.length - 1], tl = t0 ? { label: t0.label, has: 'prevRedo' in t0, prevRedo: t0.prevRedo } : null; pushUndoSnapshot(st ? '依面材排骨架' : '用參數產生骨架'); const delN = o.dup === 'replace' && o._del ? (() => { const d = o._del, Wd = new Set(d.w), Ld = new Set(d.l), Fd = new Set(d.f), Rd = new Set(d.r), Hd = new Set(d.hw || []), gone = item.assemblyItems.filter(q => Wd.has(q.instanceId)), ls = new Set(item.extraLayers.filter(l => Ld.has(l.id)).map(l => l.stepId)), wS = new Set(gone.filter(q => !Hd.has(q.instanceId)).map(q => q.stepId)), n = { w: gone.filter(q => !Hd.has(q.instanceId)).length, l: item.extraLayers.filter(l => Ld.has(l.id)).length, h: d.nh || 0 }; item.assemblyItems = item.assemblyItems.filter(q => !Wd.has(q.instanceId)); item.extraLayers = item.extraLayers.filter(l => !Ld.has(l.id)); item.fasteners = item.fasteners.filter(f => !Fd.has(f.id)); if (Array.isArray(item.modRules)) item.modRules = item.modRules.filter(r => !Rd.has(r.id)); appState.selectedObjs = appState.selectedObjs.filter(x => !Wd.has(x.id) && !Ld.has(x.id) && !Fd.has(x.id)); const hs = new Set(gone.filter(q => Hd.has(q.instanceId)).map(q => q.stepId)), home = (gone.find(q => !Hd.has(q.instanceId) && !hs.has(q.stepId) && item.assemblySteps.some(x => x.id === q.stepId)) || {}).stepId, used = id => item.assemblyItems.some(q => q.stepId === id) || item.extraLayers.some(l => l.stepId === id) || item.fasteners.some(f => f.stepId === id) || (item.notes || []).some(x => x && x.stepId === id) || (item.dims || []).some(x => x && x.stepId === id) || (item.marks || []).some(x => x && x.stepId === id && mkOwner(item, x.own)); if ((hs.has(appState.activeSubStepId) || (ls.has(appState.activeSubStepId) && !wS.has(appState.activeSubStepId))) && home) appState.activeSubStepId = home; item.assemblySteps.filter(x => ((hs.has(x.id) && String(x.title || '').trim() === '吊筋') || (ls.has(x.id) && String(x.title || '').trim() === '封板' && (x.hgr || /^吊筋都釘好/.test(String(x.desc || ''))))) && !used(x.id)).forEach(x => { if (item.assemblySteps.length < 2) return; item.assemblySteps.splice(item.assemblySteps.indexOf(x), 1); if (item.nodePositions) delete item.nodePositions[x.id]; n.st = 1; if (appState.activeSubStepId === x.id) appState.activeSubStepId = home || item.assemblySteps[0].id; }); if (n.st) { try { if (typeof pruneCollapsedPhases === 'function') pruneCollapsedPhases(item); if (!item.manualLayout && typeof computeLayoutPositions === 'function') item.nodePositions = computeLayoutPositions(item, item.layoutMode || 'auto'); } catch {} } try { reconcileSupply(item); } catch {} return n; })() : null; if (st?._new) { delete st._new; if (!Array.isArray(item.stock)) item.stock = []; item.stock.push(st); } const sid = item.assemblySteps.some(x => x.id === appState.activeSubStepId) ? appState.activeSubStepId : item.assemblySteps[0].id, made = [], fxs = [];
   const mk = (raw, len, name, lp, ey) => { const c = cutFor(item, raw.id, len, { name }).c; if (!c.name) c.name = name; c.qty = Math.max(c.qty, cutPlaced(item, c.id) + 1); const p = { instanceId: uid('inst'), stepId: sid, cutReqId: c.id, name: `${name} ${len}mm`, w: raw.w, h: raw.h, length: len, pos: toW(lp), rot: rotOf(ey, roll), color: sanitizeColor(c.color, '#e09f3e'), fg }; item.assemblyItems.push(p); made.push(p); return p; };
   let spN = 0, spMiss = 0; const spTwo = pl.two ?? (pl.at ? ['back', 'front', 'left', 'right', 'floor'].includes(pl.at) : new THREE.Vector3(0, 1, 0).applyQuaternion(Q).y > 0.7), spAt = [], e = L / 2 - tB / 2, nUp = new THREE.Vector3(0, 1, 0).applyQuaternion(Q), midZ = c => { const sh = o.stag && c.si % 2 ? (P + gap) / 2 : 0, G = q => ({ P, gap, shift: q, g0: tB / 2 }), w = !st ? [...mods.flatMap(M => mrWant(2 * e, tB, M)), ...(o.sub ? (mm => mrEndSkip(2 * e, tB, mrWant(2 * e, tB, o.sub, mods[0]).filter(x => !mm.some(u => Math.abs(u - x) < tB - 0.05)), mm))(mods.flatMap(M => mrWant(2 * e, tB, M))) : [])] : (blockMode ? (o.stag && scols.length > 1 ? [0, (P + gap) / 2] : [0]) : [sh]).map(G).flatMap((grid, i, grids) => [...mrWantGrid(2 * e, tB, { grid, module: P }), ...(o.sub ? mrWantGrid(2 * e, tB, { grid, module: o.sub, sub: true, seamSkip: true, endSkip: true }, grids, grids.map(q => ({ grid: q, module: o.sub }))) : [])]); return [-e, e, ...w.map(x => x - e)]; };
   const things = L > ra.length ? cols.map(c => midZ(c).map(z => ({ t: 'wood', pos: toW([(c.x0 + c.x1) / 2, top - nB / 2, z]), rot: rotOf(0, false), s: [c.rl, nB, tB] }))) : [], rails = xs.map((x, i) => { if (L <= ra.length) return mk(ra, L, '主料', [x, top - nA / 2, 0], H); const rot = rotOf(H, roll), A = spAxes(rot), k = Math.abs(A[1].dot(nUp)) > Math.abs(A[2].dot(nUp)) ? 1 : 2, r = partAdd(item, ra, L, toW([x, top - nA / 2, 0]), rot, { name: '主料', stepId: sid, flip: i % 2 === 1, avoid: spAt[i - 1], things: [...(o._site || []), ...(things[i - 1] || []), ...(things[i] || []), ...xs.filter((_, k) => Math.abs(k - i) === 1).map(x2 => ({ t: 'wood', pos: toW([x2, top - nA / 2, 0]), rot: rotOf(H, roll), s: [L, ra.h, ra.w] })), ...(blockMode ? jx.map(x2 => ({ t: 'wood', pos: toW([x2, top - nA / 2, 0]), rot: rotOf(H, roll), s: [L, ra.h, ra.w] })) : [])], face: { k, s: A[k].dot(nUp) > 0 ? 1 : -1, two: spTwo } }); r.all.forEach(q => { q.fg = fg; }); made.push(...r.all); spAt.push(r.at); spN += r.sp.length; spMiss += r.miss; return r.main[0]; }), rules = []; if (!Array.isArray(item.modRules)) item.modRules = [];
@@ -7048,6 +7369,11 @@ function subMenuItems(item, sub) {
   const i = item.assemblySteps.indexOf(sub), n = item.assemblySteps.length;
   return [{ label: '編輯步驟內容…', kbd: '雙擊', run: () => openSubStepModal(sub, false) }, n > 1 ? { label: '往前移', disabled: i === 0, run: () => moveSubStep(sub.id, -1) } : null, n > 1 ? { label: '往後移', disabled: i === n - 1, run: () => moveSubStep(sub.id, 1) } : null, '-', { label: n > 1 ? '刪除這個步驟' : '刪除（至少要留一步）', danger: true, disabled: n <= 1, run: () => deleteSubStep(sub.id) }];
 }
+/* ── 119B. 基準面／雷射：狀態與按鈕（要在第 91 段排工具列、第 101 段收面板清單之前就存在） ── */
+var DT = { on: false, sub: 'idle', draft: null, typed: '', t0: null, cand: null, edit: null, face: null, off: 0, lz: null, lo: null, tbx: false, focus: false, segs: [], solids: [], sMap: new Map(), cnt: new Map(), inTo: new Map(), psig: '', iid: null, mv: null, raf: 0 };
+const datumPanel = document.createElement('div'); datumPanel.id = 'datum-panel'; editCanvasWrap.appendChild(datumPanel);
+palette.querySelector('[data-pal="stretch"]').insertAdjacentHTML('afterend', `<button type="button" data-pal="datum" data-tip="基準面／雷射：打一個水平或直立的面，在料上彈墨線" aria-label="基準面／雷射">${palIc('<path d="M2.5 12h5.5M16 12h5.5"/><rect x="8" y="8.5" width="8" height="7" rx="1.2"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><path d="M10 15.5 8.5 20M14 15.5l1.5 4.5"/>')}</button>`);
+document.addEventListener('click', (e) => { if (!e.target.closest?.('[data-pal="datum"]')) return; dtToggle(); }, true);
 /* ── 91. 工具列：圖示加文字，依「放料／調整／標註」分組，少用的收進「更多」 ── */
 (function () {
   const q = s => palette.querySelector(s), grip = q('.bar-grip');
@@ -7058,8 +7384,8 @@ function subMenuItems(item, sub) {
   P('free').querySelector('svg').innerHTML = '<path d="M3 13.5h11v4.5H3z"/><path d="M3 13.5l3-3h11l-3 3M17 10.5V15l-3 3"/><path d="M19.5 3v6M16.5 6h6"/>';
   /* 收起來的工具：按鈕本身留在工具列裡（原本的點擊處理都認按鈕），只是不顯示，從選單去按它 */
   const store = document.createElement('span'); store.id = 'pal-store'; store.hidden = true;
-  const MENUS = { frame: [['用參數產生骨架…', P('frame')], ['依面材排骨架…', P('sheetframe')]], more: [['鋪滿板材', P('tile')], ['參考線', P('guide')], ['拆步驟', P('split')], ['順序畫筆', T('paint'), 'O']] };
-  const bFrame = mk('frame', '自動骨架', '自動骨架：用總長、總寬、模數產生，或依面材的大小排', '<path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16"/>'), bMore = mk('more', '更多', '更多工具：鋪滿板材、參考線、拆步驟、順序畫筆', '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>');
+  const MENUS = { frame: [['用參數產生骨架…', P('frame')], ['依面材排骨架…', P('sheetframe')]], more: [['鋪滿板材', P('tile')], ['參考線', P('guide')], ['基準面／雷射', P('datum'), 'L'], ['拆步驟', P('split')], ['順序畫筆', T('paint'), 'O']].filter(m => m[1]) };
+  const bFrame = mk('frame', '自動骨架', '自動骨架：用總長、總寬、模數產生，或依面材的大小排', '<path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16"/>'), bMore = mk('more', '更多', '更多工具：鋪滿板材、參考線、基準面／雷射、拆步驟、順序畫筆', '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>');
   const seq = [lb(P('select'), '選取'), lb(T('rotate'), '旋轉'), hd('放料'), lb(P('free'), '放角材'), lb(P('sketch'), '畫骨架'), lb(P('wall'), '貼牆放'), lb(R('between'), '中間補'), bFrame, lb(P('site'), '現場'), hd('調整'), lb(P('copy'), '複製'), lb(P('array'), '陣列'), lb(P('stretch'), '拉伸'), lb(R('attach'), '貼齊'), hd('標註'), lb(T('fastener'), '固定點'), lb(T('dim'), '尺寸'), lb(T('note'), '備忘'), bMore];
   Object.values(MENUS).flat().forEach(m => store.append(m[1]));
   palette.replaceChildren(...[grip, ...seq, store].filter(Boolean));
@@ -7069,7 +7395,7 @@ function subMenuItems(item, sub) {
     if (sheet) { ctxMenu.classList.add('ctx-sheet'); ctxMenu.querySelectorAll('.ctx-sep').forEach((el, i) => { el.className = 'ctx-head'; el.textContent = PH_HEADS[i] || ''; }); } });
   /* 收起來的工具正在用時，「更多」也要亮著 */
   let phoneBar = false; const tip0 = bMore.dataset.tip, PH_HEADS = ['放料', '調整', '標註'];
-  const PH_MORE = ['-', ['畫骨架', P('sketch')], ['中間補', R('between')], ['現場', P('site')], ['鋪滿板材', P('tile')], '-', ['旋轉', T('rotate')], ['陣列', P('array')], ['拉伸', P('stretch')], ['貼齊', R('attach')], ['拆步驟', P('split')], ['順序畫筆', T('paint'), 'O'], '-', ['固定點', T('fastener')], ['尺寸', T('dim')], ['備忘', T('note')], ['參考線', P('guide')]].filter(m => typeof m === 'string' || m[1]);
+  const PH_MORE = ['-', ['畫骨架', P('sketch')], ['中間補', R('between')], ['現場', P('site')], ['鋪滿板材', P('tile')], '-', ['旋轉', T('rotate')], ['陣列', P('array')], ['拉伸', P('stretch')], ['貼齊', R('attach')], ['拆步驟', P('split')], ['順序畫筆', T('paint'), 'O'], '-', ['固定點', T('fastener')], ['尺寸', T('dim')], ['備忘', T('note')], ['參考線', P('guide')], ['基準面', P('datum'), 'L']].filter(m => typeof m === 'string' || m[1]);
   const sync = () => bMore.classList.toggle('toggled', (phoneBar ? PH_MORE : MENUS.more).some(m => typeof m !== 'string' && m[1].classList.contains('toggled')));
   new MutationObserver(sync).observe(store, { attributes: true, attributeFilter: ['class'], subtree: true }); sync();
   /* 直式手機：少用的工具搬進 store（按鈕本身還在工具列裡，點擊處理照舊認得），原位置留一個記號，離開直式時搬回去 */
@@ -7080,7 +7406,7 @@ function subMenuItems(item, sub) {
   palette._onPlace?.();
 })();
 /* 改按別的工具就結束貼牆放料／鋪滿（原本貼牆放料只有再按一次或按 Esc 才會結束，其他工具看起來按了沒反應） */
-document.addEventListener('click', (e) => { const b = e.target.closest?.('#add-palette [data-pal],#add-palette [data-rel],#add-palette [data-ptool]'); if (!b) return; if (wl && !['wall', 'guide'].includes(b.dataset.pal)) wlEnd(); if (tl && b.dataset.rel) tlEnd(); }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest?.('#add-palette [data-pal],#add-palette [data-rel],#add-palette [data-ptool]'); if (!b) return; if (wl && !['wall', 'guide'].includes(b.dataset.pal)) wlEnd(); if (tl && b.dataset.rel) tlEnd(); if (DT.on && b.dataset.pal !== 'datum' && (b.dataset.pal !== 'guide' || PHONE_MQ.matches)) dtEnd(); }, true);
 /* ── 94. 同樣粗細的原料不只一種時，標出是哪一種（只有一種就不顯示，畫面照舊） ── */
 function rawTag(item, c) {
   const i = c ? item.rawMaterials.findIndex(x => x.id === c.rawId) : -1, r = item.rawMaterials[i]; if (!r) return '';
@@ -7905,8 +8231,8 @@ function skDoneSet(item, nA, nL) { const w = {}, l = {}; item.assemblyItems.slic
 var inspOpen = false;
 { const insp = document.getElementById('right-inspector'), root = document.documentElement, col = document.querySelector('.edit-viewport-col');
   const seen = (e) => !!e && getComputedStyle(e).display !== 'none';
-  const list = () => [modalBackdrop.classList.contains('open') && modalBackdrop.classList.contains('side-modal') ? modalDialog : null, noteEditor, tbar, splitPanel, tlPanel, palFly, inspOpen ? insp : null, guidePanel, sitePanel, checkPanel, dwgWin];
-  const all = [modalDialog, noteEditor, tbar, splitPanel, tlPanel, palFly, insp, guidePanel, sitePanel, checkPanel, dwgWin]; let cur = null, curH = -1;
+  const list = () => [modalBackdrop.classList.contains('open') && modalBackdrop.classList.contains('side-modal') ? modalDialog : null, noteEditor, tbar, splitPanel, tlPanel, palFly, inspOpen ? insp : null, guidePanel, sitePanel, checkPanel, dwgWin, datumPanel];
+  const all = [modalDialog, noteEditor, tbar, splitPanel, tlPanel, palFly, insp, guidePanel, sitePanel, checkPanel, dwgWin, datumPanel]; let cur = null, curH = -1;
   const sync = () => {
     const on = PHONE_MQ.matches && appState.viewMode === 'edit', act = on ? list().find(seen) || null : null;
     all.forEach(e => { const s = e === act, w = !!act && !s && e !== modalDialog; if (e.classList.contains('as-sheet') !== s) e.classList.toggle('as-sheet', s); if (e.classList.contains('sheet-wait') !== w) e.classList.toggle('sheet-wait', w); });
@@ -9374,7 +9700,7 @@ if (typeof deleteSelectedObjects === 'function') { const _ds = deleteSelectedObj
   const P = new Map(item.assemblyItems.map(p => [p.instanceId, p])), hw = sel.filter(r => r.kind === 'wood' && P.get(r.id) && hgrIs(item, P.get(r.id))).map(r => r.id); if (!hw.length) return _ds.apply(this, a);
   const st = new Set(); sel.forEach(r => { const d = getObjectData(item, r); if (d && d.stepId) st.add(d.stepId); }); const v = _ds.apply(this, a), it = getCurrentItem();
   if (it !== item || hw.some(id => item.assemblyItems.some(p => p.instanceId === id))) return v;
-  const S = item.assemblySteps || [], used = id => item.assemblyItems.some(q => q.stepId === id) || item.extraLayers.some(l => l.stepId === id) || item.fasteners.some(f => f.stepId === id) || (item.notes || []).some(x => x && x.stepId === id) || (item.dims || []).some(x => x && x.stepId === id) || (item.modRules || []).some(r => r && ((r.sheet && r.sheet.stepId === id) || (r.block && r.block.stepId === id)));
+  const S = item.assemblySteps || [], used = id => item.assemblyItems.some(q => q.stepId === id) || item.extraLayers.some(l => l.stepId === id) || item.fasteners.some(f => f.stepId === id) || (item.notes || []).some(x => x && x.stepId === id) || (item.dims || []).some(x => x && x.stepId === id) || (item.marks || []).some(x => x && x.stepId === id && mkOwner(item, x.own)) || (item.modRules || []).some(r => r && ((r.sheet && r.sheet.stepId === id) || (r.block && r.block.stepId === id)));
   const rm = new Set(S.filter(x => st.has(x.id) && /^(吊筋|封板)$/.test(String(x.title || '').trim()) && !used(x.id)).map(x => x.id)); if (!rm.size || S.length - rm.size < 1) return v;
   const ia = S.findIndex(x => x.id === appState.activeSubStepId); let back = null; if (rm.has(appState.activeSubStepId)) { for (let i = ia; i >= 0 && !back; i--) if (!rm.has(S[i].id)) back = S[i].id; if (!back) back = (S.find(x => !rm.has(x.id)) || {}).id; }
   for (let i = S.length - 1; i >= 0; i--) if (rm.has(S[i].id)) { if (item.nodePositions) delete item.nodePositions[S[i].id]; S.splice(i, 1); } if (back) appState.activeSubStepId = back;
@@ -9439,6 +9765,709 @@ if (typeof frameBuild === 'function') { const _fb117c = frameBuild; frameBuild =
       }); });
     return r; }; }
 /* ── 117D end ── */
+/* ── 119B. 基準面／雷射：工具與顯示（A2 前半）──
+   DT.sub：idle 待命｜new 打數值（新增或修改）｜face 等著點一個面｜off 點好面、打偏移｜laser 放雷射點。
+   面板 datumPanel：電腦版右側浮出；手機走第 101 段的底部升起，打數值時改用底部小條（tbView）。
+   顯示 dtG：只在編輯畫面步驟 3、沒隱藏的才畫；不在 editContentGroup 裡，點不到、不算進包圍盒。 */
+function dtIsFlat(d) {
+  return d.ax === 'y' || (d.ax === 'n' && Array.isArray(d.n) && Math.abs(d.n[1]) / (Math.hypot(d.n[0], d.n[1], d.n[2]) || 1) >= 0.9);
+}
+/* 列上的數值欄：[欄位名稱, 數值] */
+function dtFieldOf(d) {
+  if (!d) return ['', 0];
+  if (d.ax === 'y') return ['離地高度', d.v];
+  if (d.ax === 'x') return ['X 位置', d.v];
+  if (d.ax === 'z') return ['Z 位置', d.v];
+  return d.src ? ['往外偏移', Number(d.src.off) || 0] : ['位置', d.v];
+}
+/* 改數值：斜面（點一個面建的）改的是偏移，平面沿法向量平移；雷射點跟著投影回新的面 */
+function dtApplyVal(d, val) {
+  const o = { ...d };
+  if (d.ax === 'n' && d.src) { const off = Number(d.src.off) || 0; o.v = r10(d.v + (val - off)); o.src = { ...d.src, off: r10(val) }; }
+  else { o.v = r10(val); const fm = d.src && typeof d.name === 'string' ? /(頂面|底面|前面|後面|左面|右面) [+-]?\d+(?:\.\d+)?$/.exec(d.name) : null; if (fm) o.src = { ...d.src, off: r10((Number(d.src.off) || 0) + (val - d.v) * (['頂面', '右面', '前面'].includes(fm[1]) ? 1 : -1)) }; }
+  if (o.src && typeof d.name === 'string') { const nm = /^(貼『[^』]*』(?:頂面|底面|前面|後面|左面|右面)) [+-]?\d+(?:\.\d+)?$/.exec(d.name); if (nm) { const f = Number(o.src.off) || 0; o.name = `${nm[1]} ${f >= 0 ? '+' : ''}${f}`.slice(0, 30); } }
+  if (Array.isArray(d.o)) o.o = dtProj(dtPlane(o), d.o).map(r10);
+  return o;
+}
+/* 一群物件的世界座標包圍盒（定向盒的 8 個角） */
+function dtExtent(S) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  (S || []).forEach(s => { const h = s.h || s.dm.map(x => x / 2); for (let q = 0; q < 8; q++) { const p = mkL2W(s, [q & 1 ? h[0] : -h[0], q & 2 ? h[1] : -h[1], q & 4 ? h[2] : -h[2]]); for (let i = 0; i < 3; i++) { if (p[i] < lo[i]) lo[i] = p[i]; if (p[i] > hi[i]) hi[i] = p[i]; } } });
+  return lo[0] <= hi[0] ? { min: lo, max: hi } : null;
+}
+/* 新增時的預設值：水平 1000（一米線）；直立面取結構中心，取整到 10 */
+function dtDefV(item, ax) {
+  if (ax === 'y') return 1000;
+  const all = dtSolids(item, null), S = all.filter(s => s.k !== 'site'), b = dtExtent(S.length ? S : all), i = ax === 'x' ? 0 : 2;
+  return b ? Math.round((b.min[i] + b.max[i]) / 20) * 10 : 0;
+}
+/* 雷射點預設：房間中心，沒有房間就結構中心；直立面高度 1000 */
+function dtDefO(item, d) {
+  const rooms = (item.site || []).filter(x => x.room && !x.hide), all = dtSolids(item, null), S = all.filter(s => s.k !== 'site');
+  const b = dtExtent(rooms.length ? rooms.map(x => dtSolidOf('site', x)) : S.length ? S : all), c = b ? b.min.map((v, i) => (v + b.max[i]) / 2) : [0, 1000, 0];
+  return dtProj(dtPlane(d), [c[0], dtIsFlat(d) ? c[1] : 1000, c[2]]).map(r10);
+}
+/* 面要畫多大：範圍（結構＋現場）外擴 pad，投影到面上取四角 */
+function dtRect(pl, box, pad) {
+  const p = pad == null ? 300 : pad, lo = box ? box.min.map(v => v - p) : [-1500, -p, -1500], hi = box ? box.max.map(v => v + p) : [1500, 2400 + p, 1500], c = lo.map((v, i) => (v + hi[i]) / 2), O = dtProj(pl, c), B = dtBasis(pl.n), U = B[0], V = B[1];
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (let q = 0; q < 8; q++) { const P = [q & 1 ? hi[0] : lo[0], q & 2 ? hi[1] : lo[1], q & 4 ? hi[2] : lo[2]], d = [P[0] - O[0], P[1] - O[1], P[2] - O[2]], u = d[0] * U[0] + d[1] * U[1] + d[2] * U[2], v = d[0] * V[0] + d[1] * V[1] + d[2] * V[2]; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
+  const at = (u, v) => [O[0] + U[0] * u + V[0] * v, O[1] + U[1] * u + V[1] * v, O[2] + U[2] * u + V[2] * v];
+  return { O, U, V, u0, u1, v0, v1, C: [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)] };
+}
+/* 雷射位置的兩個數字：水平面是 X、Z；直立面是沿面座標（dtBasis 的 U）與高度 */
+function dtLzGet(d, o) {
+  if (!o) return [0, 0];
+  if (dtIsFlat(d)) return [r10(o[0]), r10(o[2])];
+  const U = dtBasis(dtPlane(d).n)[0];
+  return [r10(o[0] * U[0] + o[1] * U[1] + o[2] * U[2]), r10(o[1])];
+}
+function dtLzSet(d, o0, a, b) {
+  const pl = dtPlane(d), n = pl.n;
+  if (dtIsFlat(d)) return [a, Math.abs(n[1]) > 1e-9 ? (pl.c - n[0] * a - n[2] * b) / n[1] : (o0 ? o0[1] : 0), b];
+  const B = dtBasis(n), U = B[0], V = B[1], base = dtProj(pl, o0 || [0, b, 0]), du = a - (base[0] * U[0] + base[1] * U[1] + base[2] * U[2]), p = base.map((v, i) => v + U[i] * du);
+  if (Math.abs(V[1]) > 1e-9) { const t = (b - p[1]) / V[1]; for (let i = 0; i < 3; i++) p[i] += V[i] * t; }
+  return p;
+}
+/* 點表面放雷射：水平面保留點到的 X、Z；直立面只取沿面的水平座標，高度沿用原本的（像腳架放地上、高度另外調） */
+function dtLzPick(d, o0, P) {
+  const pl = dtPlane(d);
+  if (dtIsFlat(d)) return dtProj(pl, P);
+  const U = dtBasis(pl.n)[0], u = P[0] * U[0] + P[1] * U[1] + P[2] * U[2], h = o0 ? o0[1] : 1000;
+  return dtLzSet(d, o0 || dtProj(pl, [P[0], h, P[2]]), u, h);
+}
+/* 點到的面：世界法向 nW（有誤差）→ 擁有者的哪一面 f、精確的世界法向 N、貼在面上的點 P */
+function dtFaceOf(s, nW, pW) {
+  const R = s.R || dtRot(s.rot), h = s.h || s.dm.map(x => x / 2), nl = [R[0] * nW[0] + R[3] * nW[1] + R[6] * nW[2], R[1] * nW[0] + R[4] * nW[1] + R[7] * nW[2], R[2] * nW[0] + R[5] * nW[1] + R[8] * nW[2]];
+  const i = Math.abs(nl[0]) >= Math.abs(nl[1]) && Math.abs(nl[0]) >= Math.abs(nl[2]) ? 0 : Math.abs(nl[1]) >= Math.abs(nl[2]) ? 1 : 2, sg = nl[i] < 0 ? -1 : 1, pl = mkW2L(s, pW);
+  pl[i] = sg * h[i];
+  return { f: (sg > 0 ? '+' : '-') + 'xyz'[i], N: [R[i] * sg, R[3 + i] * sg, R[6 + i] * sg], P: mkL2W(s, pl) };
+}
+/* 草稿 → 要存的基準面（v、o 取到 0.1mm，o 先投影回面上） */
+function dtFinal(dr, item) {
+  const d = { ax: dr.ax, v: r10(dr.v) };
+  if (dr.ax === 'n') { const L = Math.hypot(dr.n[0], dr.n[1], dr.n[2]) || 1; d.n = dr.n.map(x => x / L); }
+  if (dr.src) d.src = { k: dr.src.k, id: dr.src.id, off: r10(Number(dr.src.off) || 0) };
+  if (dr.laser) { d.laser = 1; d.o = dtProj(dtPlane(d), dr.o || dtDefO(item, d)).map(r10); }
+  else if (Array.isArray(dr.o)) d.o = dtProj(dtPlane(d), dr.o).map(r10);
+  return d;
+}
+function dtName(item, d) {
+  if (d.name) return d.name;
+  const s = d.src ? mkOwner(item, d.src) : null;
+  return dtAutoName(d, s ? s.name : '', '');
+}
+/* 狀態條：[kind, 名稱, 提示]；工具沒開回傳 null */
+function dtModeNow(dt) {
+  if (!dt || !dt.on) return null;
+  if (dt.sub === 'face') return ['rel', '基準面', '點一個面（料、板、牆都可以）'];
+  if (dt.sub === 'off') return ['rel', '基準面', '往外偏移幾 mm？Enter 確定（負數＝往裡面）'];
+  if (dt.sub === 'laser') return ['rel', '雷射', '點一下放雷射的位置'];
+  if (dt.sub === 'new' && dt.draft) return ['rel', dt.edit ? '修改基準面' : dt.draft.ax === 'y' ? '新增水平面' : dt.draft.ax === 'n' ? '新增基準面' : '新增直立面', `打${dtFieldOf(dt.draft)[0]}，Enter 確定${dt.draft.laser ? ' · 點畫面放雷射' : ''}`];
+  return ['rel', '基準面／雷射', '點線一下就彈墨線'];
+}
+/* 螢幕上點到線：點到線段的距離與參數 t */
+function dtSegDist(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+  let t = L2 > 1e-12 ? ((px - x0) * dx + (py - y0) * dy) / L2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return { d: Math.hypot(x0 + dx * t - px, y0 + dy * t - py), t };
+}
+/* 世界線段 → 螢幕線段 [x0,y0,x1,y1]（畫布像素）。VM＝相機 matrixWorldInverse、PM＝projectionMatrix（three 的行優先 elements）；透視相機先在近裁面切掉相機後面的部分 */
+function dtScrSeg(A, B, VM, PM, W, H, near, persp) {
+  const v = (P) => [VM[0] * P[0] + VM[4] * P[1] + VM[8] * P[2] + VM[12], VM[1] * P[0] + VM[5] * P[1] + VM[9] * P[2] + VM[13], VM[2] * P[0] + VM[6] * P[1] + VM[10] * P[2] + VM[14]];
+  let a = v(A), b = v(B);
+  if (persp) {
+    const z0 = -(near || 1e-3) - 1e-6;
+    if (a[2] > z0 && b[2] > z0) return null;
+    if (a[2] > z0 || b[2] > z0) { const t = (z0 - a[2]) / (b[2] - a[2]), m = a.map((x, i) => x + (b[i] - x) * t); if (a[2] > z0) a = m; else b = m; }
+  }
+  const s = (p) => { const x = PM[0] * p[0] + PM[4] * p[1] + PM[8] * p[2] + PM[12], y = PM[1] * p[0] + PM[5] * p[1] + PM[9] * p[2] + PM[13], w = PM[3] * p[0] + PM[7] * p[1] + PM[11] * p[2] + PM[15]; return [(x / w + 1) / 2 * W, (1 - y / w) / 2 * H]; };
+  const p = s(a), q = s(b);
+  return [p[0], p[1], q[0], q[1]];
+}
+/* 容許範圍內的候選，先比優先序 pr（墨線 0、交線 1），再比距離 */
+function dtCands(list, x, y, tol) {
+  const out = [];
+  (list || []).forEach(o => { if (!o.scr) return; const r = dtSegDist(x, y, o.scr[0], o.scr[1], o.scr[2], o.scr[3]); if (r.d <= tol) out.push({ ...o, d: r.d, t: r.t }); });
+  return out.sort((a, b) => (a.pr || 0) - (b.pr || 0) || a.d - b.d);
+}
+/* 射線 O+tD 與線段 A→B 最接近的點，回傳線段參數（0–1） */
+function dtRaySeg(O, D, A, B) {
+  const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [A[0] - O[0], A[1] - O[1], A[2] - O[2]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const a = dot(u, u), b = dot(u, D), c = dot(D, D), d = dot(u, w), e = dot(D, w), den = a * c - b * b;
+  if (a < 1e-12) return 0;
+  const t = den > 1e-12 * a * c ? (b * e - c * d) / den : 0;
+  return Math.max(0, Math.min(1, t));
+}
+function dtFaceN(s, f) {
+  const R = s.R || dtRot(s.rot), i = 'xyz'.indexOf(f[1]), g = f[0] === '-' ? -1 : 1;
+  return [R[i] * g, R[3 + i] * g, R[6 + i] * g];
+}
+function dtBusy() {
+  return !!(DT && DT.on);
+}
+/* 打數值中（給 typingDist）：1、2、3 不會切換步驟，數字交給基準面 */
+function dtTyping() {
+  return !!(DT && DT.on && (DT.sub === 'new' || DT.sub === 'off' || DT.sub === 'laser'));
+}
+const dtG = new THREE.Group(), dtHiG = new THREE.Group(); dtG.name = 'datum-g'; dtHiG.name = 'datum-hi'; editScene.add(dtG); editScene.add(dtHiG);
+const dtFaceHov = relFaceMake(0xffb066, 0.45), dtFacePk = relFaceMake(0xf97316, 0.35), dtRc = new THREE.Raycaster();
+function dtClear(g) { while (g.children.length) { const c = g.children.pop(); c.traverse(o => { o.geometry?.dispose?.(); [].concat(o.material || []).forEach(m => m.dispose?.()); }); } }
+function dtNoPick(o) { o.traverse(x => { x.raycast = () => {}; }); return o; }
+/* 線＋貼在面上的細帶：recs＝[{s, f, A, B}]（世界座標），沿面法向墊高 lift */
+function dtBand(recs, lift, wid, color, po, dashed) {
+  const lp = [], tp = [];
+  recs.forEach(g => { const N = dtFaceN(g.s, g.f), A = g.A.map((v, k) => v + N[k] * lift), B = g.B.map((v, k) => v + N[k] * lift), D = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(D[0], D[1], D[2]); if (L < 1e-6) return; const d = D.map(x => x / L), S0 = [N[1] * d[2] - N[2] * d[1], N[2] * d[0] - N[0] * d[2], N[0] * d[1] - N[1] * d[0]], SL = Math.hypot(S0[0], S0[1], S0[2]) || 1, S = S0.map(x => x / SL * wid / 2);
+    lp.push(...A, ...B); if (!dashed) { const a0 = A.map((v, k) => v - S[k]), a1 = A.map((v, k) => v + S[k]), b0 = B.map((v, k) => v - S[k]), b1 = B.map((v, k) => v + S[k]); tp.push(...a0, ...a1, ...b1, ...a0, ...b1, ...b0); } });
+  const out = []; if (!lp.length) return out;
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  const ln = new THREE.LineSegments(lg, dashed ? new THREE.LineDashedMaterial({ color, dashSize: 24, gapSize: 14, transparent: true, depthWrite: false }) : new THREE.LineBasicMaterial({ color, transparent: true, depthWrite: false }));
+  if (dashed) ln.computeLineDistances(); ln.renderOrder = 6; out.push(ln);
+  if (tp.length) { const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: po, polygonOffsetUnits: po })); m.renderOrder = 6; out.push(m); }
+  return out;
+}
+function dtDrawOne(item, d, box, show, draft, oOver) {
+  const pl = dtPlane(d), sol = DT.solids || [];
+  if (d.laser) {
+    const o = dtProj(pl, oOver || d.o || dtDefO(item, d)), r = dtLaser(d, sol, o), key = draft ? '_draft' : d.id;
+    if (!draft) DT.cnt.set(d.id, r.n);
+    const ins = r.inside.join('、'); if (ins && DT.inTo.get(key) !== ins) showToast(`雷射點在『${r.inside[0]}』裡面，這個物件先不算`, 'warning'); DT.inTo.set(key, ins);
+    if (!show) return;
+    const recs = r.vis.map(v => ({ s: v.s, f: v.f, a: v.a, b: v.b, w: 1, dt: d.id, A: v.a, B: v.b }));
+    dtBand(recs, 0.5, 2, 0xef4444, -2).forEach(x => dtG.add(dtNoPick(x)));
+    const ic = new THREE.Group(), cyl = new THREE.Mesh(new THREE.CylinderGeometry(40, 40, 50, 24), new THREE.MeshBasicMaterial({ color: 0x374151, transparent: true, opacity: 0.85, depthWrite: false })), dot = new THREE.Mesh(new THREE.SphereGeometry(10, 12, 12), new THREE.MeshBasicMaterial({ color: 0xef4444, depthTest: false }));
+    dot.renderOrder = 20; ic.add(cyl, dot); ic.position.set(o[0], o[1], o[2]); ic.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(pl.n[0], pl.n[1], pl.n[2])); dtG.add(dtNoPick(ic));
+    if (!draft) DT.segs.push(...recs);
+    return;
+  }
+  const W = [], C = []; let n = 0;
+  sol.forEach(s => { const L = dtBoxSegs(pl, s); if (!L.length) return; n++; if (!show) return; L.forEach(g => { const rec = { s, f: g.f, a: g.a, b: g.b, dt: d.id, A: mkL2W(s, g.a), B: mkL2W(s, g.b), ...(g.f2 ? { f2: g.f2 } : {}) }; (g.cop ? C : W).push(rec); }); });
+  if (!draft) DT.cnt.set(d.id, n);
+  if (!show) return;
+  const rc = dtRect(pl, box), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(rc.C.flat(), 3)); pg.setIndex([0, 1, 2, 0, 2, 3]);
+  const pm = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: draft ? 0.16 : 0.10, side: THREE.DoubleSide, depthWrite: false })); pm.renderOrder = 3; dtG.add(dtNoPick(pm));
+  dtBand(W, 0.3, 2, 0x2563eb, -1).forEach(x => dtG.add(dtNoPick(x)));
+  dtBand(C, 0.3, 2, 0x2563eb, -1, true).forEach(x => dtG.add(dtNoPick(x)));
+  if (draft && d.ax !== 'y') { const ctr = rc.C.reduce((a, p) => a.map((v, i) => v + p[i] / 4), [0, 0, 0]), ar = new THREE.ArrowHelper(new THREE.Vector3(pl.n[0], pl.n[1], pl.n[2]), new THREE.Vector3(ctr[0], ctr[1], ctr[2]), 320, 0x2563eb, 90, 55); dtG.add(dtNoPick(ar)); }
+  if (!draft) DT.segs.push(...W);
+}
+/* 重畫所有基準面＋草稿；DT.segs＝目前畫在畫面上、可以點的段（給 dtPick） */
+function dtDraw() {
+  dtClear(dtG); DT.segs = []; DT.cnt = new Map();
+  const item = getCurrentItem(), s3 = appState.viewMode === 'edit' && appState.editStep === 3; if (!item || !s3) return;
+  const L = item.datums || [], box = dtExtent(dtSolids(item, null));
+  L.forEach(d => { const editing = DT.on && DT.edit === d.id && !!DT.draft, lo = DT.on && DT.sub === 'laser' && DT.lz === d.id && DT.lo ? DT.lo : null; dtDrawOne(item, d, box, !d.hide && !editing, false, lo); });
+  if (DT.on && DT.draft) dtDrawOne(item, DT.draft, box, true, true, null);
+}
+function dtSync() {
+  const s3 = appState.viewMode === 'edit' && appState.editStep === 3, item = getCurrentItem();
+  if (!s3 || !item) { if (DT.on) dtEnd(); dtClear(dtG); dtClear(dtHiG); DT.segs = []; return; }
+  if (DT.iid !== item.id) { DT.iid = item.id; if (DT.sub !== 'idle') dtReset(); DT.inTo = new Map(); }
+  DT.solids = dtSolids(item, dtVisKeys(editContentGroup)); DT.sMap = new Map(DT.solids.map(x => [x.k + ':' + x.id, x]));
+  dtDraw(); dtPanel();
+}
+function dtReset() { DT.sub = 'idle'; DT.draft = null; DT.edit = null; DT.face = null; DT.typed = ''; DT.t0 = null; DT.lz = null; DT.lo = null; DT.tbx = false; DT.cand = null; dtFaceHov.visible = false; dtFacePk.visible = false; }
+function dtRefresh() { dtDraw(); dtPanel(); modeSync(); }
+function dtChanged(label, fn) { pushUndoSnapshot(label); fn(); saveLibraryToStorage(); renderAll(false); modeSync(); }
+function dtStart() {
+  if (appState.viewMode !== 'edit' || appState.editStep !== 3) { appState.viewMode = 'edit'; appState.editStep = 3; renderAll(true); }
+  const item = getCurrentItem(); if (!item || DT.on) return;
+  if (typeof skOn === 'function' && skOn()) return;
+  toSelectTool(); try { transformControls.detach(); } catch {} appState.selectedObjs = [];
+  if (PHONE_MQ.matches && guideOpen) { guideOpen = false; syncGuide(true); }
+  DT.on = true; dtReset(); DT.psig = ''; renderAll(false); dtPanel(); modeSync();
+}
+function dtEnd() {
+  if (!DT.on) return;
+  DT.on = false; dtReset(); DT.psig = ''; dtClear(dtHiG); datumPanel.style.display = 'none';
+  palette.querySelector('[data-pal="datum"]')?.classList.remove('toggled'); dtDraw(); modeSync();
+}
+function dtToggle() { if (DT.on) dtEnd(); else dtStart(); }
+function dtNew(ax) {
+  const item = getCurrentItem(); if (!item) return;
+  if ((item.datums || []).length >= 50) return showToast('基準面最多 50 個', 'warning');
+  dtReset(); DT.sub = 'new'; DT.draft = { ax, v: dtDefV(item, ax) }; DT.focus = true; dtRefresh();
+}
+function dtFaceStart() {
+  const item = getCurrentItem(); if (!item) return;
+  if ((item.datums || []).length >= 50) return showToast('基準面最多 50 個', 'warning');
+  dtReset(); DT.sub = 'face'; dtRefresh();
+}
+function dtEditStart(d) {
+  const { id, hide, ...rest } = d; dtReset(); DT.sub = 'new'; DT.edit = id; DT.draft = JSON.parse(JSON.stringify(rest)); DT.focus = true; dtRefresh();
+}
+function dtCancel() { dtReset(); dtRefresh(); }
+/* 目前在打的那一欄的數值 */
+function dtFieldVal() { return DT.sub === 'off' ? DT.off : dtFieldOf(DT.draft)[1]; }
+function dtSetField(v) {
+  if (!Number.isFinite(v)) return;
+  if (DT.sub === 'off' && DT.face) { const keep = DT.draft && DT.draft.laser ? { laser: 1, o: DT.draft.o } : {}; DT.off = v; DT.draft = { ...dtFromFace(DT.face.P, DT.face.N, v, DT.face.src), ...keep }; if (DT.draft.o) DT.draft.o = dtProj(dtPlane(DT.draft), DT.draft.o); }
+  else if (DT.draft) DT.draft = dtApplyVal(DT.draft, v);
+}
+function dtDraftLaser(on) {
+  const item = getCurrentItem(); if (!item || !DT.draft) return;
+  if (on) { DT.draft.laser = 1; DT.draft.o = DT.draft.o || dtDefO(item, DT.draft); } else delete DT.draft.laser;
+  DT.focus = true; dtRefresh();
+}
+function dtCommit() {
+  const item = getCurrentItem(), dr = DT.draft; if (!item || !dr || !(DT.sub === 'new' || DT.sub === 'off')) return;
+  const L = item.datums || [], old = DT.edit ? L.find(x => x.id === DT.edit) : null;
+  if (!old && L.length >= 50) return showToast('基準面最多 50 個', 'warning');
+  const d = dtFinal(dr, item), name = !old && dr.src && DT.face ? dtAutoName(d, DT.face.name, DT.face.fname) : '';
+  dtReset();
+  dtChanged(old ? '修改基準面' : '新增基準面', () => {
+    if (old) { ['ax', 'v', 'n', 'src', 'laser', 'o'].forEach(k => { delete old[k]; }); Object.assign(old, d); if (old.name && typeof dr.name === 'string' && dr.name && dr.name !== old.name) old.name = dr.name; }
+    else { item.datums = L; L.push({ id: uid('dt'), ...(name ? { name } : {}), ...d }); }
+  });
+}
+function dtModeSet(d, on) {
+  if (!!d.laser === on) return;
+  const item = getCurrentItem();
+  dtChanged('切換雷射', () => { if (on) { d.laser = 1; d.o = dtProj(dtPlane(d), d.o || dtDefO(item, d)).map(r10); } else delete d.laser; });
+  if (on) { dtReset(); DT.sub = 'laser'; DT.lz = d.id; dtRefresh(); }
+}
+function dtLaserCommit(o) {
+  const d = (getCurrentItem()?.datums || []).find(x => x.id === DT.lz); dtReset(); if (!d || !o) return dtRefresh();
+  dtChanged('移動雷射', () => { d.o = dtProj(dtPlane(d), o).map(r10); });
+}
+/* 點到的表面：{hit, s（擁有者）, f, P, N, k, id, name}；料、板、牆（朝室內那面）都可以 */
+function dtHitAt(e) {
+  cpRay(e); const hit = surfPick(e, true); if (!hit || !hit.face) return null;
+  const u = hit.object.userData || {}, k = u.kind === 'wood' || u.kind === 'layer' ? u.kind : u.site ? 'site' : null; if (!k) return null;
+  const s = mkOwner(getCurrentItem(), { k, id: k === 'site' ? u.site : u.id }); if (!s) return null;
+  const nw = hit.face.normal.clone().transformDirection(hit.object.matrixWorld), F = dtFaceOf(s, [nw.x, nw.y, nw.z], [hit.point.x, hit.point.y, hit.point.z]);
+  return { hit, s, f: F.f, P: F.P, N: F.N, k, id: s.id, name: s.name };
+}
+/* 待命時點畫面：下一段（彈墨線）接手，這裡先不做事 */
+function dtIdleTap(e) {
+  return mkIdleTap(e);
+}
+function dtTap(e) {
+  if (DT.sub === 'idle') return dtIdleTap(e);
+  const item = getCurrentItem(), h = dtHitAt(e), touch = e.pointerType === 'touch'; if (!item) return true;
+  if (!h) { showToast('請點在料、板或牆的表面上', 'warning'); return true; }
+  if (DT.sub === 'face' || DT.sub === 'off') {
+    DT.face = { P: h.P, N: h.N, src: { k: h.k, id: h.id }, name: h.name || '物件', fname: dtFaceName(h.s, h.f) }; relFaceShow(dtFacePk, { hit: h.hit });
+    if (DT.sub === 'face') { DT.sub = 'off'; DT.off = 0; DT.typed = ''; DT.focus = true; DT.draft = null; }
+    dtSetField(DT.off);
+  } else if (DT.sub === 'new' && DT.draft) {
+    if (DT.draft.laser) DT.draft.o = dtLzPick(DT.draft, DT.draft.o || dtDefO(item, DT.draft), h.P);
+    else { const dr = DT.draft, P = h.P; DT.typed = ''; if (dr.ax === 'n') { const n = dtPlane(dr).n, np = n[0] * P[0] + n[1] * P[1] + n[2] * P[2]; dtSetField(Math.round(dr.src ? np - (dr.v - (Number(dr.src.off) || 0)) : np)); } else dtSetField(Math.round(P[dr.ax === 'x' ? 0 : dr.ax === 'z' ? 2 : 1])); }
+    DT.focus = true;
+  } else if (DT.sub === 'laser') {
+    const d = (item.datums || []).find(x => x.id === DT.lz); if (!d) { dtCancel(); return true; }
+    const o = dtLzPick(d, DT.lo || d.o || dtDefO(item, d), h.P);
+    if (!touch) { dtLaserCommit(o); return true; }
+    DT.lo = o;
+  }
+  dtRefresh(); return true;
+}
+/* 給下一段（彈墨線）用：滑鼠或手指附近的交線／雷射線／墨線。
+   做法：把可見段與墨線（mkL2W 換成世界座標）投影到螢幕，找容許範圍內最近的（滑鼠 8px、觸控 16px，墨線優先）；
+   再從相機往那一點打 raycast（料、板、現場點選方塊），第一個打到的不是這段的擁有者、又比那一點近 1mm 以上＝被擋住，換下一個候選。
+   回傳 null 或 {k:'seg'|'mark', seg?:{s,f,a,b,w?,dt}（可直接給 mkFromSeg）, mark?, s, f, A, B（世界）, P（點到的世界點）, px（螢幕距離）} */
+function dtPick(e, tol) {
+  const item = getCurrentItem(); if (!item || !(appState.viewMode === 'edit' && appState.editStep === 3)) return null;
+  const cv = editRenderer.domElement, rect = cv.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top, T = tol != null ? tol : e.pointerType === 'touch' ? 16 : 8, cam = editCamera;
+  cam.updateMatrixWorld(); const VM = cam.matrixWorldInverse.elements, PM = cam.projectionMatrix.elements, ps = !!cam.isPerspectiveCamera, L = [];
+  const mvis = mkVisSteps(item, appState.activeSubStepId, appState.assemblyTool === 'paint' || !!appState.splitMode);
+  if (annoOn()) (item.marks || []).forEach(m => { const s = mvis && mvis.has(m.stepId) ? DT.sMap.get(m.own.k + ':' + m.own.id) : null; if (s) L.push({ k: 'mark', mark: m, s, f: m.f, A: mkL2W(s, m.a), B: mkL2W(s, m.b), pr: 0 }); });
+  (DT.segs || []).forEach(g => L.push({ k: 'seg', seg: g, s: g.s, f: g.f, A: g.A, B: g.B, pr: 1 }));
+  L.forEach(o => { o.scr = dtScrSeg(o.A, o.B, VM, PM, rect.width, rect.height, cam.near, ps); });
+  const C = dtCands(L, x, y, T); if (!C.length) return null;
+  const objs = editContentGroup.children.filter(c => c.visible !== false && (c.userData?.kind === 'wood' || c.userData?.kind === 'layer')), cp = cam.position.clone(), fw = cam.getWorldDirection(new THREE.Vector3());
+  for (const c of C.slice(0, 16)) {
+    const sx = c.scr[0] + (c.scr[2] - c.scr[0]) * c.t, sy = c.scr[1] + (c.scr[3] - c.scr[1]) * c.t;
+    dtRc.setFromCamera(new THREE.Vector2(sx / rect.width * 2 - 1, -(sy / rect.height) * 2 + 1), cam);
+    const ro = dtRc.ray.origin, rd = dtRc.ray.direction, t = dtRaySeg([ro.x, ro.y, ro.z], [rd.x, rd.y, rd.z], c.A, c.B), P = c.A.map((v, i) => v + (c.B[i] - v) * t), Pv = new THREE.Vector3(P[0], P[1], P[2]);
+    if (ps) dtRc.set(cp, Pv.clone().sub(cp).normalize()); else dtRc.set(Pv.clone().addScaledVector(fw, -1e5), fw.clone());
+    const dist = Pv.clone().sub(dtRc.ray.origin).dot(dtRc.ray.direction), h = dtRc.intersectObjects(objs, false)[0];
+    if (h && h.distance < dist - 1) { const u = h.object.userData || {}, hk = u.site ? 'site' : u.kind, hid = u.site || u.id; if (!(hk === c.s.k && hid === c.s.id)) continue; const hn = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : null, fs = [c.f, c.k === 'seg' && c.seg ? c.seg.f2 : null].filter(Boolean); if (!hn || !fs.some(f => { const q = dtFaceN(c.s, f); return q[0] * hn.x + q[1] * hn.y + q[2] * hn.z > 0.9; })) continue; }
+    let f = c.f, seg;
+    if (c.k === 'seg') { seg = { ...c.seg }; if (seg.f2) { const V = ps ? [cp.x - P[0], cp.y - P[1], cp.z - P[2]] : [-fw.x, -fw.y, -fw.z], n1 = dtFaceN(c.s, seg.f), n2 = dtFaceN(c.s, seg.f2); if (n2[0] * V[0] + n2[1] * V[1] + n2[2] * V[2] > n1[0] * V[0] + n1[1] * V[1] + n1[2] * V[2]) seg.f = seg.f2; delete seg.f2; } f = seg.f; }
+    return { k: c.k, ...(seg ? { seg } : { mark: c.mark }), s: c.s, f, A: c.A, B: c.B, P, px: c.d };
+  }
+  return null;
+}
+/* 候選段高亮（#f59e0b，3mm）；c＝dtPick 的結果，null＝清掉 */
+function dtHiShow(c) {
+  dtClear(dtHiG); if (!c) return;
+  dtBand([{ s: c.s, f: c.f, A: c.A, B: c.B }], 0.8, 3, 0xf59e0b, -6).forEach(x => { x.material.depthTest = false; x.renderOrder = 19; dtHiG.add(dtNoPick(x)); });
+}
+/* ---------- 面板 ---------- */
+function dtPanelHtml(item) {
+  const L = item.datums || [], tch = byTouch(), dr = DT.draft, num = (v) => Number.isFinite(v) ? r10(v) : '', lzLab = (d) => dtIsFlat(d) ? ['X', 'Z'] : ['沿面', '高度'];
+  const seg = (on, act, id) => { const di = id ? ` data-id="${esc(id)}"` : ''; return `<div class="dt-seg" role="group" aria-label="顯示方式"><button type="button" data-dt="${act}"${di} data-n="0" class="${on ? '' : 'on'}">基準面</button><button type="button" data-dt="${act}"${di} data-n="1" class="${on ? 'on' : ''}">雷射</button></div>`; };
+  let draft = '';
+  if (DT.sub === 'face') draft = `<div class="guide-row dt-draft"><div class="guide-top"><b>點一個面</b><span class="row-sub" style="flex:1">點料、板或牆的表面，滑過的面會變橘色</span><button type="button" class="btn btn-sm btn-ghost" data-dt="cancel">取消</button></div></div>`;
+  else if ((DT.sub === 'new' || DT.sub === 'off') && dr) {
+    const fv = DT.sub === 'off' ? ['往外偏移', DT.off] : dtFieldOf(dr), lz = dr.laser ? dtLzGet(dr, dr.o || dtDefO(item, dr)) : null, ll = lzLab(dr);
+    const ttl = DT.edit ? '修改基準面' : DT.sub === 'off' ? `貼『${esc(DT.face ? DT.face.name : '物件')}』${esc(DT.face ? DT.face.fname : '')}` : dr.ax === 'y' ? '新增水平面' : dr.ax === 'x' ? '新增直立面・前後向（X）' : dr.ax === 'z' ? '新增直立面・左右向（Z）' : '新增基準面';
+    draft = `<div class="guide-row dt-draft"><div class="guide-top"><b>${ttl}</b></div>
+      <div class="guide-top"><span class="guide-ax">${fv[0]}</span><input class="input num" type="number" step="1" data-dt-draft value="${num(fv[1])}" aria-label="${fv[0]}" /><span class="row-sub">mm</span></div>
+      <div class="row-sub">${DT.sub === 'off' ? '負數＝往裡面。也可以再點別的面重選' : dr.laser ? '直接打數字；點畫面上的表面＝放雷射' : '直接打數字，或點畫面上的表面取那一點的值'}</div>
+      <div class="guide-top">${seg(!!dr.laser, 'dmode')}</div>${lz ? `<div class="guide-top"><span class="guide-ax">雷射位置</span><input class="input num" type="number" step="1" data-dt-do="0" value="${lz[0]}" aria-label="雷射位置 ${ll[0]}" title="${ll[0]}" /><input class="input num" type="number" step="1" data-dt-do="1" value="${lz[1]}" aria-label="雷射位置 ${ll[1]}" title="${ll[1]}" /></div>` : ''}
+      <div class="guide-top dt-act"><button type="button" class="btn btn-sm btn-primary" data-dt="ok">確定</button><button type="button" class="btn btn-sm btn-ghost" data-dt="cancel">取消</button></div></div>`;
+  }
+  const rows = L.map(d => {
+    const fv = dtFieldOf(d), n = DT.cnt.get(d.id), lz = d.laser ? dtLzGet(d, d.o || dtDefO(item, d)) : null, ll = lzLab(d), act = DT.sub === 'laser' && DT.lz === d.id, id = esc(d.id);
+    return `<div class="guide-row dt-row ${d.hide ? 'off' : ''} ${act ? 'dt-draft' : ''}">
+      <div class="guide-top"><input class="input dt-name" type="text" maxlength="30" data-dt-name="${id}" value="${esc(dtName(item, d))}" aria-label="名稱（點一下可以改）" title="點一下可以改名稱" /></div>
+      <div class="guide-top">${tch ? `<button type="button" class="btn btn-sm dt-val" data-dt="edit" data-id="${id}">${fv[0]} ${num(fv[1])} mm</button>` : `<span class="guide-ax">${fv[0]}</span><input class="input num" type="number" step="1" data-dt-v="${id}" value="${num(fv[1])}" aria-label="${fv[0]}" /><span class="row-sub">mm</span>`}</div>
+      <div class="guide-top">${seg(!!d.laser, 'mode', d.id)}<span class="row-sub dt-cnt">${n == null ? '' : n ? `照到 ${n} 個` : '沒碰到任何東西'}</span><button type="button" class="btn btn-sm btn-ghost" data-dt="hide" data-id="${id}">${d.hide ? '顯示' : '隱藏'}</button><button type="button" class="btn btn-sm btn-ghost" data-dt="del" data-id="${id}" aria-label="刪除基準面">×</button></div>
+      ${lz ? `<div class="guide-top"><span class="guide-ax">雷射位置</span>${tch ? `<button type="button" class="btn btn-sm dt-val" data-dt="lz" data-id="${id}">${ll[0]} ${lz[0]}・${ll[1]} ${lz[1]}</button>` : `<input class="input num" type="number" step="1" data-dt-o="${id}" data-i="0" value="${lz[0]}" aria-label="雷射位置 ${ll[0]}" title="${ll[0]}" /><input class="input num" type="number" step="1" data-dt-o="${id}" data-i="1" value="${lz[1]}" aria-label="雷射位置 ${ll[1]}" title="${ll[1]}" /><button type="button" class="btn btn-sm" data-dt="lz" data-id="${id}" title="再點畫面上的表面放雷射">點畫面放</button>`}</div>${act ? '<div class="row-sub">點畫面上的表面放雷射（Esc 取消）</div>' : ''}` : ''}</div>`;
+  }).join('');
+  return `<div class="left-head"><strong>基準面／雷射</strong><span class="row-sub">點線一下＝彈墨線</span><button type="button" class="left-x" data-dt="close" aria-label="關閉">×</button></div>
+    <div class="dt-add"><span class="row-sub">新增：</span><button type="button" class="btn btn-sm" data-dt="new" data-ax="y">水平</button><button type="button" class="btn btn-sm" data-dt="new" data-ax="x">直立・前後向（X）</button><button type="button" class="btn btn-sm" data-dt="new" data-ax="z">直立・左右向（Z）</button><button type="button" class="btn btn-sm" data-dt="face">點一個面</button></div>
+    ${draft}${L.length ? `<div class="dt-all"><button type="button" class="btn btn-sm btn-ghost" data-dt="allhide">${L.some(d => !d.hide) ? '全部隱藏' : '全部顯示'}</button></div>` : ''}
+    <div class="left-list">${rows || '<div class="row-sub">還沒有基準面。先按上面的『水平』試試看。</div>'}</div>
+    <div class="dt-foot row-sub">已彈的墨線不會跟著基準面移動<br>刪除基準面，已彈的墨線會留著</div>`;
+}
+function dtPanel() {
+  const s3 = appState.viewMode === 'edit' && appState.editStep === 3, item = getCurrentItem(), show = !!(DT.on && s3 && item && !(byTouch() && (DT.sub !== 'idle' || DT.cand)));
+  palette.querySelector('[data-pal="datum"]')?.classList.toggle('toggled', !!DT.on);
+  if (!show) { if (datumPanel.style.display !== 'none') datumPanel.style.display = 'none'; return; }
+  const html = dtPanelHtml(item);
+  if (datumPanel.style.display !== 'flex') datumPanel.style.display = 'flex';
+  if (html !== DT.psig) { DT.psig = html; datumPanel.innerHTML = html; }
+  if (DT.focus) { DT.focus = false; if (!byTouch()) setTimeout(() => { const i = datumPanel.querySelector('[data-dt-draft]'); if (i) { i.focus(); i.select?.(); } }, 30); }
+}
+datumPanel.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-dt]'); if (!b || b.disabled) return; const item = getCurrentItem(); if (!item) return;
+  const act = b.dataset.dt, L = item.datums || [], d = L.find(x => x.id === b.dataset.id);
+  if (act === 'close') return dtEnd();
+  if (act === 'new') return dtNew(b.dataset.ax);
+  if (act === 'face') return dtFaceStart();
+  if (act === 'ok') return dtCommit();
+  if (act === 'cancel') return dtCancel();
+  if (act === 'dmode') return dtDraftLaser(b.dataset.n === '1');
+  if (act === 'allhide') { if (!L.length) return; const any = L.some(x => !x.hide); return dtChanged(any ? '隱藏基準面' : '顯示基準面', () => L.forEach(x => { if (any) x.hide = 1; else delete x.hide; })); }
+  if (!d) return;
+  if (act === 'mode') return dtModeSet(d, b.dataset.n === '1');
+  if (act === 'hide') return dtChanged(d.hide ? '顯示基準面' : '隱藏基準面', () => { if (d.hide) delete d.hide; else d.hide = 1; });
+  if (act === 'del') return dtDel(d);
+  if (act === 'lz') { dtReset(); DT.sub = 'laser'; DT.lz = d.id; return dtRefresh(); }
+  if (act === 'edit') return dtEditStart(d);
+});
+datumPanel.addEventListener('input', (e) => {
+  const t = e.target, v = Number(t.value); if (t.value === '' || !Number.isFinite(v)) return;
+  if (t.matches('[data-dt-draft]')) { DT.typed = ''; dtSetField(v); dtDraw(); }
+  else if (t.matches('[data-dt-do]') && DT.draft) { const item = getCurrentItem(), base = DT.draft.o || dtDefO(item, DT.draft), cur = dtLzGet(DT.draft, base); cur[Number(t.dataset.dtDo)] = v; DT.draft.o = dtLzSet(DT.draft, base, cur[0], cur[1]); dtDraw(); }
+});
+datumPanel.addEventListener('change', (e) => {
+  const t = e.target, item = getCurrentItem(); if (!item) return; const L = item.datums || [], v = Number(t.value), redo = () => { DT.psig = ''; dtPanel(); };
+  if (t.dataset.dtV) { const d = L.find(x => x.id === t.dataset.dtV); if (!d || t.value === '' || !Number.isFinite(v)) return redo(); if (Math.abs(dtFieldOf(d)[1] - v) < 0.05) return; return dtChanged('修改基準面', () => { Object.assign(d, dtApplyVal(d, v)); }); }
+  if (t.dataset.dtName) { const d = L.find(x => x.id === t.dataset.dtName); if (!d) return; const nm = t.value.trim().slice(0, 30); if (nm === dtName(item, d)) return; return dtChanged('修改基準面', () => { if (nm) d.name = nm; else delete d.name; }); }
+  if (t.dataset.dtO) { const d = L.find(x => x.id === t.dataset.dtO); if (!d || t.value === '' || !Number.isFinite(v)) return redo(); const base = d.o || dtDefO(item, d), cur = dtLzGet(d, base); cur[Number(t.dataset.i)] = v; const o = dtLzSet(d, base, cur[0], cur[1]); return dtChanged('移動雷射', () => { d.o = dtProj(dtPlane(d), o).map(r10); }); }
+});
+datumPanel.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (e.key === 'Enter') { if (t.matches?.('[data-dt-draft],[data-dt-do]')) { e.preventDefault(); dtCommit(); } else if (t.matches?.('input')) { e.preventDefault(); t.blur(); } }
+  else if (e.key === 'Escape') { e.preventDefault(); if (DT.sub !== 'idle') dtCancel(); else t.blur?.(); }
+  e.stopPropagation();
+});
+['pointerdown', 'wheel', 'dblclick', 'contextmenu'].forEach(t => datumPanel.addEventListener(t, (e) => e.stopPropagation()));
+/* ---------- 鍵盤（照貼牆放料：capture 層，自己吃掉的鍵 stopImmediatePropagation） ---------- */
+function dtTypedUse() { const v = Number(DT.typed); if (DT.typed && DT.typed !== '-' && Number.isFinite(v)) dtSetField(v); else if (!DT.typed && DT.t0 != null) dtSetField(DT.t0); const i = datumPanel.querySelector('[data-dt-draft]'); if (i) i.value = DT.typed || (Number.isFinite(dtFieldVal()) ? r10(dtFieldVal()) : ''); dtDraw(); try { tbSync(); } catch {} }
+function dtEsc() { if (DT.sub === 'idle' && DT.cand) return mkCandSet(null); if (DT.typed) { DT.typed = ''; if (DT.t0 != null) dtSetField(DT.t0); DT.t0 = null; return dtRefresh(); } if (DT.sub !== 'idle') return dtCancel(); dtEnd(); }
+window.addEventListener('keydown', (e) => {
+  if (!DT.on || e.defaultPrevented || appState.viewMode !== 'edit' || appState.editStep !== 3) return;
+  const tg = e.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (modalBackdrop.classList.contains('open') || keySheet.classList.contains('open') || cmdk.classList.contains('open')) return;
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (e.key === 'Escape') { stop(); return dtEsc(); }
+  if (e.key === 'Delete' && DT.sub === 'idle' && DT.hov && DT.hov.k === 'mark') { stop(); return mkHovDel(); }
+  if (DT.sub === 'new' || DT.sub === 'off') {
+    if (/^[0-9.\-]$/.test(e.key)) { stop(); if (!DT.typed) DT.t0 = dtFieldVal(); if (DT.typed.length < 9) DT.typed += e.key; return dtTypedUse(); }
+    if (e.key === 'Backspace' && DT.typed) { stop(); DT.typed = DT.typed.slice(0, -1); return dtTypedUse(); }
+    if (e.key === 'Enter') { stop(); return dtCommit(); }
+  }
+  if (DT.sub === 'laser' && /^[0-9.\-]$/.test(e.key)) { const i = datumPanel.querySelector(`[data-dt-o="${CSS.escape(DT.lz || '')}"]`); if (i) { stop(); i.focus(); i.value = e.key; } return; }
+  if (e.key === 'Tab') { const L = [...datumPanel.querySelectorAll('[data-dt-draft],input')]; if (L.length && datumPanel.style.display === 'flex') { stop(); L[0].focus(); L[0].select?.(); } }
+}, true);
+/* 點一個面：滑過的面變淡橘色（rAF 節流） */
+editRenderer.domElement.addEventListener('pointermove', (e) => {
+  if (!DT.on) return;
+  if (e.pointerType === 'touch' || e.buttons || !(DT.sub === 'face' || DT.sub === 'off')) { if (dtFaceHov.visible) dtFaceHov.visible = false; return; }
+  DT.mv = { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType }; if (DT.raf) return;
+  DT.raf = requestAnimationFrame(() => { DT.raf = 0; if (!DT.on || !(DT.sub === 'face' || DT.sub === 'off') || !DT.mv) return; cpRay(DT.mv); const h = surfPick(DT.mv, true); relFaceShow(dtFaceHov, h && h.face ? { hit: h } : null); });
+});
+editRenderer.domElement.addEventListener('pointerleave', () => { dtFaceHov.visible = false; });
+/* ---------- 手機：底部小條（tbView／tbVal／touchTap） ---------- */
+function dtLzBase() {
+  const item = getCurrentItem(); if (!item) return null;
+  if ((DT.sub === 'new' || DT.sub === 'off') && DT.draft && DT.draft.laser) return { d: DT.draft, o: DT.draft.o || dtDefO(item, DT.draft), draft: true };
+  if (DT.sub === 'laser') { const d = (item.datums || []).find(x => x.id === DT.lz); if (d) return { d, o: DT.lo || d.o || dtDefO(item, d), draft: false }; }
+  return null;
+}
+function dtTb() {
+  if (!DT.on || DT.sub === 'idle') return null;
+  const foot = `<div class="tb-foot"><button type="button" data-tb="dtend">取消</button><button type="button" class="pri" data-tb="dtok">確定</button></div>`, mm = (h) => h.replace(/<\/div>$/, '<span class="tb-u">mm</span></div>');
+  if (DT.sub === 'face') return { sig: 'dt|face', html: `<div class="tb-one"><span><b>基準面</b>　先點要對齊的表面</span><button type="button" data-tb="dtend">取消</button></div>` };
+  const lb = dtLzBase(), lz = lb ? dtLzGet(lb.d, lb.o) : null, ll = lb ? (dtIsFlat(lb.d) ? ['X', 'Z'] : ['沿面', '高度']) : null;
+  const lzRow = lb ? `<div class="tb-msg">雷射位置：點畫布上要放的地方</div>${DT.tbx ? mm(tbNum('dto0', ll[0])) + mm(tbNum('dto1', ll[1])) : '<div class="tb-seg"><button type="button" data-tb="dtx">展開數字微調</button></div>'}` : '';
+  if (DT.sub === 'laser') return !lb ? null : { sig: `dt|lz|${DT.tbx}|${ll}`, ok: true, vals: { dto0: lz[0], dto1: lz[1] }, msg: '', html: lzRow + foot };
+  if (!DT.draft) return null;
+  const fv = DT.sub === 'off' ? ['往外偏移', DT.off] : dtFieldOf(DT.draft), mn = dtModeNow(DT);
+  const seg = `<div class="tb-seg dt-seg2"><button type="button" data-tb="dtmode" data-n="0" class="${DT.draft.laser ? '' : 'on'}">基準面</button><button type="button" data-tb="dtmode" data-n="1" class="${DT.draft.laser ? 'on' : ''}" style="--tc:#dc2626">雷射</button></div>`;
+  return { sig: `dt|${DT.sub}|${fv[0]}|${!!DT.draft.laser}|${DT.tbx}|${ll}`, ok: Number.isFinite(fv[1]), vals: { dtv: r10(fv[1]), ...(lz ? { dto0: lz[0], dto1: lz[1] } : {}) }, msg: DT.sub === 'off' ? `貼『${DT.face ? DT.face.name : '物件'}』${DT.face ? DT.face.fname : ''}，負數＝往裡面` : mn ? mn[1] : '',
+    html: `<div class="tb-msg" data-tbm></div>${mm(tbNum('dtv', fv[0]))}${seg}${lzRow}${foot}` };
+}
+function dtTbGet(k) { if (k === 'dtv') return dtFieldVal(); const lb = dtLzBase(); return lb ? dtLzGet(lb.d, lb.o)[k === 'dto0' ? 0 : 1] : 0; }
+function dtTbVal(k, v) {
+  if (!Number.isFinite(v)) return;
+  if (k === 'dtv') { DT.typed = ''; dtSetField(v); }
+  else { const lb = dtLzBase(); if (!lb) return; const cur = dtLzGet(lb.d, lb.o); cur[k === 'dto0' ? 0 : 1] = v; const o = dtLzSet(lb.d, lb.o, cur[0], cur[1]); if (lb.draft) DT.draft.o = o; else DT.lo = o; }
+  dtDraw(); tbSync();
+}
+tbar.addEventListener('click', (e) => {
+  if (!DT.on) return; const b = e.target.closest('[data-tb]'); if (!b || b.disabled) return; const a = b.dataset.tb;
+  if (a === 'add' ? !/^dt/.test(b.dataset.k || '') : !/^dt/.test(a)) return;
+  e.stopPropagation(); e.preventDefault(); if (tbar.contains(document.activeElement) && document.activeElement.matches('input')) document.activeElement.blur();
+  if (a === 'add') { const k = b.dataset.k, s = Number(b.dataset.n), v = dtTbGet(k); return dtTbVal(k, Math.abs(s) >= 10 ? (s > 0 ? Math.floor(v / 10 + 1e-6) : Math.ceil(v / 10 - 1e-6)) * 10 + s : v + s); }
+  if (a === 'dtend') return dtCancel();
+  if (a === 'dtok') { if (DT.sub === 'laser') return DT.lo ? dtLaserCommit(DT.lo) : dtCancel(); return dtCommit(); }
+  if (a === 'dtmode') return dtDraftLaser(b.dataset.n === '1');
+  if (a === 'dtx') { DT.tbx = !DT.tbx; return tbSync(); }
+}, true);
+{ const _tv = tbView; tbView = function () { if (DT.on && byTouch() && appState.viewMode === 'edit' && appState.editStep === 3) { const v = dtTb(); if (v) return v; } return _tv(); }; }
+{ const _tb = tbVal; tbVal = function (k, v) { if (DT.on && /^dt/.test(String(k))) return dtTbVal(k, v); return _tb(k, v); }; }
+{ const _tt = touchTap; touchTap = function (e) { if (DT.on && appState.viewMode === 'edit' && appState.editStep === 3) { editScene.updateMatrixWorld(true); return dtTap(e); } return _tt(e); }; }
+{ const _et = editTap; editTap = function (e) { if (DT.on && appState.viewMode === 'edit' && appState.editStep === 3) return e && e.button > 0 ? undefined : dtTap(e); return _et(e); }; }
+/* ---------- 工具框架接線 ---------- */
+{ const _ts = toSelectTool; toSelectTool = function () { dtEnd(); return _ts(); }; }
+{ const _mn = modeNow; modeNow = function () { const r = dtModeNow(DT); return r || _mn(); }; }
+{ const _b = buildEditScene; buildEditScene = function (...a) { const r = _b(...a); try { dtSync(); } catch (err) { console.warn(err); } return r; }; }
+{ const _bc = buildCmdkItems; buildCmdkItems = function () { const L = _bc(); L.push({ g: '工具', icon: 'target', label: '基準面／雷射', sub: '打水平線、垂直線，在料上彈墨線（L）', kw: '基準面 雷射 水平儀 墨線 墨斗 彈線 水平線 垂直線 一米線 laser datum', run: dtStart }); return L; }; }
+KEY_SHEET.push(['基準面／雷射', [['L', '開啟或關閉基準面／雷射'], ['數字', '直接改數值'], ['Enter', '確定'], ['Esc', '取消，再按一次結束'], ['Tab', '換欄位'], ['Delete', '刪除滑鼠下的墨線']]]);
+keySheet.innerHTML = `<div class="key-sheet-panel" role="dialog" aria-label="鍵盤快捷鍵"><div class="key-sheet-head"><span>鍵盤快捷鍵</span><kbd>Esc</kbd></div><div class="key-sheet-cols">${KEY_SHEET.map(([g, rows]) => `<div class="key-sheet-col"><div class="key-sheet-group">${g}</div>${rows.map(([k, d]) => `<div class="key-row"><span class="key-keys">${k.split(' ／ ').map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span>${esc(d)}</span></div>`).join('')}</div>`).join('')}</div></div>`;
+/* ── 119B end ── */
+/* ── 119C. 墨線（A2 後半）──
+   item.marks：{id, stepId, own:{k,id}, f, a, b, dm, dt?}，a、b 是擁有者局部座標（🔒2A）。
+   畫：mkDraw 接在 populateNodeObjects 最外層（編輯畫面、流程卡片、單一舞台都走這裡）；每個擁有者一個 Group，
+       覆寫 updateMatrixWorld：matrixWorld＝擁有者的 matrixWorld（擁有者排在前面先更新），拖曳、落下動畫、爆炸圖都即時跟著。
+   存檔前：合併步驟搬 stepId → 步驟不見了的刪掉 → mkRoomRemap → mkRebase（尺寸變了）→ mkSweep（擁有者不見了），都可以復原。 */
+var MK = { cap: null, capId: null, quiet: 0, merge: null };
+/* 這一步的畫面看得到哪些步驟（跟 populateNodeObjects 的 visibleIds 一樣）；key 不是步驟回傳 null */
+function mkVisSteps(item, key, showAll) {
+  const S = (item && item.assemblySteps) || [], i = S.findIndex(x => x.id === key);
+  if (i < 0) return null;
+  return new Set(S.slice(0, showAll ? S.length : i + 1).map(x => x.id));
+}
+/* 新墨線放在哪一步：目前這一步；擁有者在更後面的步驟就跟擁有者 */
+function mkStepOf(item, own, act) {
+  const S = item.assemblySteps || [], ai = S.findIndex(x => x.id === act), d = own.k === 'wood' ? (item.assemblyItems || []).find(p => p.instanceId === own.id) : own.k === 'layer' ? (item.extraLayers || []).find(l => l.id === own.id) : null, oi = d ? S.findIndex(x => x.id === d.stepId) : -1;
+  return oi > ai ? d.stepId : ai >= 0 ? act : (S[0] || {}).id;
+}
+/* 一條墨線在擁有者局部座標裡的畫法：法向軸一律設到目前的面上（h＝目前半邊長）；tri＝寬 wid 的細帶（墊高 lift），la、lb＝線（墊高 liftL） */
+function mkGeom(m, h, wid, lift, liftL) {
+  const i = 'xyz'.indexOf(m.f[1]), g = m.f[0] === '-' ? -1 : 1, a = [...m.a], b = [...m.b];
+  a[i] = b[i] = g * h[i];
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(d[0], d[1], d[2]);
+  if (!(L > 1e-6)) return null;
+  const N = [0, 0, 0]; N[i] = g;
+  const u = d.map(x => x / L), S = [N[1] * u[2] - N[2] * u[1], N[2] * u[0] - N[0] * u[2], N[0] * u[1] - N[1] * u[0]].map(x => x * wid / 2), up = (p, t) => p.map((v, k) => v + N[k] * t);
+  const A = up(a, lift), B = up(b, lift), a0 = A.map((v, k) => v - S[k]), a1 = A.map((v, k) => v + S[k]), b0 = B.map((v, k) => v - S[k]), b1 = B.map((v, k) => v + S[k]);
+  return { a, b, tri: [...a0, ...a1, ...b1, ...a0, ...b1, ...b0], la: up(a, liftL), lb: up(b, liftL) };
+}
+function mkWhose(k) {
+  return k === 'wood' ? '支料' : k === 'layer' ? '片板' : '個物件';
+}
+/* 存檔前要跳的提示；沒有就回傳 '' */
+function mkFixMsg(r) {
+  if (!r) return '';
+  const L = [];
+  if (r.room) L.push(`房間重建，牆上的 ${r.room} 條墨線已移到新牆${r.roomGone ? `；${r.roomGone} 條不在新牆上，已移除（可復原）` : ''}`);
+  else if (r.roomGone) L.push(`房間重建，牆上的 ${r.roomGone} 條墨線不在新牆上，已移除（可復原）`);
+  if (r.cut) L.push(`料變短，有 ${r.cut} 條墨線已不在料上，已移除（可復原）`);
+  if (r.step) L.push(`刪掉的步驟裡有 ${r.step} 條墨線，一起移除（可復原）`);
+  if (r.swept) L.push(`有 ${r.swept} 條墨線所在的物件已經不在了，一起移除（可復原）`);
+  return L.join('；');
+}
+/* addMarks：把看得到的墨線畫進 g（擁有者真的畫在 g 裡、標註開著、mark.stepId 在可見步驟內） */
+function mkDraw(g, item, key, opts) {
+  const o = opts || {}, M = item && item.marks;
+  if (!g || !Array.isArray(M) || !M.length || !annoOn()) return 0;
+  const vis = mkVisSteps(item, key, !!o.showAll); if (!vis) return 0;
+  const cur = (id) => o.curIds ? o.curIds.has(id) : id === key, own = new Map(), by = new Map();
+  g.children.forEach(c => { const u = c.userData || {}; if (u.kind === 'wood' || u.kind === 'layer') own.set(u.kind + ':' + u.id, c); else if (u.site) own.set('site:' + u.site, c); });
+  M.forEach(m => { if (!vis.has(m.stepId)) return; const k = m.own.k + ':' + m.own.id; if (!own.has(k)) return; (by.get(k) || by.set(k, []).get(k)).push(m); });
+  if (!by.size) return 0;
+  const clip = g !== editContentGroup && viewFx.cut > 0 ? cutPlane(item) : null, cp = clip ? { clippingPlanes: [clip] } : {};
+  let n = 0;
+  by.forEach((L, k) => {
+    const ob = own.get(k), s = mkOwner(item, L[0].own); if (!s) return;
+    const grp = new THREE.Group(); grp.userData = { mark: 1 };
+    [false, true].forEach(dim => {
+      const Ls = L.filter(m => !!(o.dimPrev && !cur(m.stepId)) === dim); if (!Ls.length) return;
+      const col = dim ? 0x9a9ea8 : 0x111827, op = dim ? 0.45 : 1, tri = [];
+      Ls.forEach(m => {
+        const G = mkGeom(m, s.h, 3, 0.15, 0.3); if (!G) return; tri.push(...G.tri);
+        const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(G.la[0], G.la[1], G.la[2]), new THREE.Vector3(G.lb[0], G.lb[1], G.lb[2])]), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op, ...cp }));
+        ln.renderOrder = 7; ln.userData = { markId: m.id }; grp.add(ln); n++;
+      });
+      if (tri.length) { const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); const bm = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, ...cp })); bm.renderOrder = 7; grp.add(bm); }
+    });
+    grp.traverse(x => { x.raycast = () => {}; x.frustumCulled = false; });
+    /* 跟著擁有者走：three 每格先更新排在前面的擁有者，再輪到這個 Group */
+    grp.updateMatrixWorld = function () { this.matrixWorld.copy(ob.matrixWorld); this.matrixWorldNeedsUpdate = false; for (const c of this.children) c.updateMatrixWorld(true); };
+    grp.updateWorldMatrix = function (up, down) { ob.updateWorldMatrix(!!up, false); this.matrixWorld.copy(ob.matrixWorld); if (down) for (const c of this.children) c.updateWorldMatrix(false, true); };
+    g.add(grp);
+  });
+  return n;
+}
+{ const _pn = populateNodeObjects; populateNodeObjects = function (g, item, key, opts = {}) { const r = _pn(g, item, key, opts); try { if (typeof key === 'string' && !key.startsWith('cut')) mkDraw(g, item, key, opts); } catch (e) { console.warn(e); } return r; }; }
+/* ---------- 彈線、刪除 ---------- */
+function mkUndoBtn() {
+  if (byTouch()) return; const b = document.getElementById('toast-undo'), el = document.getElementById('toast'); if (!b || !el) return;
+  b.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 6000);
+}
+/* c＝dtPick 的結果（k:'seg'）；寫入一條墨線，回傳 true／false */
+function mkSnap(c) {
+  const item = getCurrentItem(); if (!item || !c || !c.seg) return false;
+  const m = mkFromSeg(c.seg, item.marks), s = c.s;
+  if (m.dup) { showToast('這條已經彈過了', 'warning'); return false; }
+  if ((item.marks || []).length >= 3000) { showToast('墨線最多 3000 條', 'warning'); return false; }
+  const { dup, ...rest } = m, fn = dtFaceName(s, m.f);
+  pushUndoSnapshot('彈墨線');
+  if (!Array.isArray(item.marks)) item.marks = [];
+  item.marks.push({ id: uid('mk'), stepId: mkStepOf(item, m.own, appState.activeSubStepId), ...rest, ...(typeof c.seg.dt === 'string' ? { dt: c.seg.dt } : {}) });
+  DT.cand = null; DT.hov = null; dtHiShow(null);
+  saveLibraryToStorage(); renderAll(false);
+  showToast(`已在『${s.name || '物件'}』${fn}彈線，料移動時墨線會跟著走`); mkUndoBtn();
+  return true;
+}
+function mkDel(ids) {
+  const item = getCurrentItem(), S = new Set(ids || []); if (!item || !Array.isArray(item.marks)) return 0;
+  const n = item.marks.filter(m => S.has(m.id)).length; if (!n) return 0;
+  pushUndoSnapshot('刪除墨線'); item.marks = item.marks.filter(m => !S.has(m.id));
+  DT.hov = null; DT.cand = null; dtHiShow(null); clearTip();
+  saveLibraryToStorage(); renderAll(false); showToast(n > 1 ? `已刪除 ${n} 條墨線` : '已刪除墨線'); try { tbSync(); } catch {}
+  return n;
+}
+function mkSameOwner(item, m) {
+  return ((item && item.marks) || []).filter(q => q.own.k === m.own.k && q.own.id === m.own.id);
+}
+/* 點墨線的小選單（寫法照 dimMenu） */
+function mkMenu(c, x, y) {
+  const item = getCurrentItem(), m = c && c.mark; if (!item || !m) return;
+  const all = mkSameOwner(item, m);
+  showCtxMenu(x, y, [{ label: '刪除這條墨線', danger: true, run: () => mkDel([m.id]) }, all.length > 1 ? { label: `刪除這${mkWhose(m.own.k)}上全部墨線（${all.length}）`, danger: true, run: () => mkDel(all.map(q => q.id)) } : null], `『${c.s.name || '物件'}』${dtFaceName(c.s, m.f)}的墨線`);
+}
+function mkHovDel() {
+  const h = DT.hov; if (!DT.on || DT.sub !== 'idle' || !h || h.k !== 'mark') return false;
+  return mkDel([h.mark.id]) > 0;
+}
+/* 滑過：那一段亮起來，游標旁提示（由 tipTick 呼叫，已經是 rAF 節流） */
+function mkTipHtml(c) {
+  const nm = esc(c.s.name || '物件'), fn = dtFaceName(c.s, c.f);
+  if (c.k === 'mark') return `<strong>墨線：${nm}・${fn}</strong><span>點一下可以刪除；按 Delete 直接刪掉</span>`;
+  return `<strong>點一下彈線：${nm}・${fn}・長 ${Math.round(Math.hypot(c.B[0] - c.A[0], c.B[1] - c.A[1], c.B[2] - c.A[2]))}mm</strong>`;
+}
+function mkHover(e) {
+  if (DT.sub !== 'idle' || e.buttons || e.pointerType === 'touch' || DT.cand) { if (DT.hov) { DT.hov = null; dtHiShow(DT.cand ? DT.cand.c : null); } return clearTip(); }
+  const c = dtPick(e), sig = c ? [c.k, c.s.k, c.s.id, c.f, ...c.A, ...c.B].join() : '';
+  if (sig !== DT.hsig || !!c !== !!dtHiG.children.length) { DT.hsig = sig; dtHiShow(c); }
+  DT.hov = c;
+  if (!c) return clearTip();
+  objTip.innerHTML = mkTipHtml(c); placeTip(e); editCanvasWrap.classList.remove('over-obj');
+}
+editRenderer.domElement.addEventListener('pointerleave', () => { if (DT.hov) { DT.hov = null; DT.hsig = ''; dtHiShow(DT.cand ? DT.cand.c : null); } });
+/* 手機候選：{k:'seg'|'mark', c}；null＝清掉 */
+function mkCandSet(v) {
+  DT.cand = v || null; dtHiShow(v ? v.c : null); dtPanel(); try { tbSync(); } catch {} modeSync();
+}
+/* 待命時點畫面（119B 的 dtIdleTap 掛鉤）：電腦直接彈線／開刪除選單；手機先亮起候選，小條確定 */
+function mkIdleTap(e) {
+  const touch = e.pointerType === 'touch', c = dtPick(e);
+  if (!touch) {
+    DT.hov = null; DT.hsig = ''; dtHiShow(null); clearTip();
+    if (!c) return false;
+    if (c.k === 'mark') { mkMenu(c, e.clientX, e.clientY); return true; }
+    mkSnap(c); return true;
+  }
+  mkCandSet(c ? { k: c.k, c } : null); return true;
+}
+function mkTb() {
+  const v = DT.cand, c = v.c, nm = esc(c.s.name || '物件'), fn = dtFaceName(c.s, c.f);
+  if (v.k === 'mark') {
+    const m = c.mark, n = mkSameOwner(getCurrentItem(), m).length;
+    return { sig: `mk|m|${m.id}|${n}`, ok: true, vals: {}, msg: '', html: `<div class="tb-msg">『${nm}』${fn}的墨線</div><div class="tb-foot"><button type="button" data-tb="dtmd1">刪除這條</button>${n > 1 ? `<button type="button" data-tb="dtmdall">刪除這${mkWhose(m.own.k)}的全部</button>` : ''}<button type="button" data-tb="dtcx">取消</button></div>` };
+  }
+  const L = Math.round(Math.hypot(c.B[0] - c.A[0], c.B[1] - c.A[1], c.B[2] - c.A[2]));
+  return { sig: `mk|s|${c.s.k}|${c.s.id}|${c.f}|${[...c.A, ...c.B].map(Math.round).join()}`, ok: true, vals: {}, msg: '', html: `<div class="tb-msg">在『${nm}』${fn}彈線（長 ${L}mm）</div><div class="tb-foot"><button type="button" data-tb="dtcx">取消</button><button type="button" class="pri" data-tb="dtsnap">彈線</button></div>` };
+}
+function mkTbAct(a) {
+  const v = DT.cand; if (!v) return false;
+  if (a === 'dtcx') { mkCandSet(null); return true; }
+  if (a === 'dtsnap' && v.k === 'seg') { mkSnap(v.c); mkCandSet(null); return true; }
+  if (a === 'dtmd1' && v.k === 'mark') { mkDel([v.c.mark.id]); mkCandSet(null); return true; }
+  if (a === 'dtmdall' && v.k === 'mark') { mkDel(mkSameOwner(getCurrentItem(), v.c.mark).map(q => q.id)); mkCandSet(null); return true; }
+  return false;
+}
+{ const _dtb = dtTb; dtTb = function () { if (DT.on && DT.sub === 'idle' && DT.cand) return mkTb(); return _dtb(); }; }
+tbar.addEventListener('click', (e) => { if (!DT.on) return; const b = e.target.closest('[data-tb]'); if (!b || b.disabled || !/^dt(cx|snap|md1|mdall)$/.test(b.dataset.tb)) return; e.stopPropagation(); e.preventDefault(); mkTbAct(b.dataset.tb); }, true);
+/* ---------- 跟著料走、改尺寸、刪除、複製、步驟 ---------- */
+/* 存檔前整理目前的工項；回傳 {room, roomGone, cut, swept, step} 或 null */
+function mkSaveFix() {
+  const it = getCurrentItem(); if (!it || !Array.isArray(it.marks) || !it.marks.length) return null;
+  if (MK.merge) mkStepMove(it, [MK.merge.from], MK.merge.to);
+  const sid = new Set((it.assemblySteps || []).map(x => x.id)), lost = [...new Set(it.marks.filter(m => !sid.has(m.stepId)).map(m => m.stepId))], step = lost.length ? mkStepDel(it, lost) : 0;
+  return { ...mkFix(it, MK.capId === it.id ? MK.cap : null), step };
+}
+function mkFixToast(r) {
+  const w = mkFixMsg(r); if (!w || MK.quiet) return;
+  showToast(w, 'warning');
+  queueMicrotask(() => { try { const m = document.getElementById('toast-msg'), t = m ? String(m.textContent || '') : ''; if (t && !t.includes(w)) showToast(t + '；' + w, 'warning'); } catch {} });
+}
+function mkRecap() { try { const it = getCurrentItem(); MK.cap = mkCatch(it); MK.capId = it ? it.id : null; } catch (e) { MK.cap = null; } }
+{ const _p = pushUndoSnapshot; pushUndoSnapshot = function (...a) { const v = _p.apply(this, a); mkRecap(); return v; };
+  const _s = saveLibraryToStorage; saveLibraryToStorage = function (...a) { let r = null; try { r = mkSaveFix(); } catch (e) { console.error(e); } const v = _s.apply(this, a); try { const it2 = getCurrentItem(), n2 = it2 ? mkSweep(it2) : 0; if (n2) { r = r || { room: 0, roomGone: 0, cut: 0, swept: 0, step: 0 }; r.swept += n2; _s.apply(this, a); } } catch (e) { console.error(e); } mkRecap(); if (r) mkFixToast(r); return v; };
+  const _u = performUndo; performUndo = function (...a) { MK.cap = null; return _u.apply(this, a); }; const _r = performRedo; performRedo = function (...a) { MK.cap = null; return _r.apply(this, a); }; }
+/* 刪料：實際刪墨線由存檔前的 mkSweep 做；這裡只在原本的 toast 後面加條數 */
+{ const _ds = deleteSelectedObjects; deleteSelectedObjects = function (...a) {
+  const it = getCurrentItem(), k = (appState.selectedObjs || []).length, n0 = it && Array.isArray(it.marks) ? it.marks.length : 0;
+  if (!it || !n0 || !k) return _ds.apply(this, a);
+  const _t = showToast; let last = null, v; showToast = function (m, l) { last = [m, l]; };
+  MK.quiet = 1; try { v = _ds.apply(this, a); } finally { showToast = _t; MK.quiet = 0; }
+  const n = getCurrentItem() === it ? n0 - (Array.isArray(it.marks) ? it.marks.length : 0) : 0;
+  if (last) showToast(n > 0 ? `${last[0]}，連同上面的 ${n} 條墨線` : last[0], last[1]); else if (n > 0) showToast(`已移除 ${k} 件，連同上面的 ${n} 條墨線`);
+  return v; }; }
+/* 複製：墨線跟著複製，換新 id，own 指到複本，stepId＝複本所在的步驟 */
+{ const _cm = cloneMoved; cloneMoved = function (item, rows, ...a) {
+  const out = _cm(item, rows, ...a);
+  try { if (item && Array.isArray(item.marks) && item.marks.length && Array.isArray(rows) && Array.isArray(out)) { const P = []; rows.forEach((x, i) => { const o = out[i]; if (!x || !x.r || !o || x.r.kind === 'fastener' || o.kind !== x.r.kind) return; const d = getObjectData(item, o); P.push([{ k: x.r.kind, id: x.r.id }, { k: o.kind, id: o.id }, d && d.stepId]); }); if (P.length) mkCopy(item, P); } } catch (e) { console.warn(e); }
+  return out; }; }
+/* 合併步驟：墨線的 stepId 改成合併後的步驟（刪步驟則由存檔前「步驟不見了」一起刪） */
+{ const _md = subMergeDel109; subMergeDel109 = function (fromId, toId, ...a) { MK.merge = { from: fromId, to: toId }; try { return _md.call(this, fromId, toId, ...a); } finally { MK.merge = null; } }; }
+/* ── 119C end ── */
+/* ── 119D. 對抗審查修正（包裝層都在最外面） ── */
+/* 面材（mrSheets）、接縫短料（mrBlocks）重產會換新 id：舊的第 i 片上的墨線轉到新的第 i 片（局部座標不變，跟著那片走） */
+function mkReown(item, k, oldIds, newIds) {
+  const M = item && item.marks; if (!Array.isArray(M) || !M.length || !Array.isArray(oldIds) || !Array.isArray(newIds)) return 0;
+  const have = new Set(k === 'wood' ? (item.assemblyItems || []).map(p => p.instanceId) : (item.extraLayers || []).map(l => l.id)), map = new Map();
+  oldIds.forEach((id, i) => { const nw = newIds[i]; if (id && nw && id !== nw && !have.has(id) && have.has(nw)) map.set(id, nw); });
+  if (!map.size) return 0;
+  let n = 0;
+  M.forEach(m => { if (m.own && m.own.k === k && map.has(m.own.id)) { m.own = { k, id: map.get(m.own.id) }; n++; } });
+  return n;
+}
+{ const _msh = mrSheets; mrSheets = function (item, r, ...a) { const old = r && Array.isArray(r.layerIds) ? [...r.layerIds] : []; const v = _msh.call(this, item, r, ...a); try { mkReown(item, 'layer', old, r && r.layerIds); } catch (e) { console.warn(e); } return v; }; }
+{ const _mbk = mrBlocks; mrBlocks = function (item, r, ...a) { const old = r && Array.isArray(r.blockIds) ? [...r.blockIds] : []; const v = _mbk.call(this, item, r, ...a); try { mkReown(item, 'wood', old, r && r.blockIds); } catch (e) { console.warn(e); } return v; }; }
+/* 刪除基準面：不跳確認，toast 附「復原」 */
+function dtDel(d) {
+  const item = getCurrentItem(); if (!item || !d) return;
+  if (DT.lz === d.id || DT.edit === d.id) dtReset();
+  dtChanged('刪除基準面', () => { item.datums = (item.datums || []).filter(x => x !== d); });
+  showToast('已刪除基準面，彈好的墨線會留著'); mkUndoBtn();
+}
+/* 用鍵盤或右鍵選單切到別的工具（固定點、尺寸、順序畫筆…）＝結束基準面工具 */
+{ const _stl = setTool; setTool = function (tool, ...a) { if (tool !== 'translate' && typeof DT === 'object' && DT.on) dtEnd(); return _stl.call(this, tool, ...a); }; }
+/* 手機：按畫面上的「參考線」也一樣先結束基準面 */
+document.getElementById('btn-guide')?.addEventListener('click', () => { if (DT.on && PHONE_MQ.matches && !guideOpen) dtEnd(); }, true);
+/* ── 119D end ── */
 </script>
 </body>
 </html>
