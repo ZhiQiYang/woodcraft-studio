@@ -1646,6 +1646,7 @@ function dtLaser(d, solids, o) {
 function dtFaceName(s, f) {
   const R = s.R || dtRot(s.rot), i = 'xyz'.indexOf(f[1]), g = f[0] === '-' ? -1 : 1, w = [R[i] * g, R[3 + i] * g, R[6 + i] * g];
   const m = Math.abs(w[1]) >= Math.abs(w[0]) - 1e-9 && Math.abs(w[1]) >= Math.abs(w[2]) - 1e-9 ? 1 : Math.abs(w[0]) >= Math.abs(w[2]) - 1e-9 ? 0 : 2;
+  if (s.k === 'site' && s.room && !s.rc && typeof getCurrentItem === 'function') { const it = getCurrentItem(), rm = ((it && it.site) || []).filter(x => x.room && Array.isArray(x.pos) && Array.isArray(x.size)); if (rm.length) s = { ...s, rc: [0, 1, 2].map(a => (Math.min(...rm.map(x => x.pos[a] - x.size[a] / 2)) + Math.max(...rm.map(x => x.pos[a] + x.size[a] / 2))) / 2) }; }
   if (s.k === 'site' && s.rc && m !== 1 && Array.isArray(s.pos) && Math.abs(s.rc[m] - s.pos[m]) > 1) return (s.rc[m] - s.pos[m]) * w[m] > 0 ? '室內面' : '外側面';
   return [['右面', '左面'], ['頂面', '底面'], ['前面', '後面']][m][w[m] > 0 ? 0 : 1];
 }
