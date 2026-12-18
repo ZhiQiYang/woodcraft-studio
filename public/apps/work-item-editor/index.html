@@ -1499,6 +1499,8 @@ function dtSolids(item, visKeys) {
   (item.assemblyItems || []).forEach(p => { if (ok('wood', p.instanceId)) L.push(dtSolidOf('wood', p)); });
   (item.extraLayers || []).forEach(l => { if (ok('layer', l.id)) L.push(dtSolidOf('layer', l)); });
   (item.site || []).forEach(x => { if (visKeys ? ok('site', x.id) : !x.hide) L.push(dtSolidOf('site', x)); });
+  const rm = (item.site || []).filter(x => x.room && Array.isArray(x.pos) && Array.isArray(x.size));
+  if (rm.length) { const lo = [0, 1, 2].map(a => Math.min(...rm.map(x => x.pos[a] - x.size[a] / 2))), hi = [0, 1, 2].map(a => Math.max(...rm.map(x => x.pos[a] + x.size[a] / 2))), rc = lo.map((v, a) => (v + hi[a]) / 2); L.forEach(o => { if (o.k === 'site' && o.room) o.rc = rc; }); }
   return L;
 }
 function dtVisKeys(g) {
@@ -1644,6 +1646,7 @@ function dtLaser(d, solids, o) {
 function dtFaceName(s, f) {
   const R = s.R || dtRot(s.rot), i = 'xyz'.indexOf(f[1]), g = f[0] === '-' ? -1 : 1, w = [R[i] * g, R[3 + i] * g, R[6 + i] * g];
   const m = Math.abs(w[1]) >= Math.abs(w[0]) - 1e-9 && Math.abs(w[1]) >= Math.abs(w[2]) - 1e-9 ? 1 : Math.abs(w[0]) >= Math.abs(w[2]) - 1e-9 ? 0 : 2;
+  if (s.k === 'site' && s.rc && m !== 1 && Array.isArray(s.pos) && Math.abs(s.rc[m] - s.pos[m]) > 1) return (s.rc[m] - s.pos[m]) * w[m] > 0 ? '室內面' : '外側面';
   return [['右面', '左面'], ['頂面', '底面'], ['前面', '後面']][m][w[m] > 0 ? 0 : 1];
 }
 /* 🔒3B「點一個面再偏移」：點 P、世界法向 N（單位）、往外偏移 off → 基準面（貼著軸就存成 x/y/z） */
