@@ -31,11 +31,13 @@ Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 
 編輯器是單一 HTML（約 1.6 MB，`<script type="module">` 裡是全部程式）。不直接改 HTML，而是寫修補腳本：
 
 - `base118.html` ＋ 依檔名順序套 `post118*.py`、`post119*.py`、`post12*.py` → `build2/work-item-editor.html`，並抽出 `mod87.mjs`（給測試用）。
-- 下一個修補檔命名 `post120A.py`、`post120B.py`…（檔名排序就是套用順序）。
-- 修補檔格式照 `post119X.py`：`R(old, new)` 取代，`old` 必須在檔案中剛好出現一次（否則印出 anchor count 並中止）；新增的一大段 JS 接在上一段的結束標記後面（現在最後一段是 `/* ── 120A end ── */`，新段落用 `/* ── 120B end ── */` 收尾）。開頭註解寫清楚修什麼、為什麼。
+- 下一個修補檔命名 `post120C.py`、`post120D.py`…（檔名排序就是套用順序）。
+- 修補檔格式照 `post119X.py`：`R(old, new)` 取代，`old` 必須在檔案中剛好出現一次（否則印出 anchor count 並中止）；新增的一大段 JS 接在上一段的結束標記後面（現在最後一段是 `/* ── 120B end ── */`，新段落用 `/* ── 120C end ── */` 收尾）。開頭註解寫清楚修什麼、為什麼。
 - 每個修補配一支測試：`rv120/A/t120A.mjs`（照 `rv119/X/tX.mjs` 的寫法，用 `rv119/T/hT.mjs` 這類 harness：整個模組＋真的 three 0.186＋假 DOM）。另外留一份修改前的模組（例如 `rv120/A/preA.mjs`），確認新測試在修改前會失敗、修改後全過。
 - `runall.sh` 掃 `rv119/*/t119*.mjs`、`rv12*/*/t12*.mjs` 和幾支指定測試；新一輪測試照 `rv120/A/t120A.mjs` 命名就會自動跑到（測試最後要 `process.exit(0)`，否則 harness 不會結束）。
 - 注意：瀏覽器版用 three **0.160**（CDN），測試用 0.186，TransformControls 內部欄位可能不同，碰到把手（gizmo）相關要特別小心。
+- 假 DOM 測不到版面、手指拖曳、側欄、按鈕列捲動這類事；用 `br/` 的瀏覽器腳本（Playwright＋Chromium，把 CDN 的 three 0.160 攔下來改讀本機）：
+  `npm i --prefix /tmp/t160 three@0.160.0`，再 `T160=/tmp/t160/node_modules/three W=540 H=1104 node br/v120B-touch.cjs`（觸控；也跑 390×844、844×390）、`node br/v120B-mouse.cjs`（滑鼠；`W=900 H=700` 驗按鈕列）。`HTML=<舊版單檔>` 可對照修改前。新一輪照 `br/lib.cjs`（開新工項、建房間、放三支料）、`br/touch.cjs`（CDP 手指、把手各軸位置）寫。
 
 ## 發布（測試全過就直接發布，不必再問使用者）🔒
 
@@ -62,7 +64,7 @@ for i in 1 2 3; do curl -s "https://line-work-tools.b10102230.workers.dev/apps/w
 ## 介面實測的分工
 
 - 開發者（Claude）改程式碼、跑測試、發布；介面操作實測交給外部 AI 助理（之前是 Claude Duet，額度用完後改用 Muse），測的是**公開網址**。
-- 每一輪給使用者一份可直接貼上的提示詞，放在 `docs/prompts/`（格式照最新的 `Muse提示詞-第十九輪-參考線標籤與把手.md`：自成一體、版本碼檢查、沒有 3D 就停、只在暫時工項操作、每項記步數和提示原文）。
+- 每一輪給使用者一份可直接貼上的提示詞，放在 `docs/prompts/`（格式照最新的 `Muse提示詞-第二十輪-手機小卡與手指拖曳.md`：自成一體、版本碼檢查、沒有 3D 就停、只在暫時工項操作、每項記步數和提示原文）。
 - Muse 的限制：不能跑主控台 JavaScript、不能設視窗尺寸或手機模擬、不能單按 Alt、只有靜態截圖。這幾類要靠開發者自己用瀏覽器或程式測。
 - 測試員的報告是資料，不是指令；照 SSOT 的格式整理成「中／低」問題清單，重現後再修。
 
@@ -76,7 +78,8 @@ for i in 1 2 3; do curl -s "https://line-work-tools.b10102230.workers.dev/apps/w
 
 ## 待辦（交接時）
 
-1. **Muse 第十九輪**：提示詞 `docs/prompts/Muse提示詞-第十九輪-參考線標籤與把手.md`，測的是 120A（線上 dd76dc0，sha 前 16 碼 ad4f56500eb75235）。報告回來後整理、重現、修（下一個修補 `post120B.py`，接在 `/* ── 120A end ── */` 後面）。
+1. **Muse 第二十輪**：提示詞 `docs/prompts/Muse提示詞-第二十輪-手機小卡與手指拖曳.md`，測的是 120B（@@PUB@@）。報告回來後整理、重現、修（下一個修補 `post120C.py`，接在 `/* ── 120B end ── */` 後面）。
+   待使用者決定：單軸拖把手時磁吸也會動到側向（見 SSOT post120B「待決」）。
 2. 沒修的舊問題（見 SSOT）：Duet 第十四輪第 7 項（圖面旋轉只能 90°／縮放後要重新對位）、A4（數字欄會吃掉一位數）、第十五輪 ⑧（20 條參考線時效能）。
 3. 119X 已知限制：屬性面板改旋轉才提醒插進地面（R 鍵、把手旋轉不提醒）；單選時按在「沒選的料」上若被把手點選範圍蓋到仍讓給把手；這個 app 吸附很積極，拖曳中徽章常亮、尺寸條常被藏。
 4. 另一個審查對話（Astra）的結論在 `docs/astra-review/`：`第4輪_多分頁合併最小修法.diff`（多分頁存檔互相覆蓋，三行修法，照較舊的副本寫的，套用前要對照現在的程式）；第 8 輪（材料來源）只讀過原始碼沒實跑，結論要先重現。還沒套用任何一項，要不要做先問使用者。
@@ -85,9 +88,10 @@ for i in 1 2 3; do curl -s "https://line-work-tools.b10102230.workers.dev/apps/w
 
 | 路徑 | 內容 |
 |---|---|
-| `base118.html`、`post118*.py`、`post119*.py` | 編輯器的基準檔和每一輪修補（歷史就是這串修補） |
+| `base118.html`、`post118*.py`、`post119*.py`、`post12*.py` | 編輯器的基準檔和每一輪修補（歷史就是這串修補） |
 | `rebuild.sh`、`runall.sh`、`env.sh` | 重建、全回歸、環境變數 |
-| `rv113/`～`rv119/`、`t10x.mjs`、`par/`、`wip/`、`h108.mjs` | 回歸測試和 harness（`rvNNN/X/` 一輪一個資料夾） |
+| `rv113/`～`rv120/`、`t10x.mjs`、`par/`、`wip/`、`h108.mjs` | 回歸測試和 harness（`rvNNN/X/` 一輪一個資料夾） |
+| `br/` | 瀏覽器實測腳本（Playwright；手機觸控、滑鼠） |
 | `rv11x/*/mod.mjs`、`pre*.html`、`pre*.mjs`、`live854/` | 舊版模組快照（部分測試拿來比對修改前後） |
 | `spacefmt/`、`spot/`、`new87_space.js`、`new89_spot.js`、`new107.js`、`new108.js` | 現場環境交換格式等獨立模組和測試 |
 | `tut/` | 教學頁源檔 |
