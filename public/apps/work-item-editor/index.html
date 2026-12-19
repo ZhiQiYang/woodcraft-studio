@@ -12419,8 +12419,16 @@ function ipLift(P, key) { /* 小條和選取小卡重疊 → 小條往上抬到�
   if (!P || P.style.display !== 'flex') return false; const pk = ipPeekRect(); if (!pk) return false; const R = P.getBoundingClientRect();
   if (!(R.width > 0) || R.right <= pk.left || R.left >= pk.right || R.bottom <= pk.top - 6 || R.top >= pk.bottom) return false;
   const W = editCanvasWrap.getBoundingClientRect(), g = ipGizmoRect(), H = R.bottom - R.top, hit = (nb) => g && R.right > g.l && R.left < g.r && nb > g.t && nb - H < g.b;
-  let nb = pk.top - 6, top = false; if (hit(nb)) { nb = ipLand() ? null : ipTopY(W) + H; top = true; if (nb != null && (hit(nb) || nb > pk.top - 6)) nb = null; } /* 抬上去會蓋到移動把手（手指點把手會被小條吃掉）：直式 → 再抬到把手上方（下一行檢查放得下）；橫向畫布矮 → 不抬，維持原位 */
-  if (nb == null || (!top && nb - H < W.top + 96)) return false;
+  const T0 = ipTopY(W, P), ctr = ipGizmoCtr(), MINW = 190, cand = [], ovA = (c) => g ? Math.max(0, Math.min(c.r, g.r) - Math.max(c.l, g.l)) * Math.max(0, Math.min(c.nb, g.b) - Math.max(c.nb - H, g.t)) : 0, ax = ipGizmoAxes(), near = (c, q) => q[0] > c.l - 12 && q[0] < c.r + 12 && q[1] > c.nb - H - 12 && q[1] < c.nb + 12, onC = (c) => (!!ctr && near(c, ctr)) || (!!ax && Object.values(ax).some(ps => near(c, ps[0]) || near(c, ps[ps.length - 1])));
+  const slot = (nb, lo, hi, full) => { if (full) cand.push({ nb, l: R.left, r: R.right }); if (key !== '--gd-b' || !g) return; /* 參考線小條才縮窄（gdPlace 每次會重設 left/right）；基準面小條只上下移 */
+    for (const [a, b] of [[lo, Math.min(hi, g.l - 6)], [Math.max(lo, g.r + 6), hi]]) if (b - a >= MINW) cand.push({ nb, l: a, r: b, nar: true }); };
+  if (pk.top - 6 - H >= Math.max(T0, ipLand() ? W.top : W.top + 96)) slot(pk.top - 6, R.left, R.right, true); /* 120E 候選 1：小卡正上方（左右照 gdPlace 排好的，避開底部那排） */
+  if (T0 + H <= pk.top - 6) slot(T0 + H, W.left + 14, Math.min(W.right - 14, R.right), true); /* 候選 2：畫布上方那排下面（左邊可以伸到畫布邊；右邊不超過 gdPlace 原本留給座標方塊／121A 角色的那欄） */
+  if (key === '--gd-b') for (const [a, b] of [[R.left, pk.left - 6], [pk.right + 6, R.right]]) if (b - a >= MINW) { cand.push({ nb: R.bottom, l: a, r: b, nar: true }); slot(R.bottom, a, b, false); } /* 候選 3：原位、縮到小卡旁邊 */
+  const free = cand.filter(c => !ovA(c)); let c = free.find(c => !c.nar) || free.sort((a, b) => (b.r - b.l) - (a.r - a.l))[0]; /* 先挑不碰把手、全寬的；再挑不碰把手、縮窄裡最寬的 */
+  if (!c) { const ok = cand.filter(c => !onC(c)); if (ok.length) c = ok.reduce((a, k) => ovA(k) < ovA(a) ? k : a); } /* 都碰到把手：不蓋把手中心、也不蓋任一軸的兩端（含 12px 手指誤差）的位置裡挑蓋得少的；都不行 → 維持原位（被小卡蓋住只是小條看不到，料還拖得動） */
+  const nb = c ? c.nb : null; if (c && c.nar) { P.style.setProperty('left', Math.round(c.l - W.left) + 'px', 'important'); P.style.setProperty('right', Math.round(W.right - c.r) + 'px', 'important'); }
+  if (nb == null) return false; /* 放得下的條件已在候選裡檢查 */
   const cur = parseFloat(P.style.getPropertyValue(key)) || parseFloat(getComputedStyle(P).bottom) || 0; P.style.setProperty(key, Math.round(cur + (R.bottom - nb)) + 'px'); return true; }
 { const _p = dtPanelPlace; dtPanelPlace = function (...a) { const r = _p.apply(this, a); try { if (document.body.classList.contains('phone-ui') && datumPanel.classList.contains('dt-min')) ipLift(datumPanel, '--dt-b'); } catch (err) { console.warn(err); } return r; }; }
 { const _p = gdPlace; gdPlace = function (...a) { const r = _p.apply(this, a); try { if ((gdPhone() || document.body.classList.contains('phone-ui')) && gdMinNow() && !(GP.on && GP.stage === 'dist')) { const C = document.getElementById('mode-chip'), mc = C && C.style.getPropertyValue('--mc-b'), up = ipLift(guidePanel, '--gd-b'); gdChipFit(); if ((up || (C && C.style.getPropertyValue('--mc-b') !== mc)) && typeof gdLabelCull === 'function') gdLabelCull(); /* 120A 的標籤避讓量的是抬高前的位置 → 抬了就重排一次標籤 */ } } catch (err) { console.warn(err); } return r; }; }
@@ -12490,8 +12498,8 @@ function gzSnapMask(o) {
     if (performance.now() - said > 2500) { said = performance.now(); showToast('拖曳中先不用方向鍵、快捷鍵；放開後再按', 'info'); } }, true); }
 /* ── 120C end ── */
 /* ---------- 120D 1：參考線／基準面小條抬上去會蓋到把手時，放到畫布上方那排（按鈕列、尺寸條、透視視角、吸附徽章）的下面 ---------- */
-function ipTopY(W) { let y = W.top + 8;
-  ['edit-pills', 'edit-dims-hud', 'snap-badge'].map(id => document.getElementById(id)).concat([...editCanvasWrap.querySelectorAll(':scope > .cam-mode-pill')]).forEach(e => {
+function ipTopY(W, me) { let y = W.top + 8;
+  ['edit-pills', 'edit-dims-hud', 'snap-badge'].map(id => document.getElementById(id)).concat([...editCanvasWrap.querySelectorAll(':scope > .cam-mode-pill')], [typeof guidePanel !== 'undefined' ? guidePanel : null, typeof datumPanel !== 'undefined' ? datumPanel : null].filter(e => e && e !== me && e.style && e.style.display === 'flex')).forEach(e => { /* 120E：另一個小條已在上方 → 排在它下面 */
     if (!e) return; const r = e.getBoundingClientRect(); if (!(r.width > 0) || getComputedStyle(e).display === 'none' || r.top > W.top + W.height * 0.4 || r.bottom < W.top) return; y = Math.max(y, r.bottom); });
   return Math.round(y + 6); }
 /* ---------- 120D 2：按鈕列兩端的淡出片（取代 mask；一頭一尾，有按鈕後加進來也維持在頭尾） ---------- */
@@ -12502,6 +12510,17 @@ function ipTopY(W) { let y = W.top + 8;
     /* 點 ‹ › 就往那邊捲（不再穿透點到底下半露的按鈕） */
     for (const [e, k] of [[fl, -1], [fr, 1]]) e.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); pl.scrollBy({ left: k * Math.max(80, Math.round(pl.clientWidth * 0.6)), behavior: 'smooth' }); }); } }
 /* ── 120D end ── */
+/* ---------- 120E：移動把手中心在螢幕上的位置（小條蓋住這裡＝整組把手都按不到） ---------- */
+function ipGizmoCtr() { try { const o = transformControls.object; if (!o || !o.getWorldPosition) return null; const W = editCanvasWrap.getBoundingClientRect(), v = new THREE.Vector3(); o.getWorldPosition(v); v.project(editCamera); if (!(v.z < 1) || !isFinite(v.x)) return null; return [W.left + (v.x + 1) / 2 * W.width, W.top + (1 - v.y) / 2 * W.height]; } catch (err) { return null; } }
+function ipGizmoAxes() { /* 把手 X／Y／Z 三軸 picker 沿軸取 7 點的螢幕位置（第一點、最後一點＝兩端的箭頭）；軸被相機看成一個點而藏起來的不算 */
+  try { const tc = transformControls, gz = tc._gizmo || (tc.getHelper && tc.getHelper().children[0]) || tc.children?.[0], pk = gz?.picker?.[tc.mode]; if (!pk || !tc.object || !pk.children) return null; gz.updateMatrixWorld?.(true);
+    const W = editCanvasWrap.getBoundingClientRect(), out = {};
+    for (const A of ['X', 'Y', 'Z']) { const B = new THREE.Box3(); pk.children.forEach(ch => { if (ch.name === A && ch.visible !== false) B.expandByObject(ch); }); if (B.isEmpty()) continue;
+      const c = B.getCenter(new THREE.Vector3()), i = 'XYZ'.indexOf(A), lo = B.min.getComponent(i), hi = B.max.getComponent(i), ps = [];
+      for (let k = 0; k <= 6; k++) { const v = c.clone(); v.setComponent(i, lo + (hi - lo) * k / 6); v.project(editCamera); if (v.z < 1 && isFinite(v.x)) ps.push([W.left + (v.x + 1) / 2 * W.width, W.top + (1 - v.y) / 2 * W.height]); }
+      if (ps.length) out[A] = ps; }
+    return Object.keys(out).length ? out : null; } catch (err) { return null; } }
+/* ── 120E end ── */
 /* ---------- 121A 🔒 懸浮角色 Claude 娘＋AI 對話面板（不擋 3D） ----------
    狀態圖：idle 待機、blink 眨眼、hover 滑鼠靠近、listen 面板開著、think 思考中、reply 回覆中、done 完成、error 出錯、drag 拖曳、rest 休息。
    位置記在 work_item_editor_aim_pos：記的是使用者放的位置；視窗縮小時先收進畫面，放大後會回到原位。 */
