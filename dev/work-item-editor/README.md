@@ -52,10 +52,10 @@ Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 
 - `. ./env.sh; MOD=mod87.mjs node rv121/B/t121B.mjs` 跑離線實算，無金鑰。這只能驗證指定理解能否落成成品。真實 Sonnet 對話仍須先詢問使用者。Windows 若舊快照測試取不到函式結尾，確認 Git checkout 保留倉庫 LF（`git -c core.autocrlf=false clone …`）。建置輸出照舊轉 CRLF。
 - 入口維持 `?ai`，詳見 SSOT 121B 及 `docs/prompts/Claude娘-121B-成品驗收.md`。本次未改公開教學內容，未開放一般入口。
 
-### 121D、121E（本機驗收，這輪暫不發布）
+### 121D、121E（天花檢查與單次附圖，入口維持 `?ai`）
 
 - 121D 的天花現場、避樑、手動試排吊筋與套用前檢查在 `mascot/finish.js`。施工方案與提示詞仍從 `mascot/design.js` 進入。121E 的單次圖片附件在 `mascot/photos.js`，介面在 `mascot/aim.js` 與 `mascot/aim.css`。後續修補銜接 `/* ── 121E end ── */`。
-- 重建後執行 `. ./env.sh; node rv121/D/t121D.mjs && node rv121/E/t121E.mjs`。兩者都使用模擬回覆，不必放金鑰。詳見 SSOT 和 `docs/prompts/Claude娘-121DE-天花與附圖驗收.md`。本次使用者指定僅本機，不發布、不做付費呼叫。
+- 重建後執行 `. ./env.sh; node rv121/D/t121D.mjs && node rv121/E/t121E.mjs`。兩者都使用模擬回覆，不必放金鑰。詳見 SSOT 和 `docs/prompts/Claude娘-121DE-天花與附圖驗收.md`。使用者已同意發布隱藏版，由使用者自行試用，開發驗證不呼叫付費 API。
 
 ## 發布（測試全過就直接發布，不必再問使用者）🔒
 
