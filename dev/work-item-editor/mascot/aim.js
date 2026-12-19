@@ -91,9 +91,15 @@ function aimOpen(on) {
 }
 function aimSubmit() {
   if (AI.busy) return; const ta = document.getElementById('m-ai-ask'), ask = (ta?.value || '').trim();
-  if (!ask) { showToast('先寫下你要 AI 做什麼', 'warning'); ta?.focus(); return; }
+  if (AIM_PHOTOS.some(p => !p.url)) { showToast('圖片還在處理，請稍候再送出', 'warning'); return; }
+  if (!ask && !AIM_PHOTOS.length) { showToast('先寫下需求或附上圖片', 'warning'); ta?.focus(); return; }
   if (!aiKeyGet()) { showToast('請先貼上 API 金鑰', 'warning'); aimSet(true); document.getElementById('m-ai-key')?.focus(); return; }
-  ta.value = ''; ta.style.height = ''; AI.sentAt = Date.now(); aimSet(false); aiSend(ask); aimNote();
+  const photos = AIM_PHOTOS.map(p => p.url);
+  aimPhotoClear();
+  ta.value = ''; ta.style.height = ''; AI.sentAt = Date.now(); aimSet(false);
+  const request = aiSend(ask || AI_IMAGE_ONLY, ask || '請看附圖', false, photos);
+  aimNote();
+  return request;
 }
 function aimPics(box) {
   const m = {}; for (const [k, v] of Object.entries(box.matches('.aim-full') ? AIM_CHAR.full : AIM_CHAR.frames)) { const im = document.createElement('img'); im.alt = ''; im.draggable = false; im.src = 'data:image/webp;base64,' + v; if (k === 'blink') im.className = 'bk'; box.append(im); m[k] = im; }
@@ -111,16 +117,24 @@ function aimInit() {
     <div class="aim-hd"><span class="aim-pic" aria-hidden="true"></span><div class="aim-nm"><b>${AIM_CHAR.name}</b><span id="aim-say" role="status"></span></div><button type="button" class="btn btn-sm btn-ghost" id="m-ai-new">新對話</button><button type="button" class="btn btn-sm btn-ghost" id="aim-gear" aria-expanded="false" aria-controls="aim-set">設定</button><button type="button" class="btn btn-sm btn-ghost" id="aim-x" aria-label="關閉對話">${ic('close')}</button></div>
     <div id="aim-set" hidden><div id="m-ai-keybox"></div><label><input type="checkbox" id="m-ai-cur"${cfg.withCur ? ' checked' : ''}><span>參考目前工項<span id="aim-cur"></span></span></label><label><input type="checkbox" id="aim-show"${cfg.fab ? ' checked' : ''}>顯示懸浮角色（關掉後可從「檔案」選單打開）</label><div class="aim-mini" id="m-ai-send-note" style="margin-top:8px;">${aiSendNote(cfg.withCur)}</div></div>
     <div class="aim-bd"><div id="m-ai-note" class="aim-mini" style="color:#8a5d00;margin-bottom:6px;" hidden></div><div id="m-ai-log"></div><div id="m-ai-result" style="margin-top:8px;"></div></div>
-    <div class="aim-ft"><div class="aim-row"><textarea id="m-ai-ask" rows="1" aria-label="要跟 ${AIM_CHAR.name} 說的話" placeholder="問問題，或說要做什麼…"></textarea><button type="button" class="btn btn-sm btn-primary" id="m-ai-send">送出</button></div><div id="m-ai-foot" class="aim-mini" style="margin-top:6px;"></div><div class="aim-mini" style="font-size:11px;margin-top:4px;">使用 ${AI_MODELS[AI_MODEL].label}，非官方產品。AI 可能出錯，施工前請自行確認。</div></div></section>
+    <div class="aim-ft">
+      <div id="aim-photos" hidden></div><div class="aim-mini" id="aim-photo-status" role="status" hidden></div>
+      <div class="aim-row">
+        <input id="aim-photo-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+        <button type="button" class="btn btn-sm" id="aim-photo-add" title="加入圖片，也可以直接貼上截圖" aria-label="選取圖片，每次最多三張">＋圖</button>
+        <textarea id="m-ai-ask" rows="1" aria-label="要跟 ${AIM_CHAR.name} 說的話" placeholder="說說需求，或貼上圖片…"></textarea>
+        <button type="button" class="btn btn-sm btn-primary" id="m-ai-send">送出</button>
+      </div><div id="m-ai-foot" class="aim-mini" style="margin-top:6px;"></div><div class="aim-mini" style="font-size:11px;margin-top:4px;">使用 ${AI_MODELS[AI_MODEL].label}，非官方產品。AI 可能出錯，施工前請自行確認。</div></div></section>
     <button type="button" class="aim-fab" aria-haspopup="dialog" aria-controls="aim-panel" aria-expanded="false" title="${AIM_CHAR.name}：點一下對話，按住可以拖走"><span class="aim-bob"><span class="aim-pic aim-half"></span><span class="aim-pic aim-full"></span></span><span class="aim-badge" aria-hidden="true"></span></button>`;
   document.body.append(root); AIM.root = root; AIM.panel = root.querySelector('#aim-panel'); const fab = AIM.fab = root.querySelector('.aim-fab'); fab.hidden = !cfg.fab;
   root.querySelectorAll('.aim-pic').forEach(aimPics);
   try { const p = JSON.parse(localStorage.getItem(AIM_POS_LS) || 'null'); if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) AIM.want = { x: p.x, y: p.y }; } catch {}
   const $ = (id) => document.getElementById(id), ta = $('m-ai-ask');
+  aimPhotoBind(ta);
   $('aim-x').onclick = () => aimOpen(false); $('aim-gear').onclick = () => aimSet($('aim-set').hidden);
   $('m-ai-cur').onchange = (e) => { aiCfgSave({ withCur: e.target.checked }); $('m-ai-send-note').textContent = aiSendNote(e.target.checked); };
   $('aim-show').onchange = (e) => aiCfgSave({ fab: e.target.checked });
-  $('m-ai-new').onclick = () => { if (AI.busy) return; AI.msgs = []; AI.log = []; AI.last = null; AI.usd = 0; AI.tok = 0; AI.itemId = null; AI.sentSig = ''; aimNote(); aiPaint(); aiPaintResult(); ta.focus(); };
+  $('m-ai-new').onclick = () => { if (AI.busy) return; aimPhotoClear(); AI.msgs = []; AI.log = []; AI.last = null; AI.usd = 0; AI.tok = 0; AI.itemId = null; AI.sentSig = ''; aimNote(); aiPaint(); aiPaintResult(); ta.focus(); };
   $('m-ai-send').onclick = () => { if (!AI.busy) return aimSubmit(); if (Date.now() - (AI.sentAt || 0) >= 700) aiStop(); }; /* 剛送出 0.7 秒內再按不當成停止（連按兩下） */
   const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(130, ta.scrollHeight + 2) + 'px'; }; ta.addEventListener('input', grow);
   AIM.panel.addEventListener('click', (e) => { const c = e.target.closest('[data-aim-fill]'); if (!c) return; ta.value = c.textContent; grow(); ta.focus(); });

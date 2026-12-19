@@ -8,7 +8,10 @@ const AI_DESIGN_RULES = `
 1. 單面矩形平面。例「寬兩米四，高也一樣，立柱四十公分，不封板」：
 {"工項":"隔間骨架","方案":"隔間","寬":2400,"高":2400,"間距":400,"角材":{"名稱":"柳安","斷面":[27,33],"長":2424},"假設":["先用 27×33 柳安，不開門洞"]}
 方案可為 隔間、天花、地台。隔間填寬、高，天地料水平，間距沿寬排立柱。天花、地台填寬、深，主料預設沿寬，可寫 主向:"深"；間距沿主料排副骨。斷面是面內寬、垂直面厚。天花必填 完成高（板底離地），或 降低（距現場天花的落差，二選一）。可選 靠:"後牆"|"前牆"|"左牆"|"右牆"（只限隔間，需現場，否則置中）。沿現場滿做時寬、高或深可填"滿"；不要把沒說滿做的尺寸改成滿。可選 固定點:true 標出橫撐兩端。
-單面封板才加 面板:{"名稱":"矽酸鈣板","尺寸":[915,1830],"厚":6}，可選 板向:"長邊"或"短邊"（指哪邊順主料，預設長邊；隔間直鋪填短邊）、縫:0、錯縫:true。程式按板接縫排骨架，間距作每片內的細分模數，非全域定距。需要嚴格定距且與板縫衝突就先確認優先順序。天花方案只做平面骨架與可選面板，不含吊筋。
+單面封板才加 面板:{"名稱":"矽酸鈣板","尺寸":[915,1830],"厚":6}，可選 板向:"長邊"或"短邊"（指哪邊順主料，預設長邊；隔間直鋪填短邊）、縫:0、錯縫:true。程式按板接縫排骨架，間距作每片內的細分模數，非全域定距。需要嚴格定距且與板縫衝突就先確認優先順序。
+【平釘天花】優先交天花施工方案。使用者指定的板底高度、下降量、材料與範圍要保留，不能把天花擺到地面消除懸空。先完成基準面、主副骨和封板，吊筋待定，等使用者在本機選擇。程式會依現場檢查實際穿插、懸空與裁切，你不要預報檢查結果。「間距」為板內模數，板縫及邊格會調整。
+例如「幫我做平釘天花板，規格你決定，只是展示」已有房間時直接交 {"工項":"平釘天花板","方案":"天花","寬":"滿","深":"滿","完成高":"自動","主向":"深","間距":400,"角材":{"名稱":"柳安角材","斷面":[33,27],"長":3636},"面板":{"名稱":"矽酸鈣板","尺寸":[910,1820],"厚":6},"假設":["示範用，完成面由編輯器配合樑底試排，吊筋另定"]}。只在使用者授權你決定高度時用「自動」。指定數字時遇樑先保留指定高度，讓使用者選擇。如已選「避樑」為「降到樑下」或「做到樑邊」，續改時沿用，除非要求換高度或範圍。不要擅自縮小滿鋪範圍。
+沒有參考房間且明確要示範時，可以暫抓寬 3600、深 3000、示範淨高 2800（皆為數字），說明是模擬房間。真實案場沒有現場資料時先請對方建立房間、勾選參考，不能假造牆、樓板或吊點。使用者指定不封板時不加面板。有樑柱或工作範圍不明時，不得說已避開所有障礙。
 2. 一列等高、無門開放櫃。例「寬九十公分、高一米二、深三十、四格，不用背板」：
 {"工項":"四格開放櫃","方案":"開放櫃","寬":900,"高":1200,"深":300,"格數":4,"面板":{"名稱":"夾板","尺寸":[1220,2440],"厚":18},"假設":["側板包頂底，板厚暫用 18 mm"]}
 格數是淨空數，中間層板數＝格數減一。可加 背板（同面板格式，外貼且厚度算入總深）。有指定每格淨高、門、抽屜或其他結構，不能用等格方案偷代。
@@ -18,8 +21,9 @@ function aiRoom(item) {
   if (!item?.site?.length) return null;
   const room = roomBox(item);
   if (!room) return null;
-  // 本機只保留碰撞檢查所需的數字，對話不附名稱、圖面或現場明細。
-  return { ...room, boxes: item.site.filter(o => !o.hide).map(o => ({ pos: [...o.pos], size: [...o.size] })) };
+  // 只在本機保留這次參考的現場。給模型的房間摘要仍只有淨尺寸。
+  const objects = structuredClone(item.site);
+  return { ...room, objects, boxes: objects.filter(o => !o.hide) };
 }
 function aiSiteText(item) {
   const r = aiRoom(item), mods = [...new Set((item.modRules || []).map(x => x.module))];
@@ -68,7 +72,7 @@ function aiMetric(v) {
 }
 function aiMetricDesign(input) {
   const d = {...input};
-  for (const k of ['寬','高','深','間距','完成高','降低','縫','鋸路']) if (k in d) d[k] = aiMetric(d[k]);
+  for (const k of ['寬','高','深','間距','完成高','降低','示範淨高','縫','鋸路']) if (k in d) d[k] = aiMetric(d[k]);
   for (const k of ['角材','面板','背板']) {
     if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) continue;
     const m = d[k] = {...d[k]};
@@ -91,7 +95,7 @@ function aiCompile(d, room = null) {
     if (cabinet) keys.push('高','深','格數','背板');
     else {
       keys.push('角材','間距','固定點', ...(wall ? ['高','靠'] : ['深','主向']));
-      if (ceil) keys.push('完成高','降低');
+      if (ceil) keys.push('完成高','降低','示範淨高','避樑');
       if (d.面板) keys.push('板向','縫','錯縫');
     }
     aiFields(d, keys, d.方案);
@@ -104,9 +108,9 @@ function aiCompile(d, room = null) {
     const missing = (cabinet ? ['寬','高','深','格數'] : ['寬',wall?'高':'深']).filter(k => !(k in d));
     if (ceil && !('完成高' in d || '降低' in d)) missing.push('完成面離地高度');
     if (missing.length) return {ok:false, errors:['缺少必要尺寸或格數'], warnings:[], question:'想先確認' + missing.join('、') + '。有實際數字嗎？也可以告訴我先用哪個範圍估。'};
-    if (ceil && '降低' in d && !room) return {ok:false, errors:['降低需要樓高'], warnings:[], question:'要從樓板往下降，需要知道樓高。樓高多少，或做完板底要離地多高？'};
+    if (ceil && '降低' in d && !room && !d.示範淨高) return {ok:false, errors:['降低需要樓高'], warnings:[], question:'要從樓板往下降，需要知道樓高。樓高多少，或做完板底要離地多高？'};
     if ('面板' in d) aiMat(d.面板);
-    const res = cabinet ? aiCabinet(d) : aiFrame(d, room);
+    const res = cabinet ? aiCabinet(d) : ceil ? aiCeiling(d, room) : aiFrame(d, room);
     if (!res.ok) return res;
     res.design = JSON.parse(JSON.stringify(d));
     res.site = cabinet ? null : room;
@@ -191,7 +195,6 @@ function aiFrame(d, room) {
     sub:panel && pitch < P ? pitch : 0 }, it);
   aiCheck(rules.length <= 50, '模數連動超過 50 組，請分區製作');
   if (spMiss) warnings.push(`${spMiss} 處續接沒有空間放補強料，請確認接法`);
-  if (ceil) warnings.push('僅含平面構件，未配置吊筋或吊點。');
   if (panel && pitch >= P) warnings.push('間距不小於板長方向模數，只依板縫排骨架。');
   // 先移動種子料再產生連動料，確保面材簽名和後續重排使用相同座標。
   const offset = [room?.cx || 0, (room?.y0 || 0) + (wall ? span/2 : ceil ? level + h + (panel?.厚 || 0) : 0),room?.cz || 0];
@@ -218,7 +221,7 @@ function aiFrame(d, room) {
   aiCheck(v.ok, v.reason);
   const item = v.item, bounds = dataBounds(item), dims = bounds.getSize(new THREE.Vector3());
   aiCheck(Math.abs((side ? dims.z : dims.x)-width)<0.6 && Math.abs((wall ? dims.y : dims.z)-span)<0.6, '產生範圍與指定尺寸不同，請確認接法');
-  if (room) {
+  if (room && !ceil) {
     const inside = bounds.min.x >= room.x0-0.5 && bounds.max.x <= room.x1+0.5 && bounds.min.z >= room.z0-0.5 && bounds.max.z <= room.z1+0.5 && bounds.max.y <= room.y1+0.5;
     if (!inside) warnings.push('超出參考房間範圍，請確認位置及尺寸。');
     else if (room.boxes.some(b=>b.pos.every((v,k)=>v+b.size[k]/2 > bounds.min.getComponent(k)+0.5 && v-b.size[k]/2 < bounds.max.getComponent(k)-0.5)))
@@ -250,14 +253,20 @@ function aiElevation(res) {
   };
   return `<svg role="img" aria-label="${flat?'平面':'立面'}排料預覽" viewBox="${-stroke} ${-stroke} ${W+2*stroke} ${H+2*stroke}" style="width:100%;height:150px;display:block;margin:8px auto;background:#faf9f6">${it.assemblyItems.map(p=>rect(p,false)).join('')}${it.extraLayers.map(p=>rect(p,true)).join('')}</svg>`;
 }
+function aiEditValues(r) {
+  const d = r.design;
+  if (d.方案 !== '天花') return d;
+  return '降低' in d ? {...d,降低:d.降低 + (r.baseLevel-r.level)} : {...d,完成高:r.level};
+}
 function aiDesignPreview(r) {
   const d = r.design, it = r.item;
   const work = it.assemblySteps.map(s=>esc(s.title)).join(' → ');
   const dims = aiDimensions(it);
   const info = `<strong>外框寬 × 高 × 深　${dims} mm</strong><div>${work}</div>`;
   if (!d) return info + (getCurrentItem()?.modRules?.length ? '<div>逐件劇本取代後，原有模數連動會解除。</div>' : '');
-  const edits = ['寬','高','深','間距','完成高','降低','格數','縫'].filter(k=>typeof d[k]==='number');
-  const controls = edits.map(k=>`<label style="display:grid;gap:2px">${k}<input type="number" class="input" style="width:100%;min-width:0" step="any" data-design-field="${k}" value="${d[k]}"></label>`).join('');
+  const values = aiEditValues(r);
+  const edits = ['寬','高','深','間距','完成高','降低','格數','縫','示範淨高'].filter(k=>typeof values[k]==='number');
+  const controls = edits.map(k=>`<label style="display:grid;gap:2px">${k}<input type="number" class="input" style="width:100%;min-width:0" step="any" data-design-field="${k}" value="${values[k]}"></label>`).join('');
   const assumptions = (d.假設 || []).map(x=>'<li>'+esc(x)+'</li>').join('');
   const wood = d.角材, spec = wood ? `${esc(wood.名稱)}　${wood.斷面.join('×')} × ${wood.長} mm，${it.modRules.length} 組連動` : '';
   const sheets = it.stock.map(s=>esc(s.name)+' '+[s.w,s.d,s.h].join('×')+' mm').join('、');
@@ -279,17 +288,31 @@ function aiBindDraft() {
   const err = document.getElementById('aim-recalc-error'), apply = document.getElementById('m-ai-apply');
   fields.forEach(el=>el.oninput = () => {
     apply.disabled = true;
+    apply.dataset.dirty = '1';
+    const check = document.getElementById('aim-audit');
+    if (check) check.textContent = '數字已改，尚未重新檢查。';
+    const fix = document.getElementById('m-ai-fixiss');
+    if (fix) fix.hidden = true;
     err.textContent = '數字已改，請先重算。送出訊息時只會參考已重算的草稿。';
   });
   button.onclick = () => {
     if (AI.busy || prior !== AI.last) return;
-    const design = {...prior.res.design};
-    for (const f of fields) design[f.dataset.designField] = f.value === '' ? NaN : Number(f.value);
+    const design = {...prior.res.design}, shown = aiEditValues(prior.res);
+    for (const f of fields) {
+      const key = f.dataset.designField;
+      if (f.value !== '' && Number(f.value) === shown[key]) continue;
+      design[key] = f.value === '' ? NaN : Number(f.value);
+    }
+    if (design.方案 === '天花' && ['完成高','降低','寬','深','示範淨高'].some(k=>design[k] !== prior.res.design[k])) delete design.避樑;
     const res = aiCompile(design,prior.res.site);
     if (!res.ok) { apply.disabled = true; err.textContent = res.errors.join('；'); return; }
+    if (prior.res.hangers) {
+      const why = aiTryHangers(res);
+      if (why) { apply.disabled = true; err.textContent = why; return; }
+    }
     res.local = true;
     const mode = document.getElementById('m-ai-mode')?.value;
-    AI.last = {...prior,res,sure:''};
+    AI.last = {...prior,res,mode,sure:''};
     aiPaintResult();
     if (mode) document.getElementById('m-ai-mode').value = mode;
     document.getElementById('m-ai-result')?.scrollIntoView?.({block:'start'});

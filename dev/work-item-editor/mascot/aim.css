@@ -37,11 +37,20 @@
 .aim-nm span{display:block;font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aim-hd .btn{flex:none}
 .aim-bd{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 12px}
-.aim-ft{flex:none;border-top:1px solid var(--border);padding:8px 12px 10px}
+.aim-ft{flex:0 1 auto;min-height:0;max-height:76%;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--border);padding:8px 12px 10px}
 .aim-row{display:flex;gap:8px;align-items:flex-end}
 .aim-row textarea{flex:1;min-width:0;min-height:42px;max-height:130px;resize:none;font:inherit;line-height:1.5;padding:9px 10px;border:1px solid var(--border-strong);border-radius:12px;background:#fff;color:inherit;box-sizing:border-box}
 .aim-row textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .aim-row .btn{flex:none;height:42px;min-width:58px;justify-content:center}
+#aim-photo-add{min-width:44px;padding:0 6px;border-radius:12px}
+#aim-photos:not([hidden]){display:flex;gap:8px;margin-bottom:4px}
+#aim-photos>span{position:relative;display:grid;place-items:center;width:72px;height:54px;background:var(--bg-base);border:1px solid var(--border);border-radius:9px}
+#aim-photos img{width:72px;height:54px;object-fit:contain;border-radius:8px}
+#aim-photos button{position:absolute;right:-4px;top:-5px;width:30px;height:30px;padding:0;border:2px solid white;border-radius:50%;background:#24252a;color:white;cursor:pointer;font:20px/1 system-ui}
+#aim-photo-status{margin-bottom:6px;color:var(--text)}
+#aim-photo-status.warn{color:#965000}
+#aim-panel:has(#aim-set:not([hidden])) .aim-ft{min-height:64px}
+#aim-panel #aim-set{flex-shrink:1;min-height:0}
 .aim-mini{font-size:12px;line-height:1.55;color:var(--text-secondary)}
 #aim-set{border-bottom:1px solid var(--border);padding:10px 12px;flex:none;max-height:55%;overflow:auto;background:var(--bg-base)}
 #aim-set>label{display:flex;gap:6px;align-items:center;margin-top:8px}
