@@ -20,6 +20,8 @@ npm install            # three 0.186（測試用）、acorn、html-to-image（�
 bash runall.sh         # 重建＋全部回歸，約 5–10 分鐘
 ```
 
+Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 Linux 驗證過：產物一律轉成 CRLF（和線上版相同），所以兩邊 sha 一樣。
+
 基準：全回歸只有 `t105c 拖曳 通過 71 未過 7` 和 `rv116/A/tA116: tA116 pass 157 fail 3` 是已知失敗，其他全部 `fail 0`。重建段必須印出 `MODULE_SYNTAX_OK` 和 `pass 87/58/45 fail 0`。
 
 單獨跑一支測試：先 `. ./env.sh`（設定 `KIT_DIR`、`KIT_URL`、`KIT_FILE`），在本資料夾執行，例如 `node rv119/X/tX.mjs`、`MOD=mod87.mjs HTML=build2/work-item-editor.html node wip/tU.mjs`。
