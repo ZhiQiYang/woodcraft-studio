@@ -1145,10 +1145,15 @@ body.phone-ui #datum-panel .btn,body.phone-ui #datum-panel .dt-seg button,body.p
 #split-panel .sp-n{white-space:nowrap}
 /* ── 120B ── */
 #obj-tip.tip-finger{font-size:15px;padding:8px 12px}
+#edit-pills>.pl-fade{display:none} /* 電腦版（>1000px）不用淡出片；空的 span 也不能佔 flex 間距 */
 @media (max-width:1000px){
-  #edit-pills.pl-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
-  #edit-pills.pl-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 32px);mask-image:linear-gradient(90deg,transparent,#000 32px)}
-  #edit-pills.pl-l.pl-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
+  #edit-pills>.pl-fade{position:sticky;z-index:2;flex:none;width:30px;align-self:stretch;cursor:pointer;display:none;align-items:center;font:600 17px/1 system-ui,sans-serif;color:var(--text-secondary)}
+  #edit-pills>.pl-fade.r{right:0;margin-left:-36px;justify-content:flex-end;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.95) 65%)}
+  #edit-pills>.pl-fade.l{left:0;margin-right:-36px;justify-content:flex-start;background:linear-gradient(270deg,rgba(255,255,255,0),rgba(255,255,255,.95) 65%)}
+  #edit-pills>.pl-fade.r::after{content:'›';padding-right:2px}
+  #edit-pills>.pl-fade.l::after{content:'‹';padding-left:2px}
+  #edit-pills.pl-r>.pl-fade.r,#edit-pills.pl-l>.pl-fade.l{display:flex}
+  #edit-pills{scroll-padding-inline:36px} /* 鍵盤／VoiceOver 聚焦時按鈕不停在淡出片底下 */
 }
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -12381,8 +12386,8 @@ function ipLift(P, key) { /* 小條和選取小卡重疊 → 小條往上抬到�
   if (!P || P.style.display !== 'flex') return false; const pk = ipPeekRect(); if (!pk) return false; const R = P.getBoundingClientRect();
   if (!(R.width > 0) || R.right <= pk.left || R.left >= pk.right || R.bottom <= pk.top - 6 || R.top >= pk.bottom) return false;
   const W = editCanvasWrap.getBoundingClientRect(), g = ipGizmoRect(), H = R.bottom - R.top, hit = (nb) => g && R.right > g.l && R.left < g.r && nb > g.t && nb - H < g.b;
-  let nb = pk.top - 6; if (hit(nb)) nb = ipLand() ? null : g.t - 6; /* 抬上去會蓋到移動把手（手指點把手會被小條吃掉）：直式 → 再抬到把手上方（下一行檢查放得下）；橫向畫布矮 → 不抬，維持原位 */
-  if (nb == null || nb - H < W.top + 96) return false;
+  let nb = pk.top - 6, top = false; if (hit(nb)) { nb = ipLand() ? null : ipTopY(W) + H; top = true; if (nb != null && (hit(nb) || nb > pk.top - 6)) nb = null; } /* 抬上去會蓋到移動把手（手指點把手會被小條吃掉）：直式 → 再抬到把手上方（下一行檢查放得下）；橫向畫布矮 → 不抬，維持原位 */
+  if (nb == null || (!top && nb - H < W.top + 96)) return false;
   const cur = parseFloat(P.style.getPropertyValue(key)) || parseFloat(getComputedStyle(P).bottom) || 0; P.style.setProperty(key, Math.round(cur + (R.bottom - nb)) + 'px'); return true; }
 { const _p = dtPanelPlace; dtPanelPlace = function (...a) { const r = _p.apply(this, a); try { if (document.body.classList.contains('phone-ui') && datumPanel.classList.contains('dt-min')) ipLift(datumPanel, '--dt-b'); } catch (err) { console.warn(err); } return r; }; }
 { const _p = gdPlace; gdPlace = function (...a) { const r = _p.apply(this, a); try { if ((gdPhone() || document.body.classList.contains('phone-ui')) && gdMinNow() && !(GP.on && GP.stage === 'dist')) { const C = document.getElementById('mode-chip'), mc = C && C.style.getPropertyValue('--mc-b'), up = ipLift(guidePanel, '--gd-b'); gdChipFit(); if ((up || (C && C.style.getPropertyValue('--mc-b') !== mc)) && typeof gdLabelCull === 'function') gdLabelCull(); /* 120A 的標籤避讓量的是抬高前的位置 → 抬了就重排一次標籤 */ } } catch (err) { console.warn(err); } return r; }; }
@@ -12451,6 +12456,19 @@ function gzSnapMask(o) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (performance.now() - said > 2500) { said = performance.now(); showToast('拖曳中先不用方向鍵、快捷鍵；放開後再按', 'info'); } }, true); }
 /* ── 120C end ── */
+/* ---------- 120D 1：參考線／基準面小條抬上去會蓋到把手時，放到畫布上方那排（按鈕列、尺寸條、透視視角、吸附徽章）的下面 ---------- */
+function ipTopY(W) { let y = W.top + 8;
+  ['edit-pills', 'edit-dims-hud', 'snap-badge'].map(id => document.getElementById(id)).concat([...editCanvasWrap.querySelectorAll(':scope > .cam-mode-pill')]).forEach(e => {
+    if (!e) return; const r = e.getBoundingClientRect(); if (!(r.width > 0) || getComputedStyle(e).display === 'none' || r.top > W.top + W.height * 0.4 || r.bottom < W.top) return; y = Math.max(y, r.bottom); });
+  return Math.round(y + 6); }
+/* ---------- 120D 2：按鈕列兩端的淡出片（取代 mask；一頭一尾，有按鈕後加進來也維持在頭尾） ---------- */
+{ const pl = document.getElementById('edit-pills');
+  if (pl) { const mk = (c) => { const e = document.createElement('span'); e.className = 'pl-fade ' + c; e.setAttribute('aria-hidden', 'true'); return e; }, fl = mk('l'), fr = mk('r');
+    const keep = () => { if (pl.firstElementChild !== fl) pl.prepend(fl); if (pl.lastElementChild !== fr) pl.append(fr); };
+    keep(); try { new MutationObserver(keep).observe(pl, { childList: true }); } catch {}
+    /* 點 ‹ › 就往那邊捲（不再穿透點到底下半露的按鈕） */
+    for (const [e, k] of [[fl, -1], [fr, 1]]) e.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); pl.scrollBy({ left: k * Math.max(80, Math.round(pl.clientWidth * 0.6)), behavior: 'smooth' }); }); } }
+/* ── 120D end ── */
 </script>
 </body>
 </html>
