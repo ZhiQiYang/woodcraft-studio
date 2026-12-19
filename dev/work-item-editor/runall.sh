@@ -17,6 +17,7 @@ echo -n "tV "; node rv119/V/tV.mjs 2>&1 | tail -1
 echo -n "tW "; node rv119/W/tW.mjs 2>/dev/null | grep "tW pass"
 echo -n "tX "; node rv119/X/tX.mjs 2>&1 | tail -1
 echo -n "tU "; MOD=mod87.mjs HTML=build2/work-item-editor.html node wip/tU.mjs 2>&1 | tail -1
+for t in $(ls rv12*/*/t12*.mjs 2>/dev/null | sort); do echo -n "$t: "; MOD=mod87.mjs HTML=build2/work-item-editor.html node $t 2>/dev/null | tail -1; done
 # 教學頁：建到 tut/_out/qs 再跑搜尋檢查
 (cd tut && node build.mjs _out/qs | tail -1)
 echo -n "tS "; node rv119/S/tS.mjs 2>&1 | tail -1
