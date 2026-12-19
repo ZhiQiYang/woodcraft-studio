@@ -39,6 +39,13 @@ Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 
 - 假 DOM 測不到版面、手指拖曳、側欄、按鈕列捲動這類事；用 `br/` 的瀏覽器腳本（Playwright＋Chromium，把 CDN 的 three 0.160 攔下來改讀本機）：
   `npm i --prefix /tmp/t160 three@0.160.0`，再 `T160=/tmp/t160/node_modules/three W=540 H=1104 node br/v120B-touch.cjs`（觸控；也跑 390×844、844×390）、`node br/v120B-mouse.cjs`（滑鼠；`W=900 H=700` 驗按鈕列）。`HTML=<舊版單檔>` 可對照修改前。新一輪照 `br/lib.cjs`（開新工項、建房間、放三支料）、`br/touch.cjs`（CDP 手指、把手各軸位置）寫。
 
+### 121A（懸浮角色 Claude 娘＋AI 對話面板）
+
+- `post121A.py` 只負責接上；樣式在 `mascot/aim.css`、程式在 `mascot/aim.js`、圖在 `mascot/claude.json`。規則與 🔒 見 SSOT「懸浮角色 Claude 娘」。
+- 檔名排序在 `post120*.py` 之後，會自動接在 120 系列最後一段後面；所以**繼續加 `post120E.py`、`post120F.py` 不用改它**，照舊接在 120 上一段的結束標記後面。
+- 改版前先 `git pull`，發布用的 build2 要包含 121A（`grep -c "121A end" build2/work-item-editor.html` 要是 1），否則會把角色蓋掉。
+- 改 AI 相關函式（`ai*`、`AI_*`）時注意 121A 有就地取代，錨點不對重建會直接中止。
+
 ## 發布（測試全過就直接發布，不必再問使用者）🔒
 
 ```bash

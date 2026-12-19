@@ -24,26 +24,26 @@ function fake(replies) {
   } } } };
   return { client, calls, live };
 }
-const run = (client, ask = '做一面隔間牆', x = {}) => { const st = []; return ev('aiRun')({ client, model: 'claude-opus-5-5', item: M.getCurrentItem(), withCur: true, ask, onText() {}, onStatus: (m) => st.push(m), ...x }).then(r => ({ ...r, st })); };
+const run = (client, ask = '做一面隔間牆', x = {}) => { const st = []; return ev('aiRun')({ client, model: 'claude-sonnet-5-5', item: M.getCurrentItem(), withCur: true, ask, onText() {}, onStatus: (m) => st.push(m), ...x }).then(r => ({ ...r, st })); };
 const reset = () => ev('AI.msgs = []; AI.usd = 0; AI.tok = 0; AI.stream = null; AI.open = false');
 
 newItem({ name: '測試工項' }); save();
 
 await sc('0) 暫不開放：正式站沒有入口', async () => {
   ok(/const AI_LIVE = false;/.test(html), 'AI_LIVE = false');
-  ok(ev('aiEnabled()') === false, '測試環境（不是 localhost?ai）不開放');
+  ok(ev('aiEnabled()') === false, '網址沒有 ?ai 就不開放');
   ok(/if \(!aiEnabled\(\)\) return; const pb = document\.getElementById\('btn-ai-paste'\)/.test(html), '入口只在 aiEnabled() 時才插入');
-  ok(/function closeModal\(\) \{ if \(typeof aiOnClose === 'function'\) aiOnClose\(\);/.test(html), '關對話框會先停掉 AI');
+  ok(!/aiOnClose/.test(html), '121A：改成浮動面板，關對話框不會停掉 AI');
   ok(html.includes("'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.22.0/+esm'"), 'SDK 鎖定版本');
   ok(/dangerouslyAllowBrowser: true/.test(html), '瀏覽器直連要明確開啟');
 });
 
 await sc('1) 請求內容', async () => {
-  const p = ev("aiParams('claude-opus-5-5', [{ role: 'user', content: 'x' }])");
-  ok(p.model === 'claude-opus-5-5' && p.max_tokens === 64000, '模型與 max_tokens', p);
+  const p = ev("aiParams(AI_MODEL, [{ role: 'user', content: 'x' }])");
+  ok(p.model === 'claude-sonnet-5-5' && p.max_tokens === 64000, '模型與 max_tokens', p);
   ok(p.thinking?.type === 'adaptive' && !('budget_tokens' in p.thinking), 'adaptive thinking，沒有 budget_tokens');
-  ok(p.output_config?.effort === 'high', 'effort high');
-  ok(p.fallbacks === 'default' && p.betas.includes('server-side-fallback-2026-07-01'), '拒答備援');
+  ok(p.output_config?.effort === 'medium', '121A：effort medium');
+  ok(!('fallbacks' in p) && !('betas' in p), '121A 🔒：不換備援模型（只用 Sonnet 5.5）');
   ok(!('temperature' in p) && !('top_p' in p) && !('top_k' in p), '沒有取樣參數');
   ok(p.system[0].text.startsWith(spec) && p.system[0].cache_control?.type === 'ephemeral', 'system＝說明書（可快取）');
   ok(/繁體中文/.test(p.system[0].text) && /不要輸出 JSON/.test(p.system[0].text), '回覆方式規則');
@@ -60,7 +60,7 @@ await sc('2) 一次就成功', async () => {
   const ms = ev('AI.msgs'); ok(ms.length === 2 && ms[0].role === 'user' && ms[1].role === 'assistant', '對話＝使用者＋AI');
   ok(ms[1].content[0].type === 'thinking' && /^sig-/.test(ms[1].content[0].signature), 'AI 回覆整份保留（含 thinking 區塊）');
   ok(f.calls.length === 1 && f.calls[0].stream === undefined, '只呼叫一次（用 SDK 的 stream()）');
-  ok(Math.abs(ev('AI.usd') - (1000 * 4 + 500 * 20 + 3000 * 0.2) / 1e6) < 1e-12, '費用估算', ev('AI.usd'));
+  ok(Math.abs(ev('AI.usd') - (1000 * 2 + 500 * 10 + 3000 * 0.1) / 1e6) < 1e-12, '費用估算', ev('AI.usd'));
   ok(ev('AI.tok') === 4500, 'token 累計', ev('AI.tok'));
 });
 
@@ -135,10 +135,7 @@ await sc('10) 金鑰保存', async () => {
   const lib = ls.getItem(ev('STORAGE_KEY')) || ''; ok(!/sk-ant-/.test(lib), '金鑰不會進工項庫');
 });
 
-await sc('11) 關掉對話框會停止串流', async () => {
-  reset(); let ab = 0; ev('AI.open = true; AI.busy = true; AI.cancel = false'); globalThis.__st = { abort() { ab++; } }; ev('AI.stream = globalThis.__st'); ev('aiOnClose()');
-  ok(ab === 1 && ev('AI.open') === false && ev('AI.cancel') === true, 'abort 被呼叫、設取消旗標'); ev('aiOnClose()'); ok(ab === 1, '沒開著就不動'); ev('AI.stream = null; AI.busy = false; AI.cancel = false');
-});
+// 11) 121A 起關掉面板不停止 AI（見 rv121/A/t121A.mjs）
 
 await sc('12) 檢查問題清單', async () => {
   const it = ev('scriptToItem')(GOOD).item; const n = ev('computeCuttingPlan')(it).issues.length + ev('computeStructureIssues')(it).length;
