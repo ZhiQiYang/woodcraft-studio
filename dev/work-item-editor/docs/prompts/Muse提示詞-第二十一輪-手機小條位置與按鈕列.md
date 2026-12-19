@@ -4,7 +4,7 @@
 這是「3D 工項流程編輯器」：在 3D 畫面裡擺木作角材（料），排施工步驟。這一輪複測上一輪的三個問題：全選後參考線小條的位置、上方按鈕列截圖變黑條、拖綠箭頭時料被參考線吸到旁邊。
 
 ## 開始前
-1. 確認版本：如果能在瀏覽器主控台執行 JavaScript，跑下面這行，把結果寫在報告開頭（應為 e3e23f922c5f48e1）：
+1. 確認版本：如果能在瀏覽器主控台執行 JavaScript，跑下面這行，把結果寫在報告開頭（應為 f980daf17657d21e）：
    `fetch(location.href,{cache:'no-store'}).then(r=>r.text()).then(t=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))).then(b=>console.log([...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16)))`
    不能跑就寫「無法確認版本」和開網頁的時間。
 2. 如果畫面寫「這個瀏覽器沒有開啟 3D 顯示」，這個工具在你的瀏覽器跑不起來：報告寫明這件事就停，不要改用別的方法硬跑。
