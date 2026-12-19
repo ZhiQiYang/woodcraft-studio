@@ -4,7 +4,7 @@
 這是「3D 工項流程編輯器」：在 3D 畫面裡擺木作角材（料），排施工步驟。這一輪測手機畫面：底部選取小卡和參考線小條會不會互蓋、手指拖箭頭後的提示、側欄開關、上方按鈕列，以及多選小卡的按鈕。
 
 ## 開始前
-1. 確認版本：如果能在瀏覽器主控台執行 JavaScript，跑下面這行，把結果寫在報告開頭（應為 @@SHA@@）：
+1. 確認版本：如果能在瀏覽器主控台執行 JavaScript，跑下面這行，把結果寫在報告開頭（應為 9c4155e4198b114e）：
    `fetch(location.href,{cache:'no-store'}).then(r=>r.text()).then(t=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))).then(b=>console.log([...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16)))`
    不能跑就寫「無法確認版本」和開網頁的時間。
 2. 如果畫面寫「這個瀏覽器沒有開啟 3D 顯示」，這個工具在你的瀏覽器跑不起來：報告寫明這件事就停，不要改用別的方法硬跑。
