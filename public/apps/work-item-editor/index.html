@@ -11847,6 +11847,7 @@ applyMagneticSnapping = function (dragObj) {
   /* 牆：照舊對料用 2.4 倍規則（料貼牆不變）；但參考線比牆近時吸參考線 */
   [0, 1, 2].forEach(k => { const w = wS[k]; if (!w || !(B[k][0] === null || Math.abs(w[0]) / (k === 1 ? 1 : 2.4) <= Math.abs(B[k][0]))) return; const g = gS[k]; if (g && Math.abs(g[0]) < Math.abs(w[0])) { B[k] = [g[0], g[1]]; src[k] = 'g'; } else { B[k] = w; src[k] = 'w'; } });
   [[bestDx, pX], [bestDy, pY], [bestDz, pZ]] = B;
+  { const m = gzSnapMask(dragObj); if (m) { if (!m[0]) { bestDx = null; pX = null; src[0] = ''; } if (!m[1]) { bestDy = null; pY = null; src[1] = ''; } if (!m[2]) { bestDz = null; pZ = null; src[2] = ''; } } } /* 120C 🔒 拖單軸箭頭只吸那一軸 */
   let snapped = false;
   if (bestDx !== null) { dragObj.position.x += bestDx; snapped = true; } if (bestDy !== null) { dragObj.position.y += bestDy; snapped = true; } if (bestDz !== null) { dragObj.position.z += bestDz; snapped = true; }
   const badge = document.getElementById('snap-badge'), best = [bestDx, bestDy, bestDz], hiIds = [0, 1, 2].filter(k => src[k] === 'g' && k !== lock && best[k] !== null && gS[k]).map(k => gS[k][2].id);
@@ -12435,6 +12436,21 @@ try { editRenderer.domElement.addEventListener('pointercancel', gzCancelDrag); w
     try { const em = document.querySelector('#right-inspector .insp-peek .ip-main em'); if (em && !inspOpen && appState.selectedObjs.length > 1 && document.body.classList.contains('phone-ui')) em.textContent = '整組調整'; } catch (err) { console.warn(err); }
     return r; }; }
 /* ── 120B end ── */
+/* ---------- 120C 🔒 拖把手：只吸被拉的那幾軸（單軸箭頭一軸、平面把手兩軸、中心自由移動三軸） ---------- */
+function gzSnapMask(o) {
+  const tc = transformControls; if (!tc || !tc.dragging || tc.mode !== 'translate' || !o || tc.object !== o) return null;
+  const a = String(tc.axis || ''); if (!/^[XYZ]{1,2}$/.test(a)) return null; /* XYZ（中心）、沒有軸 → 照舊三軸 */
+  return [a.includes('X'), a.includes('Y'), a.includes('Z')];
+}
+/* 拖曳中（把手或直接拖料身）按方向鍵、W／E、Ctrl＋Z／Y／D：原本會微調別的軸、換工具、復原，並重建場景讓拖曳卡住（拖綠箭頭結果多了 ΔX）→ 拖曳中不理，放開再按。
+   數字、Backspace、Enter、Esc 給「拖曳中打距離」用，不擋；Ctrl 單按切換複製也不擋。 */
+{ let said = 0; window.addEventListener('keydown', (e) => {
+    if (!(transformControls.dragging || (typeof bodyDrag !== 'undefined' && bodyDrag && bodyDrag.on))) return;
+    const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+    if (!(/^arrow/.test(k) || (!c && (k === 'w' || k === 'e')) || (c && (k === 'z' || k === 'y' || k === 'd')))) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (performance.now() - said > 2500) { said = performance.now(); showToast('拖曳中先不用方向鍵、快捷鍵；放開後再按', 'info'); } }, true); }
+/* ── 120C end ── */
 </script>
 </body>
 </html>
