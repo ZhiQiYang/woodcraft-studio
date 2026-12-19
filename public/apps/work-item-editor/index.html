@@ -4153,12 +4153,20 @@ camMark.addEventListener('click', (e) => { const b = e.target.closest('[data-cam
 
 // 23) 順序畫筆：顯示完整結構，點物件就把它歸入目前選中的步驟
 function paintStepAt(e) {
-  const item = getCurrentItem(), pl = editContentGroup.children.filter(c => c.userData?.kind), hit = (e?.pointerType === 'touch' ? tolPick(e, pl, true) : raycaster.intersectObjects(pl, true))[0]; if (!hit) return true;
-  let root = hit.object; while (root.parent && root.parent !== editContentGroup) root = root.parent;
-  const d = getObjectData(item, { kind: root.userData.kind, id: root.userData.id }), sid = appState.activeSubStepId; if (!d) return true;
-  const i = item.assemblySteps.findIndex(s => s.id === sid), name = root.userData.kind === 'fastener' ? (d.label || '固定點') : d.name;
-  if (d.stepId === sid) { showToast(`「${name}」已經在步驟 3-${i + 1}`); return true; }
-  pushUndoSnapshot('調整物件所屬步驟'); d.stepId = sid; saveLibraryToStorage(); renderAll(false); showToast(`「${name}」改到步驟 3-${i + 1}`);
+  const item = getCurrentItem(), pl = editContentGroup.children.filter(c => c.userData?.kind), hs = e?.pointerType === 'touch' ? tolPick(e, pl, true) : raycaster.intersectObjects(pl, true); if (!hs.length) { uPc = null; return true; }
+  /* 119U：射線上的物件由近到遠；同一個位置再點一次換下一層（上一下改錯的那件放回原步驟） */
+  const roots = []; hs.forEach(h => { let r = h.object; while (r.parent && r.parent !== editContentGroup) r = r.parent; if (r.userData?.kind && !roots.includes(r)) roots.push(r); }); if (!roots.length) return true;
+  const sid = appState.activeSubStepId, kOf = r => r.userData.kind + '|' + r.userData.id, ks = roots.map(kOf), cx = Number(e?.clientX), cy = Number(e?.clientY);
+  const again = !!uPc && uPc.item === item.id && uPc.sid === sid && Number.isFinite(cx) && Number.isFinite(cy) && Math.hypot(cx - uPc.x, cy - uPc.y) <= 6 && Date.now() - uPc.t < 15000 && ks.length > 1;
+  const j = again ? ks.indexOf(uPc.key) : -1, k = again ? (j < 0 ? 0 : (j + 1) % ks.length) : 0, root = roots[k];
+  const d = getObjectData(item, { kind: root.userData.kind, id: root.userData.id }); if (!d) return true;
+  const i = item.assemblySteps.findIndex(s => s.id === sid), name = root.userData.kind === 'fastener' ? (d.label || '固定點') : d.name, no = id => item.assemblySteps.findIndex(s => s.id === id) + 1;
+  let back = null; if (again && uPc.prev && uPc.prev.key !== kOf(root)) { const pd = getObjectData(item, uPc.prev.ref); if (pd && pd.stepId === sid && no(uPc.prev.old) > 0) back = { pd, old: uPc.prev.old, name: uPc.prev.name }; }
+  const pre = again ? `${k === 0 ? '回到最上層' : '換到下一層'}：「${name}」` : `「${name}」`, bs = back ? `（「${back.name}」放回步驟 3-${no(back.old)}）` : '';
+  uPc = { item: item.id, sid, x: cx, y: cy, t: Date.now(), key: kOf(root), prev: null };
+  if (d.stepId === sid && !back) { showToast(`${pre}已經在步驟 3-${i + 1}`); return true; }
+  pushUndoSnapshot('調整物件所屬步驟'); if (back) back.pd.stepId = back.old; const mv = d.stepId !== sid; if (mv) { uPc.prev = { ref: { kind: root.userData.kind, id: root.userData.id }, key: kOf(root), old: d.stepId, name }; d.stepId = sid; }
+  saveLibraryToStorage(); renderAll(false); showToast(`${pre}${mv ? '改到' : '已經在'}步驟 3-${i + 1}${bs}`);
   return true;
 }
 
@@ -5089,8 +5097,8 @@ function retargetPart(part, v) {
   const solo = cutPlaced(item, old.id) === 1 && old.qty === 1; let c;
   if (solo && !item.cutRequests.some(x => x !== old && x.rawId === raw.id && x.targetLength === len)) { old.targetLength = len; c = old; }
   else { c = cutFor(item, raw.id, len, old).c; if (c.qty - cutPlaced(item, c.id) <= 0) c.qty += 1; part.cutReqId = c.id; old.qty -= 1; if (old.qty <= 0 && !cutPlaced(item, old.id)) item.cutRequests = item.cutRequests.filter(x => x !== old); part.color = sanitizeColor(c.color, '#e09f3e'); }
-  part.length = len; if (autoName) part.name = c.name ? `${c.name} ${len}mm` : `加工件 ${len}mm`;
-  saveLibraryToStorage(); renderAll(false); showToast(`已改為 ${len}mm，步驟 2 的裁切已同步`); return true;
+  const _ua = uAnc(item, part, len); part.length = len; part.pos = _ua.pos; _ua.go(); if (autoName) part.name = c.name ? `${c.name} ${len}mm` : `加工件 ${len}mm`;
+  saveLibraryToStorage(); renderAll(false); showToast(`已改為 ${len}mm${_ua.say ? `（${_ua.say}）` : ''}，步驟 2 的裁切已同步`); return true;
 }
 document.addEventListener('click', (e) => { if (e.target.closest('#btn-take-len')) takeLength(); });
 function takeLengthOk(v, rawId) { const n = getCurrentItem().assemblyItems.length; takeLength(v, rawId); return getCurrentItem().assemblyItems.length > n; }
@@ -5991,7 +5999,7 @@ function dwgSettings() { const d = dwgNow(); if (!d) return; const used = getCur
   openModal({ title: '圖面設定', confirmText: '儲存', bodyHtml: `<div class="dw-set"><div class="field"><label for="m-dw-name">名稱</label><input class="input" id="m-dw-name" type="text" maxlength="60" value="${esc(d.name)}" placeholder="例如：平面圖、主臥立面"></div>${pinHtml}<div class="dw-pin"><button type="button" class="btn btn-sm btn-danger" id="m-dw-del" style="margin-top:0">移除這張圖</button><p class="sp-hint" style="margin-top:8px">移除後可以用復原（Ctrl Z）拿回來。${used ? `目前有 ${used} 個子步驟記住要看這張，移除後那幾步會改看清單裡的第一張。` : ''}${p ? '貼在 3D 的底圖也會一起拿掉。' : ''}</p></div></div>`,
     onConfirm: () => { const v = dwgEl('m-dw-name').value.trim().slice(0, 60); if (!v) { showToast('名稱不能空白', 'warning'); return false; } let np = null;
       if (d.pin) { const raw = ['x', 'y', 'z'].map(k => dwgEl('m-pin-' + k).value.trim()), xyz = raw.map(Number); if (raw.some(t => t === '') || !xyz.every(n => Number.isFinite(n) && Math.abs(n) <= 1e6)) { showToast('位置請輸入數字（mm）', 'warning'); return false; } np = { ...d.pin, ...dwgPinRead(), p: xyz.map(n => Math.round(n * 10) / 10) }; if (dwgEl('m-pin-hide').checked) np.hide = 1; else delete np.hide; if (JSON.stringify(np) === JSON.stringify(d.pin)) np = null; }
-      if (v === d.name && !np) return; pushUndoSnapshot('修改圖面設定'); d.name = v; if (np) d.pin = np; saveLibraryToStorage(); syncEditOverlays(); } });
+      if (v === d.name && !np) return; const _uh = np && !!np.hide !== !!(d.pin && d.pin.hide) ? !!np.hide : null; pushUndoSnapshot('修改圖面設定'); d.name = v; if (np) d.pin = np; saveLibraryToStorage(); syncEditOverlays(); showToast(_uh === null ? '已更新圖面設定' : `已${_uh ? '隱藏' : '顯示'}「${v}」的底圖`); } });
   dwgPinWire();
   dwgEl('m-pin-go').onclick = () => { closeModal(); dwgCalStart(); };
   if (dwgEl('m-pin-off')) dwgEl('m-pin-off').onclick = () => { pushUndoSnapshot('取下底圖'); delete d.pin; saveLibraryToStorage(); closeModal(); syncEditOverlays(); showToast(`已取下「${d.name}」的 3D 底圖（圖面還在清單裡）`); };
@@ -6144,7 +6152,7 @@ function splitRender() {
       return `<div class="sp-row" data-id="${s.id}"><button type="button" class="sp-sw" data-sp="pick" title="選取這個步驟全部的料" style="background:${SPLIT_COL[i % SPLIT_COL.length]}">${i + 1}</button><input type="text" value="${esc2(s.title)}" data-sp-title aria-label="步驟名稱"><span class="sp-n">${n} 件</span><button type="button" data-sp="up" title="往前移" ${up ? '' : 'disabled'}>↑</button><button type="button" data-sp="dn" title="往後移" ${dn ? '' : 'disabled'}>↓</button><button type="button" class="sp-in" data-sp="move" ${sel ? '' : 'disabled'} title="把選取的料移到這個步驟">移入</button></div>`; }).join('') +
     `<button type="button" class="sp-new" data-sp="new" ${sel ? '' : 'disabled'}>${sel ? `＋ 把選取的 ${sel} 件拆成新步驟` : '先選料，再拆成新步驟'}</button>`;
 }
-function splitMove(sid, label) { const item = getCurrentItem(); let n = 0; appState.selectedObjs.forEach(r => { const d = getObjectData(item, r); if (d && d.stepId !== sid) { d.stepId = sid; n++; } }); appState.selectedObjs = []; saveLibraryToStorage(); renderAll(false); splitRender(); showToast(n ? `已把 ${n} 件移到「${label}」` : '這些料本來就在這個步驟'); }
+function splitMove(sid, label) { const item = getCurrentItem(); let n = 0; const mvd = []; appState.selectedObjs.forEach(r => { const d = getObjectData(item, r); if (d && d.stepId !== sid) { d.stepId = sid; n++; mvd.push(r); } }); appState.selectedObjs = []; saveLibraryToStorage(); renderAll(false); splitRender(); showToast(n ? `已把 ${uSelSay(item, mvd)} 移到「${label}」` : '這些料本來就在這個步驟'); }
 splitPanel.addEventListener('click', (e) => {
   const b = e.target.closest('[data-sp]'); if (!b) return; const item = getCurrentItem(), row = b.closest('.sp-row'), sid = row?.dataset.id, i = item.assemblySteps.findIndex(s => s.id === sid), act = b.dataset.sp;
   if (act === 'close') return splitSet(false);
@@ -6991,7 +6999,7 @@ const SCRIPT_SPEC = `你要用「工項劇本 v1」格式描述一個木作工�
    "放":[{"件":"天地槽料","材料":"防腐角材","x":[0,1200],"y":[2365,2400],"z":[0,45]}],
    "釘":[{"在":[17.5,2365,22.5],"名稱":"頂槽釘","均分":{"軸":"x","次數":4,"範圍":[0,1200]}}]}]}`;
 function scrCopyText(item) {
-  return `${SCRIPT_SPEC}\n\n【目前工項】\n\`\`\`json\n${scrStringify(itemToScript(item))}\n\`\`\`\n\n${scriptCheckReport(item)}\n\n【我的要求】\n（請在這裡寫你要 AI 怎麼改，或要它做一個新的工項）`;
+  return `${SCRIPT_SPEC}\n\n【目前工項】\n\`\`\`json\n${scrStringify(itemToScript(item))}\n\`\`\`\n\n${scriptCheckReport(item)}\n\n${uEnvText(item)}【我的要求】\n（請在這裡寫你要 AI 怎麼改，或要它做一個新的工項）`;
 }
 const scrTA = 'width:100%;min-height:230px;resize:vertical;font:12px/1.5 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--border-strong);border-radius:10px;background:var(--bg-base);color:var(--text-primary);';
 // 同步複製（在使用者按鍵當下執行最可靠）；失敗再試非同步 API
@@ -7006,7 +7014,7 @@ function openAiCopy() {
   closeAllDropdowns(); const item = getCurrentItem(); if (!item) return;
   const text = scrCopyText(item);
   openModal({ title: '複製給 AI', confirmText: '複製', confirmClass: 'btn-primary',
-    bodyHtml: `<p style="margin:0 0 8px;color:var(--text-secondary);line-height:1.6;">下面包含：給 AI 的格式說明、目前工項（劇本格式）、檢查報告。複製後貼到 ChatGPT 或 Claude，在最後一段寫你要改什麼。</p><textarea id="m-ai-copy" readonly style="${scrTA}">${esc(text)}</textarea>`,
+    bodyHtml: `<p style="margin:0 0 8px;color:var(--text-secondary);line-height:1.6;">下面包含：給 AI 的格式說明、目前工項（劇本格式）、檢查報告${uEnvText(item) ? '、現場環境（參考）' : ''}。複製後貼到 ChatGPT 或 Claude，在最後一段寫你要改什麼。</p><textarea id="m-ai-copy" readonly style="${scrTA}">${esc(text)}</textarea>`,
     onConfirm: () => { const ta = document.getElementById('m-ai-copy'); scrCopyNow(text, ta).then(ok => { if (ok) { closeModal(); showToast('已複製，貼到 AI 對話框即可'); } else { ta.focus(); ta.select(); showToast('瀏覽器不讓自動複製；文字已全選，請按 Ctrl+C', 'warning'); } }); return false; } });
 }
 function scrPreviewHtml(res, cur) {
@@ -7503,6 +7511,7 @@ function frameBuild(o) {
     made.filter(p => !p.spOff && item.assemblyItems.includes(p)).forEach(p => { const a = bxOf(p), va = fbV(a), hit = ob.filter(q => { const b = OB2.get(q.instanceId); return fbI(a, b) > 0.2 * Math.min(va, fbV(b)); }); if (!hit.length) return; if (hit.some(q => axOf.get(q.instanceId) === nAx2)) same++; else cor++; });
     if (cor) say.push(`有 ${cor} 支料和旁邊的骨架重疊（牆腳或轉角），現場要截掉一邊。`); if (same) say.push(`有 ${same} 支料和同一面上的舊骨架重疊，現場要截掉一邊，或把其中一套移開。`); }
   if (gapMax > 450.05) say.push(`副骨淨距 ${Math.round(gapMax)}mm，超過 450mm，板中間沒有支撐會下垂。${st ? ((n, v) => n > 1 && v < P ? `建議「每片面材內再分」填 ${v}。` : '')(Math.ceil((P + gap) / 366.4 - 1e-6), r1((P + gap) / Math.ceil((P + gap) / 366.4 - 1e-6))) : '建議把模數改小，或填「每一格內再分」。'}`);
+  if (o.dup !== 'add') try { const _uo = uFbOver(item, made); if (_uo) say.push(_uo); } catch (err) { console.warn(err); }
   if (say.length) setTimeout(() => showToast(say.join(''), 'warning'), 2600);
   const twoTip = !spTwo && pl.two === undefined && !pl.at && Math.abs(nUp.y) < 0.3 && made.some(p => p.spOff && Math.abs(new THREE.Vector3(...p.spOff).normalize().dot(nUp)) > 0.7) ? '；如果兩面都要封板，按 Ctrl+Z 後把基準面改成「兩面」再產生' : '', dupSay = delN ? `；已取代舊的那套（刪掉 ${delN.w} 支料${delN.l ? `、${delN.l} 片板` : ''}${delN.h ? `、${delN.h} 組吊筋` : ''}）${delN.h ? '；新的主骨要吊的話，點主骨再按「加吊筋」' : ''}` : '';
   showToast((st ? `已依面材排好骨架：主料 ${rails.length} 支、${scols.length} 排面材，接縫都有角材支撐` : `已產生骨架：主料 ${rails.length} 支，橫撐依模數 ${mods.join('、')}mm 排好，已帶連動`) + more + twoTip + dupSay);
@@ -8045,8 +8054,8 @@ function longTake(raw, len) {
   appState.selectedObjs = r.all.map(d => ({ kind: 'wood', id: d.instanceId })); appState.assemblyTool = 'translate'; saveLibraryToStorage(); renderAll(false); showToast(spSay(r, len));
 }
 function longRetarget(part, raw, len) {
-  const item = getCurrentItem(); pushUndoSnapshot(`改長度為 ${len}mm`); const old = item.cutRequests.find(c => c.id === part.cutReqId); ruleDrop(item, [{ kind: 'wood', id: part.instanceId }]); item.assemblyItems = item.assemblyItems.filter(x => x !== part); if (old) old.qty = Math.max(cutPlaced(item, old.id), old.qty - 1); const r = partAdd(item, raw, len, part.pos, part.rot, { stepId: part.stepId }), keep = r.main[0], id = keep.instanceId; keep.instanceId = part.instanceId;
-  appState.selectedObjs = r.all.map(d => ({ kind: 'wood', id: d === keep ? part.instanceId : d.instanceId })); saveLibraryToStorage(); renderAll(false); showToast(spSay(r, len)); return !!id;
+  const item = getCurrentItem(); pushUndoSnapshot(`改長度為 ${len}mm`); const _ua = uAnc(item, part, len); const old = item.cutRequests.find(c => c.id === part.cutReqId); ruleDrop(item, [{ kind: 'wood', id: part.instanceId }]); item.assemblyItems = item.assemblyItems.filter(x => x !== part); if (old) old.qty = Math.max(cutPlaced(item, old.id), old.qty - 1); _ua.go(); const r = partAdd(item, raw, len, _ua.pos, part.rot, { stepId: part.stepId }), keep = r.main[0], id = keep.instanceId; keep.instanceId = part.instanceId;
+  appState.selectedObjs = r.all.map(d => ({ kind: 'wood', id: d === keep ? part.instanceId : d.instanceId })); saveLibraryToStorage(); renderAll(false); showToast(spSay(r, len) + (_ua.say ? `；${_ua.say}` : '')); return !!id;
 }
 
 /* 使用者自己備的數字被用量追過之前，先記下來；之後刪料最多減回這個數 */
@@ -8091,7 +8100,7 @@ function siteFit(item, x, where, quiet) {
   x.fit = where; return true;
 }
 function siteFitHtml(item, x) { const L = /樑|梁/.test(x.name || '') ? SF_BEAM : /柱/.test(x.name || '') ? SF_COL : null; return !L || !(item.site || []).some(w => w !== x && /牆/.test(w.name || '')) ? '' : `<div class="site-chips site-fit">${L.map(([k, n]) => `<button type="button" class="site-chip ${x.fit === k ? 'on' : ''}" data-site-fit="${esc(x.id)}|${k}">${n}</button>`).join('')}</div>`; }
-sitePanel.addEventListener('click', (e) => { const b = e.target.closest('[data-site-fit]'); if (!b) return; const [id, w] = b.dataset.siteFit.split('|'); let x; siteChanged('樑柱對齊牆面', (it) => { x = it.site.find(s => s.id === id); if (x) siteFit(it, x, w); }); if (x && SF_BEAM.some(k => k[0] === w)) showToast(`樑長 ${Math.round(Math.max(x.size[0], x.size[2]))}mm，和牆面淨寬一樣`); });
+sitePanel.addEventListener('click', (e) => { const b = e.target.closest('[data-site-fit]'); if (!b) return; const [id, w] = b.dataset.siteFit.split('|'); let x; siteChanged('樑柱對齊牆面', (it) => { x = it.site.find(s => s.id === id); if (x) siteFit(it, x, w); }); if (x && SF_BEAM.some(k => k[0] === w)) showToast(`樑長 ${Math.round(Math.max(x.size[0], x.size[2]))}mm，和牆面淨寬一樣`); else if (x && x.fit === w && SF_COL.some(k => k[0] === w)) showToast(`${String(x.name || '柱').trim()}已靠到${SF_COL.find(k => k[0] === w)[1]}`); });
 
 /* 106d. 放角材：一按就有一支跟著游標，先看位置；長度隨時打數字改。Shift＋點＝連續放 */
 var fgLast = null; const fgBar = document.createElement('div'); fgBar.id = 'fg-bar'; editCanvasWrap.appendChild(fgBar); ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel', 'contextmenu'].forEach(t => fgBar.addEventListener(t, (e) => e.stopPropagation()));
@@ -8767,11 +8776,11 @@ window.addEventListener('click', (e) => {
 splitRender = function () {
   const on = !!appState.splitMode && appState.viewMode === 'edit' && appState.editStep === 3; splitPanel.style.display = on ? 'flex' : 'none'; palette.querySelector('[data-pal="split"]')?.classList.toggle('toggled', on); if (!on) return;
   if (splitPanel.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-  const item = getCurrentItem(), all = splitAll(item), sel = appState.selectedObjs.length, steps = item.assemblySteps;
-  splitPanel.innerHTML = `<div class="sp-head"><b>拆步驟</b><button type="button" data-sp="close" aria-label="完成">完成</button></div><div class="sp-hint">${sel ? `已選 <b>${sel}</b> 件。選一個步驟移入，或拆成新步驟（會插在原本那一步後面）。` : '點料選取<i class="kb-only">（Shift＋點多選、Shift＋拖框選）</i><i class="touch-only">，可以連點多支，再點一次取消</i>。點步驟名稱左邊的色塊可選取該步驟全部的料。'}</div>` +
+  const item = getCurrentItem(), all = splitAll(item), sel = appState.selectedObjs.length, steps = item.assemblySteps, selS = uSelSay(item, appState.selectedObjs);
+  splitPanel.innerHTML = `<div class="sp-head"><b>拆步驟</b><button type="button" data-sp="close" aria-label="完成">完成</button></div><div class="sp-hint">${sel ? `已選 <b>${selS}</b>。選一個步驟移入，或拆成新步驟（會插在原本那一步後面）。` : '點料選取<i class="kb-only">（Shift＋點多選、Shift＋拖框選）</i><i class="touch-only">，可以連點多支，再點一次取消</i>。點步驟名稱左邊的色塊可選取該步驟全部的料。'}</div>` +
     steps.map((s, i) => { const n = all.filter(o => o.d.stepId === s.id).length, up = i > 0 && planSubMove(steps, i, i - 1).ok, dn = i < steps.length - 1 && planSubMove(steps, i, i + 1).ok;
       return `<div class="sp-row" data-id="${esc(s.id)}"><button type="button" class="sp-sw" data-sp="pick" title="選取這個步驟全部的料" style="background:${SPLIT_COL[i % SPLIT_COL.length]}">${i + 1}</button><input type="text" value="${esc(s.title)}" data-sp-title aria-label="步驟名稱"><span class="sp-n">${n} 件</span><button type="button" data-sp="up" title="往前移" ${up ? '' : 'disabled'}>↑</button><button type="button" data-sp="dn" title="往後移" ${dn ? '' : 'disabled'}>↓</button><button type="button" class="sp-in" data-sp="move" ${sel ? '' : 'disabled'} title="把選取的料移到這個步驟">移入</button></div>`; }).join('') +
-    `<button type="button" class="sp-new" data-sp="new" ${sel ? '' : 'disabled'}>${sel ? `＋ 把選取的 ${sel} 件拆成新步驟` : '先選料，再拆成新步驟'}</button>`;
+    `<button type="button" class="sp-new" data-sp="new" ${sel ? '' : 'disabled'}>${sel ? `＋ 把選取的 ${selS}拆成新步驟` : '先選料，再拆成新步驟'}</button>`;
 };
 
 /* C6 範例：改過的範例不移除；重置可以只補回缺少的 */
@@ -11915,6 +11924,123 @@ function tipFit(el, cx, cy) {
 { const _s = stTipShow; stTipShow = function (...a) { const r = _s.apply(this, a); try { if (st && st.stage === 'drag' && Number.isFinite(st.mx) && Number.isFinite(st.my)) tipFit(stTip, st.mx, st.my); } catch (err) { console.warn(err); } return r; }; }
 { const _w = wlShow; wlShow = function (e, ...a) { const r = _w.call(this, e, ...a); try { if (e && Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && wl && wl.c && !wl.c.bad) tipFit(wlTip, e.clientX, e.clientY); } catch (err) { console.warn(err); } return r; }; }
 /* ── 119T end ── */
+
+/* ── 119U：第十四輪實測的介面修正（改長度固定頂住的一端、順序畫筆換下一層、拆步驟件數、複製給 AI 附現場、圖面隱藏提示、柱對齊提示、骨架重疊提醒） ── */
+/* 2 改長度：哪一端頂住（現場物件或端面接著別的料，1mm 內）就固定那一端 */
+function uObbOf(kind, d) { return kind === 'wood' ? makeObb(d.pos, d.rot, d.length / 2, d.h / 2, d.w / 2) : makeObb(d.pos, d.rot, d.w / 2, d.h / 2, d.d / 2); }
+function uInObb(O, p, t) { const v = p.clone().sub(O.c); return [0, 1, 2].every(i => Math.abs(v.dot(O.ax[i])) <= O.h[i] + t); }
+/* 端面中心往外 1mm 的那一點落在誰裡面：現場物件（看得到的）、其他料、板 */
+function uEndHit(item, part, s, skip) {
+  const o = uObbOf('wood', part), u = o.ax[0], pr = o.c.clone().addScaledVector(u, s * (part.length / 2 + 1));
+  const site = (item.site || []).find(x => x && !x.hide && Array.isArray(x.pos) && Array.isArray(x.size) && [0, 1, 2].every(k => Math.abs(pr.getComponent(k) - x.pos[k]) <= x.size[k] / 2 + 0.05)) || null;
+  const parts = item.assemblyItems.filter(q => q !== part && !(skip && skip.has(q)) && uInObb(uObbOf('wood', q), pr, 0.05)), lays = item.extraLayers.filter(l => uInObb(uObbOf('layer', l), pr, 0.05));
+  return { s, u, site, parts, lays };
+}
+function uEndName(v) { const a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)], k = a.indexOf(Math.max(...a)); return k === 0 ? (v.x < 0 ? '左端' : '右端') : k === 1 ? (v.y < 0 ? '下端' : '上端') : (v.z < 0 ? '後端' : '前端'); }
+function uTouchSay(h) {
+  if (h.site) { const n = String(h.site.name || ''); return /牆/.test(n) ? '頂牆' : /樑|梁/.test(n) ? '頂樑' : /柱/.test(n) ? '頂柱' : /地板|地面/.test(n) ? '貼地' : /天花|樓板/.test(n) ? '頂天花' : `頂「${n.replace(/^房間・/, '') || '現場物件'}」`; }
+  const q = h.parts[0] || h.lays[0]; return `接著「${(q && q.name) || '料'}」`;
+}
+/* 會動的那一端接著的續接料（同一條中心線、端面相接），一路接下去；那一串另一頭頂到現場物件就不跟（回傳 null） */
+function uChain(item, part, M) {
+  const dir = M.u.clone().multiplyScalar(M.s), out = [], seen = new Set([part]); let h = M;
+  for (let g = 0; g < 60; g++) {
+    const q = h.parts.find(x => { if (seen.has(x) || x.spOff) return false; const a = uObbOf('wood', x).ax[0]; if (Math.abs(a.dot(dir)) < 0.999) return false; const v = new THREE.Vector3(x.pos[0] - part.pos[0], x.pos[1] - part.pos[1], x.pos[2] - part.pos[2]); v.addScaledVector(dir, -v.dot(dir)); return v.length() < 1; });
+    if (!q) break; seen.add(q); out.push(q); const a = uObbOf('wood', q).ax[0]; h = uEndHit(item, q, a.dot(dir) > 0 ? 1 : -1, seen); if (h.site) return null;
+  }
+  return out;
+}
+function uAnc(item, part, len) {
+  const L = Number(part.length), none = { pos: [...part.pos], say: '', go() {} }; if (!(Math.abs(L - len) > 0.01)) return none;
+  try {
+    const H = [-1, 1].map(s => uEndHit(item, part, s)), hs = H.map(h => !!h.site), hp = H.map(h => !!(h.site || h.parts.length || h.lays.length));
+    const fi = hs[0] !== hs[1] ? (hs[0] ? 0 : 1) : !hs[0] && hp[0] !== hp[1] ? (hp[0] ? 0 : 1) : -1; if (fi < 0) return none;
+    const F = H[fi], M = H[1 - fi], u = F.u, s = F.s, r10x = v => Math.round(v * 10) / 10, pos = part.pos.map((v, k) => r10x(v + u.getComponent(k) * s * (L - len) / 2)), dv = [0, 1, 2].map(k => u.getComponent(k) * s * (L - len));
+    const ch = M.parts.length ? uChain(item, part, M) : [], fol = ch || [], PO = uObbOf('wood', part);
+    const plates = fol.length ? item.assemblyItems.filter(q => q.spOff && !fol.includes(q) && q !== part && fol.some(f => obbOverlap(uObbOf('wood', q), uObbOf('wood', f), 1))) : [], all = fol.concat(plates);
+    const fx = all.length ? item.fasteners.filter(f => Array.isArray(f.pos) && !uInObb(PO, new THREE.Vector3(...f.pos), 0.5) && all.some(q => uInObb(uObbOf('wood', q), new THREE.Vector3(...f.pos), 1.5))) : [];
+    const say = `${uEndName(u.clone().multiplyScalar(s))}${uTouchSay(F)}不動` + (fol.length ? `，另一端接著的 ${fol.length} 支續接料${plates.length ? `和 ${plates.length} 支補強料` : ''}跟著移 ${Math.abs(r10x(L - len))}mm` : '');
+    return { pos, say, go() { all.forEach(q => { q.pos = q.pos.map((v, k) => r10x(v + dv[k])); }); fx.forEach(f => { f.pos = f.pos.map((v, k) => r10x(v + dv[k])); }); } };
+  } catch (err) { console.warn(err); return none; }
+}
+/* 3 順序畫筆：上一次點的位置、選到第幾層 */
+var uPc = null;
+/* 4 拆步驟：料、板、固定點分開數 */
+function uSelSay(item, refs) {
+  const n = { wood: 0, layer: 0, fastener: 0, other: 0 }; (refs || []).forEach(r => { if (!r) return; if (r.kind in n) n[r.kind]++; else n.other++; });
+  const pc = n.wood + n.layer + n.other, ps = [n.wood && `${n.wood} 支料`, n.layer && `${n.layer} 片板`, n.other && `${n.other} 個其他物件`].filter(Boolean), head = !pc ? '' : ps.length > 1 ? `${pc} 件（${ps.join('、')}）` : ps[0];
+  return head ? head + (n.fastener ? `＋${n.fastener} 個固定點` : '') : `${n.fastener} 個固定點`;
+}
+/* 5 複製給 AI：現場環境（參考），劇本格式不變 */
+function uEnvText(item) {
+  try {
+    const r1 = v => Math.round(Number(v) * 10) / 10, S = (item.site || []).filter(x => x && Array.isArray(x.pos) && Array.isArray(x.size)), D = Array.isArray(item.datums) ? item.datums : [], MK = Array.isArray(item.marks) ? item.marks : [], MR = (Array.isArray(item.modRules) ? item.modRules : []).filter(r => r && r.first && r.last);
+    if (!S.length && !D.length && !MK.length && !MR.length) return '';
+    const L = ['【現場環境（參考，不要寫進劇本）】', '這段只是讓你知道牆、樑、柱在哪；劇本格式沒有這些欄位，不要寫進 JSON。貼回來取代工項時，現場物件和基準面會自動沿用。座標和劇本相同：mm，Y 朝上（地面 y=0），X 向右，Z 向前。'];
+    let R = null; try { R = S.length ? roomBox(item) : null; } catch (err) { R = null; }
+    if (R) L.push(`房間淨尺寸：寬 ${r1(R.w)} × 深 ${r1(R.d)} × 高 ${r1(R.h)} mm（x ${r1(R.x0)}～${r1(R.x1)}，z ${r1(R.z0)}～${r1(R.z1)}，地面 y=${r1(R.y0)}）`);
+    if (S.length) { L.push(`現場物件 ${S.length} 個（中心 [x, y, z]、尺寸 [x, y, z]，mm）：`); S.slice(0, 80).forEach(x => L.push(`- ${String(x.name || '現場物件')}：中心 [${x.pos.map(r1).join(', ')}]，尺寸 [${x.size.map(r1).join(', ')}]${x.hide ? '（目前隱藏）' : ''}`)); if (S.length > 80) L.push(`- 另外 ${S.length - 80} 個省略`); }
+    if (D.length) L.push(`基準面 ${D.length} 個：${D.map(d => { let n = ''; try { n = dtName(item, d); } catch (err) { n = ''; } return `「${n || '基準面'}」`; }).join('、')}`);
+    if (MK.length) L.push(`墨線 ${MK.length} 條`);
+    if (MR.length) { const P = new Map(item.assemblyItems.map(p => [p.instanceId, p])), nm = id => (P.get(id) || {}).name || '料'; L.push(`模數連動規則 ${MR.length} 組（主料變長變短時，中間橫撐依模數自動增減；劇本沒有對應欄位，取代工項後要重新設定）：`);
+      MR.slice(0, 40).forEach(r => L.push(`- 頭「${nm(r.first)}」、尾「${nm(r.last)}」：${r.sheetOnly ? '依面材排板' : r.blockOnly ? '面材接縫補料' : `每 ${r1(r.module)}mm 一支${r.sub ? '（格內再分）' : ''}${r.grid && Number.isFinite(Number(r.grid.P)) ? `（面材一格 ${r1(r.grid.P)}mm）` : ''}，中間現有 ${(r.mids || []).length} 支`}；跟著 ${(r.rails || []).length} 支主料`)); if (MR.length > 40) L.push(`- 另外 ${MR.length - 40} 組省略`); }
+    return L.join('\n') + '\n\n';
+  } catch (err) { console.warn(err); return ''; }
+}
+/* 9 骨架產生後：新料和同一步驟已有的料重疊（體積超過 1mm³） */
+function uFbOver(item, made) {
+  const M = new Set(made), nw = made.filter(p => item.assemblyItems.includes(p)); if (!nw.length) return '';
+  const old = item.assemblyItems.filter(q => !M.has(q)), hit = [];
+  nw.forEach(p => { const a = objExtent(item, { kind: 'wood', id: p.instanceId }); if (!a) return; const A = uObbOf('wood', p);
+    old.forEach(q => { if (q.stepId !== p.stepId || hit.includes(q)) return; const b = objExtent(item, { kind: 'wood', id: q.instanceId }); if (!b) return; const v = [0, 1, 2].reduce((t, k) => t * Math.max(0, Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k])), 1); if (v > 1 && obbOverlap(A, uObbOf('wood', q), -0.05)) hit.push(q); }); });
+  return hit.length ? `和「${hit[0].name || '料'}」${hit.length > 1 ? `等 ${hit.length} 支料` : ''}重疊，要移開嗎？可以按 Ctrl+Z 復原。` : '';
+}
+/* ── 119U end ── */
+/* ── 119V：拖已選取的料（移動把手）也能直接打距離 ── */
+var gzT = { on: false, typed: '', p0: null, ax: '', exact: false, mx: 0, my: 0, n0: 0, c0: null };
+{ const _ams = applyMagneticSnapping; applyMagneticSnapping = function (o) { if (gzT.exact) return; return _ams.apply(this, arguments); }; }
+{ const _w = wGizmo; if (typeof _w === 'function') wGizmo = function (o) { if (gzT.exact) return; return _w.apply(this, arguments); }; }
+function gzVec(dist) {
+  const o = transformControls.object; if (!o || !gzT.p0 || !Number.isFinite(dist)) return null;
+  const d = o.position.clone().sub(gzT.p0), a = [d.x, d.y, d.z]; let ok = [0, 1, 2];
+  if (!gzT.ax || gzT.ax === 'XYZ') { const dir = editCamera.getWorldDirection(new THREE.Vector3()), lk = editCamera.isOrthographicCamera && Math.abs(dir.y) < 0.3 ? (Math.abs(dir.x) > Math.abs(dir.z) ? 0 : 2) : 1; ok = ok.filter(i => i !== lk); }
+  let k = -1; ok.forEach(i => { if (Math.abs(a[i]) > 0.5 && (k < 0 || Math.abs(a[i]) > Math.abs(a[k]))) k = i; });
+  if (k < 0) return null; const v = [0, 0, 0]; v[k] = Math.sign(a[k]) * dist; return v;
+}
+function gzPos() { const wr = editCanvasWrap.getBoundingClientRect(); dragTip.style.left = `${Math.max(4, Math.min(wr.width - 190, gzT.mx - wr.left + 16))}px`; dragTip.style.top = `${Math.max(4, gzT.my - wr.top + 18)}px`; }
+function gzTip() {
+  if (!gzT.typed) { dragTip.classList.remove('show'); return; }
+  const v = gzVec(Number(gzT.typed) || 0);
+  dragTip.textContent = `輸入：${gzT.typed} mm${v ? ' · ' + bdDirName(v) : ' · 先往要移的方向拖一點'}　按 Enter 確定`; gzPos(); dragTip.classList.add('show');
+}
+function gzGo() {
+  const o = transformControls.object, n = Number(gzT.typed); gzT.typed = ''; if (!o || !gzT.on || !transformControls.dragging) return;
+  if (!(n > 0) || n > 30000) { gzTip(); showToast('距離請打大於 0 的數字', 'warning'); return; }
+  const v = gzVec(n); if (!v) { gzTip(); showToast('先往要移的方向拖一點，再打距離', 'warning'); return; }
+  const n0 = gzT.n0, c0 = gzT.c0, p0 = gzT.p0.clone(), copy = !!(typeof gzCopy === 'object' && gzCopy && gzCopy.on);
+  gzT.exact = true; try { o.position.set(p0.x + v[0], p0.y + v[1], p0.z + v[2]); transformControls.dispatchEvent({ type: 'objectChange' }); } finally { gzT.exact = false; }
+  dragTip.classList.remove('show');
+  if (typeof transformControls.pointerUp === 'function') transformControls.pointerUp({ button: 0 }); else transformControls.dragging = false;
+  if (copy || mrStuckN !== n0 || o.position.distanceTo(p0) < 0.5) return;
+  let w = ''; try { if (c0) w = clashSay(c0, siteClash(getCurrentItem())); } catch {}
+  if (w) showToast(`已${bdDirName(v)}移 ${n}mm；${w}`, 'warning'); else showToast(`已${bdDirName(v)}移 ${n}mm`);
+}
+transformControls.addEventListener('dragging-changed', (ev) => { const o = transformControls.object;
+  if (ev.value) { const ok = !!o && transformControls.mode === 'translate' && appState.viewMode === 'edit' && appState.editStep === 3;
+    gzT.on = ok; gzT.typed = ''; gzT.p0 = ok ? o.position.clone() : null; gzT.ax = transformControls.axis || ''; gzT.n0 = mrStuckN; gzT.c0 = null; if (ok) gzT.c0 = grpClash(getCurrentItem()); return; }
+  if (gzT.on && gzT.typed) dragTip.classList.remove('show'); gzT.on = false; gzT.typed = ''; });
+window.addEventListener('pointerdown', (e) => { gzT.mx = e.clientX; gzT.my = e.clientY; }, true);
+window.addEventListener('pointermove', (e) => { if (!gzT.on) return; gzT.mx = e.clientX; gzT.my = e.clientY; if (gzT.typed) gzTip(); }, true);
+window.addEventListener('pointerup', (e) => { if (gzT.on && gzT.typed && transformControls.dragging && e.button === 0) gzGo(); }, true);
+window.addEventListener('keydown', (e) => {
+  if (!gzT.on || !transformControls.dragging || e.ctrlKey || e.metaKey || e.altKey) return;
+  const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (/^[0-9.]$/.test(e.key)) { eat(); if (gzT.typed.length < 7) gzT.typed += e.key; return gzTip(); }
+  if (e.key === 'Backspace' || e.key === 'Delete') { eat(); if (gzT.typed) { gzT.typed = gzT.typed.slice(0, -1); gzTip(); } return; }
+  if (e.key === 'Enter') { eat(); if (gzT.typed) gzGo(); return; }
+  if (e.key === 'Escape' && gzT.typed) { eat(); gzT.typed = ''; gzTip(); }
+}, true);
+/* ── 119V end ── */
 </script>
 </body>
 </html>
