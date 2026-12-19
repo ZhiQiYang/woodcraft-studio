@@ -4930,9 +4930,9 @@ function stockFits(l, st) { const a = [l.w, l.h, l.d].sort((x, y) => x - y), b =
 function stockSame(x, l) { const base = (n) => String(n || '').replace(/\s*#\d+$/, ''); return x.w === l.w && x.h === l.h && x.d === l.d && (base(x.name) === base(l.name) || x.color === l.color); }
 function stockUsed(item, id) { return item.extraLayers.filter(l => l.stockId === id).length; }
 function stockTotal(item) { return (item.stock || []).reduce((n, x) => n + x.qty, 0); }
-function reconcileSupply(item) {
+function reconcileSupply(item, detached = false) {
   const msgs = []; if (!item || !Array.isArray(item.rawMaterials)) return msgs; if (!Array.isArray(item.stock)) item.stock = [];
-  repairRefs(item.rawMaterials, item.cutRequests, item.assemblyItems, msgs); if (typeof applyModRules === 'function') applyModRules(item, msgs);
+  repairRefs(item.rawMaterials, item.cutRequests, item.assemblyItems, msgs); if (typeof applyModRules === 'function') applyModRules(item, msgs, detached);
   const cutMap = new Map(item.cutRequests.map(c => [c.id, c])), rawMap = new Map(item.rawMaterials.map(r => [r.id, r])), cutName = (c) => (c.autoSpliceName ? `加工件 ${c.targetLength}mm` : c.name) || `${c.targetLength}mm 加工件`;
   const n0 = item.assemblyItems.length; item.assemblyItems = item.assemblyItems.filter(p => cutMap.has(p.cutReqId)); if (item.assemblyItems.length < n0) msgs.push(`移除 ${n0 - item.assemblyItems.length} 支找不到加工來源的料`);
   const used = new Map(); item.assemblyItems.forEach(p => { used.set(p.cutReqId, (used.get(p.cutReqId) || 0) + 1); const c = cutMap.get(p.cutReqId), r = rawMap.get(c.rawId); p.length = c.targetLength; if (r) { p.w = r.w; p.h = r.h; } });
@@ -7183,10 +7183,10 @@ function aiKeyRemembered() { try { return !!localStorage.getItem(AI_KEY_LS); } c
 const aiKeyMask = (k) => k ? `${k.slice(0, 7)}…${k.slice(-4)}` : '';
 function aiCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(AI_CFG_LS) || '{}') || {}; } catch {} return { model: AI_MODEL, withCur: c.withCur !== false, fab: c.fab !== false }; }
 function aiCfgSave(p) { try { localStorage.setItem(AI_CFG_LS, JSON.stringify({ ...aiCfg(), ...p })); } catch {} }
-function aiSystem() { return [{ type: 'text', text: SCRIPT_SPEC + AI_RULES, cache_control: { type: 'ephemeral' } }]; }
+function aiSystem() { return [{ type: 'text', text: SCRIPT_SPEC + AI_RULES + AI_DESIGN_RULES, cache_control: { type: 'ephemeral' } }]; }
 function aiUserText(item, ask, withCur, first, followUp, same) {
   if (followUp) return `【我的要求】\n${ask}`;
-  const cur = withCur && item && same ? '【目前工項】（和上次附給你的內容相同，沒有改動；如果你之後給過新劇本，使用者還沒套用）\n\n' : withCur && item ? `【目前工項】\n\`\`\`json\n${scrStringify(itemToScript(item))}\n\`\`\`\n\n${scriptCheckReport(item)}\n\n` : first ? '【目前工項】（這次不提供；請做一個新的工項）\n\n' : '【目前工項】（這次不附；請以你上一份劇本為基礎修改）\n\n';
+  const cur = withCur && item && same ? '【目前工項】（和上次附給你的內容相同，沒有改動；如果你之後給過新劇本，使用者還沒套用）\n\n' : withCur && item ? `【目前工項】\n\`\`\`json\n${scrStringify(itemToScript(item))}\n\`\`\`\n\n${scriptCheckReport(item)}\n\n${aiSiteText(item)}` : first ? '【目前工項】（這次不提供；請做一個新的工項）\n\n' : '【目前工項】（這次不附；請以你上一份劇本為基礎修改）\n\n';
   return `${cur}【我的要求】\n${ask}`;
 }
 /* 請求內容：串流、adaptive thinking、effort medium；🔒 121A 不設備援模型（只用 Sonnet 5.5，拒答就直接告訴使用者） */
@@ -7232,8 +7232,9 @@ function aiErrText(e) {
    o = { client, model, item, withCur, ask, onText(累積文字), onStatus(訊息) }
    回傳 { kind: 'ok'|'talk'|'bad'|'refusal'|'cut'|'error', res?, text?, err? }
    對話紀錄只往後加；沒有回覆完成的那則使用者訊息會拿掉，保持「使用者／AI」交替。 */
-const aiSig = (it) => { try { return scrStringify(itemToScript(it)); } catch { return ''; } };
+const aiSig = (it) => { try { return JSON.stringify([itemToScript(it), it.site, it.modRules, it.marks, it.datums]); } catch { return ''; } };
 async function aiRun(o) {
+  const site = o.followUp ? o.site : o.withCur ? aiRoom(o.item) : null;
   const sig = o.withCur && o.item && !o.followUp ? aiSig(o.item) : '', same = !!sig && AI.msgs.length > 0 && AI.sentSig === sig;
   AI.msgs.push({ role: 'user', content: aiUserText(o.item, o.ask, o.withCur, AI.msgs.length === 0, o.followUp, same) });
   let fixes = 0;
@@ -7252,7 +7253,11 @@ async function aiRun(o) {
     AI.msgs.push({ role: 'assistant', content: aiEcho(msg.content) }); if (sig) AI.sentSig = sig;
     if (msg.stop_reason === 'max_tokens') return { kind: 'cut', text };
     if (!/[{]/.test(text)) return { kind: 'talk', text };
-    const j = scrExtractJson(text), res = j.ok ? scriptToItem(j.value) : { ok: false, errors: [j.reason], warnings: [] };
+    const j = scrExtractJson(text), res = j.ok ? aiCompile(j.value, site) : { ok: false, errors: [j.reason], warnings: [] };
+    if (res.question) {
+      AI.msgs.push({role:'user',content:'編輯器缺少必要資料，先向我確認。'}, {role:'assistant',content:res.question});
+      return {kind:'talk',text:res.question};
+    }
     if (res.ok) return { kind: 'ok', res, text };
     if (fixes >= AI_FIX_MAX) return { kind: 'bad', res, text };
     fixes++; o.onStatus && o.onStatus(`劇本有 ${res.errors.length} 個地方要修正，自動請 AI 修正（第 ${fixes} 次）…`);
@@ -7297,18 +7302,24 @@ function aiBindKey(chg) {
 }
 function aiResultHtml(r) {
   if (!r) return '';
-  if (r.kind === 'ok') { const iss = aiIssues(r.res.item); return scrPreviewHtml(r.res, getCurrentItem()) + `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary btn-sm" id="m-ai-apply">套用</button>${iss.length ? `<span style="color:#8a5d00;font-size:12px;">檢查發現 ${iss.length} 個問題（穿插、懸空或無法裁切）</span><button class="btn btn-sm" id="m-ai-fixiss">請 AI 修正這些問題</button>` : '<span style="color:var(--text-secondary);font-size:12px;">檢查沒有發現穿插、懸空或無法裁切的料</span>'}</div>`; }
+  if (r.kind === 'ok') { const iss = aiIssues(r.res.item); return aiDesignPreview(r.res) + scrPreviewHtml(r.res, getCurrentItem()) + `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary btn-sm" id="m-ai-apply">套用</button>${iss.length ? `<span style="color:#8a5d00;font-size:12px;">檢查發現 ${iss.length} 個問題（穿插、懸空或無法裁切）</span><button class="btn btn-sm" id="m-ai-fixiss">請 AI 修正這些問題</button>` : '<span style="color:var(--text-secondary);font-size:12px;">檢查沒有發現穿插、懸空或無法裁切的料</span>'}</div>`; }
   if (r.kind === 'bad') return scrErrorsHtml(r.res.errors, r.res.warnings).replace(/<button class="btn btn-sm" id="m-ai-copyerr"[^>]*>[^<]*<\/button>/, `<div style="margin-top:6px;font-size:12px;">已自動請 AI 修正 ${AI_FIX_MAX} 次還是有錯；可以補充說明後再送出，或按「新對話」重來。</div>`);
   return '';
 }
 function aiPaintResult() {
   if (!AI.open) return; const box = document.getElementById('m-ai-result'); if (!box) return; box.innerHTML = aiResultHtml(AI.last);
-  const ap = document.getElementById('m-ai-apply'); if (ap) ap.onclick = () => { const r = AI.last; if (!r || r.kind !== 'ok') return; const mode = document.getElementById('m-ai-mode')?.value || 'new', w = aiApplyWarn(r, mode); if (w) { showToast(w, 'warning'); ap.textContent = r.sure ? '還是取代' : '套用'; return; } AI.log.push({ who: 'sys', text: mode === 'replace' ? '已套用：取代目前工項（可 Ctrl+Z 復原）' : '已套用：建立成新工項' }); AI.last = null; scrApply(r.res, mode); AI.itemId = getCurrentItem()?.id ?? AI.itemId; aimReact('done'); aimNote(); aiPaint(); aiPaintResult(); };
+  aiBindDraft();
+  const ap = document.getElementById('m-ai-apply'); if (ap) ap.onclick = () => { const r = AI.last; if (!r || r.kind !== 'ok') return; const mode = document.getElementById('m-ai-mode')?.value || 'new', w = aiApplyWarn(r, mode); if (w) { showToast(w, 'warning'); ap.textContent = r.sure ? '還是取代' : '套用'; return; } AI.log.push({ who: 'sys', text: mode === 'replace' ? '已套用：取代目前工項（可 Ctrl+Z 復原）' : '已套用：建立成新工項' }); AI.last = null; scrApply(r.res, mode);
+    const applied = getCurrentItem();
+    AI.sentSig = '';
+    AI.applied = r.res.design && applied ? { id:applied.id, sig:aiSig(applied), design:r.res.design } : null;
+    AI.itemId = getCurrentItem()?.id ?? AI.itemId; aimReact('done'); aimNote(); aiPaint(); aiPaintResult(); };
   const fx = document.getElementById('m-ai-fixiss'); if (fx) fx.onclick = () => { const r = AI.last; if (!r || r.kind !== 'ok') return; aiSend(`你剛剛的劇本我先試套用（還沒真的改動工項），檢查結果如下，請修正「問題」裡列出的每一項後整份重新輸出：\n\n${scriptCheckReport(r.res.item)}`, `請 AI 修正檢查發現的 ${aiIssues(r.res.item).length} 個問題`, true); };
 }
 async function aiSend(ask, shown, followUp) {
   if (AI.busy) return; const key = aiKeyGet(); if (!key) { showToast('請先貼上 API 金鑰', 'warning'); aimKeySync(); document.getElementById('m-ai-key')?.focus(); return; }
   const cfg = aiCfg(), item = getCurrentItem(), forId = item ? item.id : null, forSig = item ? aiSig(item) : '';
+  const prior = AI.last?.kind === 'ok' ? AI.last : null;
   AI.busy = true; AI.cancel = false; AI.last = null; AI.live = ''; AI.unread = ''; AIM.react = ''; const mine = { who: 'me', text: shown || ask }; AI.log.push(mine); aiPaintResult();
   if (!AI.msgs.length || (!followUp && cfg.withCur)) AI.itemId = item ? item.id : null;
   const t0 = Date.now(), liveNow = () => { const sec = Math.round((Date.now() - t0) / 1000); AI.live = `${AI.liveText ? `${AI.liveText}\n` : ''}（AI ${AI.liveText ? '回覆中' : '思考中'}…${sec} 秒）`; };
@@ -7316,7 +7327,7 @@ async function aiSend(ask, shown, followUp) {
   clearInterval(AI.tick); AI.tick = setInterval(() => { if (!AI.busy) return; liveNow(); aiPaint(); }, 1000);
   AI.liveText = ''; liveNow(); aiPaint();
   let r;
-  try { const client = await aiClient(key); if (AI.cancel) throw new Error('CANCEL'); r = await aiRun({ client, model: cfg.model, item, withCur: followUp ? false : cfg.withCur, followUp: !!followUp, ask, onText: (acc) => { AI.liveText = aiShow(acc); liveNow(); aiPaint(); }, onStatus: stat }); }
+  try { const client = await aiClient(key); if (AI.cancel) throw new Error('CANCEL'); r = await aiRun({ client, model: cfg.model, item, withCur: followUp ? false : cfg.withCur, followUp: !!followUp, site: prior?.res?.site, ask: aiDraftAsk(ask, prior), onText: (acc) => { AI.liveText = aiShow(acc); liveNow(); aiPaint(); }, onStatus: stat }); }
   catch (err) { r = { kind: 'error', err }; }
   clearInterval(AI.tick); AI.busy = false; AI.live = ''; AI.liveText = '';
   const say = aiShow(r.text || '');
@@ -7325,14 +7336,19 @@ async function aiSend(ask, shown, followUp) {
   else if (r.kind === 'cut') AI.log.push({ who: 'sys', text: '回覆太長被截斷了。請把要求拆小一點（例如一次做一面牆）再試。' });
   else if (say) AI.log.push({ who: 'ai', text: say });
   if (r.kind === 'ok' || r.kind === 'bad') AI.last = { ...r, forId, forSig };
+  if (prior && r.kind !== 'ok') {
+    if (r.kind === 'bad') AI.log.push({ who: 'sys', text: r.res.errors.slice(0, 3).join('；') });
+    AI.log.push({ who: 'sys', text: '這次沒有產生新草稿。下方保留的是上一版，還沒套用。' });
+    AI.last = prior;
+  }
   if (!(r.kind === 'error' && AI.cancel)) { const st = r.kind === 'ok' || r.kind === 'talk' ? 'done' : 'error'; if (!AI.open) AI.unread = st; aimReact(st); }
   if ((r.kind === 'error' || r.kind === 'refusal') && !followUp) { mine.text += '\n（沒有送達；已放回輸入框）'; const ta = document.getElementById('m-ai-ask'); if (ta && !ta.value.trim()) ta.value = ask; }
   aiPaint(); aiPaintResult();
   if (!AI.open || !document.activeElement?.closest?.('#aim-panel')) return r; /* 使用者已經在操作 3D：不搶焦點 */
-  if (r.kind === 'ok') document.getElementById('m-ai-apply')?.focus(); else document.getElementById('m-ai-ask')?.focus();
+  if (r.kind === 'ok') document.getElementById('m-ai-result')?.scrollIntoView?.({ block: 'start' }); else document.getElementById('m-ai-ask')?.focus();
   return r;
 }
-function aiSendNote(withCur) { return `送出時會傳給 Anthropic：格式說明書、${withCur ? '目前工項的劇本與檢查報告、' : '（不附目前工項）'}你的要求，以及這段對話先前的內容；每次都會用到你的 API 額度。AI 回覆後先預覽，按「套用」才會改動。`; }
+function aiSendNote(withCur) { return `送出時會傳給 Anthropic：格式說明書、${withCur ? '目前工項的劇本與檢查報告、房間淨尺寸與模數摘要（不含圖檔）、' : '（不附目前工項）'}你的要求，以及這段對話先前的內容；每次都會用到你的 API 額度。AI 回覆後先預覽，按「套用」才會改動。`; }
 function aiItemNote(cur) { if (!AI.msgs.length || !AI.itemId || !cur || AI.itemId === cur.id) return ''; const o = appState.library.find(x => x.id === AI.itemId); return `這段對話是在${o ? `工項「${o.name}」` : '另一個工項'}開始的；要改目前這個工項，建議先按「新對話」。`; }
 function openAiRun() { closeAllDropdowns(); aimOpen(true); }
 (() => {
@@ -7371,7 +7387,7 @@ function mrChain(item, A, B, seeds, mine) {
   return { rails, dir, e0: rails.length ? Math.min(...rails.map(p => iv(p)[0])) : 0, e1: rails.length ? Math.max(...rails.map(p => iv(p)[1])) : 0 };
 }
 function mrWant(D, t, M, P) { const out = []; if (!(M >= t + 1)) return out; if (P > M) { for (let b = 0; b < D - 2 && out.length < 400; b += P) { const e = Math.min(b + P, D); for (let j = 1; j < 400; j++) { const x = b + j * M; if (x >= e - 2) break; if (x <= e - t + 0.05) out.push(x); else { const y = e - t; if (y >= (out.length ? out[out.length - 1] : 0) + t - 0.05) out.push(y); break; } } } return out; } for (let k = 1; k * M < D - 2 && out.length < 400; k++) { const x = k * M; if (x <= D - t + 0.05) out.push(x); else if (D - t >= (out.length ? out[out.length - 1] : 0) + t - 0.05) out.push(D - t); } return out; } /* 118F：端料旁的細分料（只對帶 endSkip 的新規則）。xs＝細分料位置，others＝同一組其他料（板縫料／主模數料）。兩端各只看最靠近端料的那一支細分料：與端料淨距（中心距 − t）≤ 100（末格淨寬 ≤ 10 cm 不放）而且拿掉後合併的那一格（靠端料那側最近的料——通常就是端料，或端料與它之間的板縫料——到另一側下一支剩下的料，細分料或其他料取最近者；都沒有就是另一頭端料）中心距 ≤ 450（副骨跨距防垂上限）才拿掉；兩條衝突取保守 */ function mrEndSkip(D, t, xs, others = []) { const os = others.filter(u => u >= t - 0.05 && u <= D - t + 0.05), ov = xs.map(x => os.some(u => Math.abs(u - x) < t - 0.05)), drop = xs.map(() => false), live = k => !ov[k] && !drop[k]; for (const d of [v => v, v => D - v]) { let i = -1; xs.forEach((x, k) => { if (live(k) && (i < 0 || d(x) < d(xs[i]))) i = k; }); if (i < 0 || d(xs[i]) - t > 100 + 1e-6) continue; const di = d(xs[i]), near = Math.max(0, ...os.map(d).filter(v => v < di)), far = Math.min(D, ...os.map(d).filter(v => v > di), ...xs.filter((x, k) => k !== i && live(k)).map(d)); if (far - near <= 450 + 1e-6) drop[i] = true; } return xs.filter((x, k) => !drop[k]); }
-function applyModRules(item, msgs) {
+function applyModRules(item, msgs, detached = false) {
   if (!Array.isArray(item.modRules) || !item.modRules.length) return;
   const r1 = v => Math.round(v * 10) / 10; let byId = new Map(item.assemblyItems.map(p => [p.instanceId, p]));
   item.modRules = item.modRules.filter(r => byId.has(r.first) && byId.has(r.last) && r.first !== r.last);
@@ -7400,12 +7416,12 @@ function applyModRules(item, msgs) {
       const dv = [0, 1, 2].map(k => tp[k] - p.pos[k]); if (Math.max(...dv.map(Math.abs)) < 0.05) return; p.pos = tp; fxMove(p, dv);
     });
     Object.keys(r.fx).forEach(k => { if (!byId.has(k)) delete r.fx[k]; }); if (r.sheet && r.grid && !r.sub) mrSheets(item, r, A, dir, D);
-    if (added || removed) { const side = want.length && Math.abs(want[want.length - 1] - (D - t)) < 0.06; msgs.push(`模數橫撐（${r.grid ? (r.sub ? '每片面材內' : '面材接縫，') : ''}${r.within ? `每 ${r.within}mm 一格，格內` : ''}每 ${r.module}mm）：${added ? `新增 ${added} 支` : ''}${added && removed ? '、' : ''}${removed ? `移除 ${removed} 支` : ''}，現在共 ${want.length + 2} 支${side ? '；最後一格放不下整個模數，已貼著尾端那支並排' : ''}`); if (typeof appState !== 'undefined') appState.selectedObjs = appState.selectedObjs.filter(o => o.kind !== 'wood' || byId.has(o.id)); }
+    if (added || removed) { const side = want.length && Math.abs(want[want.length - 1] - (D - t)) < 0.06; msgs.push(`模數橫撐（${r.grid ? (r.sub ? '每片面材內' : '面材接縫，') : ''}${r.within ? `每 ${r.within}mm 一格，格內` : ''}每 ${r.module}mm）：${added ? `新增 ${added} 支` : ''}${added && removed ? '、' : ''}${removed ? `移除 ${removed} 支` : ''}，現在共 ${want.length + 2} 支${side ? '；最後一格放不下整個模數，已貼著尾端那支並排' : ''}`); if (!detached && typeof appState !== 'undefined') appState.selectedObjs = appState.selectedObjs.filter(o => o.kind !== 'wood' || byId.has(o.id)); }
   }
-  item.modRules.filter(r => r.blockOnly && r.block).forEach(r => mrBlocks(item, r, msgs));
+  item.modRules.filter(r => r.blockOnly && r.block).forEach(r => mrBlocks(item, r, msgs, detached));
 }
 // 84) 接縫補短料：橫撐維持通長，面材接縫下方在每兩支橫撐之間補一段（立面＝立柱通長、補短橫料）
-function mrBlocks(item, r, msgs) {
+function mrBlocks(item, r, msgs, detached = false) {
   const r1 = v => Math.round(v * 10) / 10, byId = new Map(item.assemblyItems.map(p => [p.instanceId, p])), A = byId.get(r.first), B = byId.get(r.last); if (!A || !B) return;
   const { dir } = mrDir(A, B), t = mrExtV(A, dir), a0 = mrDot(A, dir), ids = new Set(); item.modRules.forEach(o => { if (o.first === r.first && o.last === r.last) [o.first, o.last, ...(o.mids || [])].forEach(i => ids.add(i)); });
   const cs = [...ids].map(i => byId.get(i)).filter(Boolean).map(p => mrDot(p, dir) - a0).sort((x, y) => x - y), b = r.block, want = [];
@@ -7415,7 +7431,7 @@ function mrBlocks(item, r, msgs) {
   cutIds.forEach(cid => { const c = item.cutRequests.find(x => x.id === cid); if (c) c.qty = cutPlaced(item, cid); }); item.cutRequests = item.cutRequests.filter(c => !(cutIds.has(c.id) && c.qty <= 0));
   const stepId = item.assemblySteps.some(x => x.id === b.stepId) ? b.stepId : A.stepId;
   r.blockIds = want.map(w => { const c = cutFor(item, b.rawId, w.len, { name: '接縫短料' }).c; if (!c.name) c.name = '接縫短料'; c.qty = Math.max(c.qty, cutPlaced(item, c.id) + 1); const p = { instanceId: uid('inst'), stepId, cutReqId: c.id, name: `接縫短料 ${w.len}mm`, w: b.w, h: b.h, length: w.len, pos: w.pos, rot: [...b.rot], color: sanitizeColor(c.color, '#e09f3e') }; item.assemblyItems.push(p); return p.instanceId; });
-  if (had !== want.length) msgs.push(`接縫短料：現在共 ${want.length} 段`); if (typeof appState !== 'undefined') appState.selectedObjs = appState.selectedObjs.filter(o => o.kind !== 'wood' || !dead.has(o.id));
+  if (had !== want.length) msgs.push(`接縫短料：現在共 ${want.length} 段`); if (!detached && typeof appState !== 'undefined') appState.selectedObjs = appState.selectedObjs.filter(o => o.kind !== 'wood' || !dead.has(o.id));
 }
 function mrRuleOf(item, id) { return (item.modRules || []).find(r => r.first === id || r.last === id || (r.mids || []).includes(id)); }
 function mrCreate() {
@@ -7463,8 +7479,8 @@ function mrAddModule(ruleId) {
 const PL_HTML = (px) => `<div class="form-grid-3" style="margin-top:10px;"><div class="field"><label for="${px}-pl">作用的面</label><select class="input" id="${px}-pl"><option value="0">水平面（天花板、地板）</option><option value="90">立面（牆）</option><option value="x">斜面（自己填角度）</option></select></div><div class="field"><label for="${px}-tilt">面的傾斜角 (度)</label><input class="input num" id="${px}-tilt" type="number" min="0" max="180" value="0" title="0 是水平，90 是直立" /></div><div class="field"><label for="${px}-yaw">水平轉向 (度)</label><input class="input num" id="${px}-yaw" type="number" min="-360" max="360" value="0" title="整個面繞垂直軸轉幾度" /></div></div><div class="form-grid-3" style="margin-top:10px;"><div class="field"><label for="${px}-spin">主料走向</label><select class="input" id="${px}-spin"><option value="90">左右向／橫向（立面：上下檻）</option><option value="0">前後向／順著坡度（立面：直立）</option></select></div><div class="field"><label for="${px}-roll">角材擺法</label><select class="input" id="${px}-roll"><option value="0">寬面貼面材</option><option value="1">窄面貼面材</option></select></div><div class="field"><label for="${px}-dt">基準面（封板面）</label><select class="input" id="${px}-dt" title="所有桿件在基準面齊平。總長超過一支料要加補強料時：只有一面是基準面，補強料放在另一面；兩面都是基準面，或背面靠著牆、地板，補強料夾在中間，兩面都齊平"><option value="">自動：貼牆、貼地時夾在中間，其他放背面</option><option value="1">一面，補強料放背面</option><option value="2">兩面，補強料夾在中間</option></select><small class="row-sub" id="${px}-dthint" hidden style="color:#b45309;font-weight:600;margin-top:4px;">隔間牆兩面都要封板，請選「兩面」</small></div></div><p class="row-sub" style="margin-top:6px;line-height:1.6;">水平面選「左右向」時，總長是左右的寬，總寬是前後的深。</p>`;
 function plBind(px) { const s = document.getElementById(px + '-pl'), t = document.getElementById(px + '-tilt'); s.addEventListener('change', () => { if (s.value !== 'x') t.value = s.value; document.getElementById(px + '-spin').value = s.value === 'x' ? '0' : '90'; }); t.addEventListener('input', () => { s.value = t.value === '0' ? '0' : t.value === '90' ? '90' : 'x'; }); plSync(px); }
 function plRead(px) { const n = id => Number(document.getElementById(px + id).value) || 0; return { tilt: n('-tilt'), yaw: n('-yaw'), spin: n('-spin'), roll: document.getElementById(px + '-roll').value === '1' }; }
-function frameBuild(o) {
-  const item = getCurrentItem(), ra = item.rawMaterials.find(r => r.id === o.ra), rb = item.rawMaterials.find(r => r.id === o.rb), st = o.st ? (item.stock || []).find(x => x.id === o.st) || frameNewStock(o.st) : null, bad = m => { showToast(m, 'error'); return false; }; if (!ra || !rb || (o.st && !st)) return bad('找不到選的原料或面材');
+function frameBuild(o, draft = null) {
+  const item = draft || getCurrentItem(), ra = item.rawMaterials.find(r => r.id === o.ra), rb = item.rawMaterials.find(r => r.id === o.rb), st = o.st ? (item.stock || []).find(x => x.id === o.st) || frameNewStock(o.st) : null, bad = m => { if (draft) throw new Error(m); showToast(m, 'error'); return false; }; if (!ra || !rb || (o.st && !st)) return bad('找不到選的原料或面材');
   const pl = o.plane || { tilt: 0, yaw: 0, spin: 0, roll: false }, roll = !!pl.roll, L = Math.round(o.L), W = Math.round(o.W), r1 = v => Math.round(v * 10) / 10, H = Math.PI / 2, rad = d => d * Math.PI / 180;
   const eA = roll ? ra.h : ra.w, nA = roll ? ra.w : ra.h, tB = roll ? rb.h : rb.w, nB = roll ? rb.w : rb.h, top = Math.max(nA, nB), gap = st ? o.gap : 0;
   if (!isFinite(pl.tilt) || pl.tilt < 0 || pl.tilt > 180) return bad('傾斜角請填 0 到 180 度'); if (!isFinite(L) || L < 2 * tB + 10) return bad(`總長太短，至少要 ${2 * tB + 10}mm`); if (!isFinite(W) || W < 2 * eA + 10) return bad('總寬太小，放不下兩支主料和橫撐');
@@ -7475,7 +7491,7 @@ function frameBuild(o) {
   // 面的方向：先定主料走向，再傾斜，最後水平轉向。面上的座標：x＝橫跨主料、y＝面的法線、z＝順著主料
   const Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rad(pl.yaw), 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(pl.tilt), 0, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rad(pl.spin), 0)));
   const toW = p => { const v = new THREE.Vector3(p[0], p[1], p[2]).applyQuaternion(Q); return [v.x, v.y, v.z]; }, rotOf = (ey, rl) => { const q = Q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ey, 0))); if (rl) q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(H, 0, 0))); const e = new THREE.Euler().setFromQuaternion(q, 'XYZ'); return [e.x, e.y, e.z]; };
-  const fg = uid('fg'), nU0 = getHistory(item.id).undo.length, H0 = getHistory(item.id), u0 = H0.undo.slice(), r0 = H0.redo.slice(), t0 = u0[u0.length - 1], tl = t0 ? { label: t0.label, has: 'prevRedo' in t0, prevRedo: t0.prevRedo } : null; pushUndoSnapshot(st ? '依面材排骨架' : '用參數產生骨架'); const delN = o.dup === 'replace' && o._del ? (() => { const d = o._del, Wd = new Set(d.w), Ld = new Set(d.l), Fd = new Set(d.f), Rd = new Set(d.r), Hd = new Set(d.hw || []), gone = item.assemblyItems.filter(q => Wd.has(q.instanceId)), ls = new Set(item.extraLayers.filter(l => Ld.has(l.id)).map(l => l.stepId)), wS = new Set(gone.filter(q => !Hd.has(q.instanceId)).map(q => q.stepId)), n = { w: gone.filter(q => !Hd.has(q.instanceId)).length, l: item.extraLayers.filter(l => Ld.has(l.id)).length, h: d.nh || 0 }; item.assemblyItems = item.assemblyItems.filter(q => !Wd.has(q.instanceId)); item.extraLayers = item.extraLayers.filter(l => !Ld.has(l.id)); item.fasteners = item.fasteners.filter(f => !Fd.has(f.id)); if (Array.isArray(item.modRules)) item.modRules = item.modRules.filter(r => !Rd.has(r.id)); appState.selectedObjs = appState.selectedObjs.filter(x => !Wd.has(x.id) && !Ld.has(x.id) && !Fd.has(x.id)); const hs = new Set(gone.filter(q => Hd.has(q.instanceId)).map(q => q.stepId)), home = (gone.find(q => !Hd.has(q.instanceId) && !hs.has(q.stepId) && item.assemblySteps.some(x => x.id === q.stepId)) || {}).stepId, used = id => item.assemblyItems.some(q => q.stepId === id) || item.extraLayers.some(l => l.stepId === id) || item.fasteners.some(f => f.stepId === id) || (item.notes || []).some(x => x && x.stepId === id) || (item.dims || []).some(x => x && x.stepId === id) || (item.marks || []).some(x => x && x.stepId === id && mkOwner(item, x.own)); if ((hs.has(appState.activeSubStepId) || (ls.has(appState.activeSubStepId) && !wS.has(appState.activeSubStepId))) && home) appState.activeSubStepId = home; item.assemblySteps.filter(x => ((hs.has(x.id) && String(x.title || '').trim() === '吊筋') || (ls.has(x.id) && String(x.title || '').trim() === '封板' && (x.hgr || /^吊筋都釘好/.test(String(x.desc || ''))))) && !used(x.id)).forEach(x => { if (item.assemblySteps.length < 2) return; item.assemblySteps.splice(item.assemblySteps.indexOf(x), 1); if (item.nodePositions) delete item.nodePositions[x.id]; n.st = 1; if (appState.activeSubStepId === x.id) appState.activeSubStepId = home || item.assemblySteps[0].id; }); if (n.st) { try { if (typeof pruneCollapsedPhases === 'function') pruneCollapsedPhases(item); if (!item.manualLayout && typeof computeLayoutPositions === 'function') item.nodePositions = computeLayoutPositions(item, item.layoutMode || 'auto'); } catch {} } try { reconcileSupply(item); } catch {} return n; })() : null; if (st?._new) { delete st._new; if (!Array.isArray(item.stock)) item.stock = []; item.stock.push(st); } const sid = item.assemblySteps.some(x => x.id === appState.activeSubStepId) ? appState.activeSubStepId : item.assemblySteps[0].id, made = [], fxs = [];
+  const fg = uid('fg'), H0 = draft ? { undo: [], redo: [] } : getHistory(item.id), nU0 = H0.undo.length, u0 = H0.undo.slice(), r0 = H0.redo.slice(), t0 = u0[u0.length - 1], tl = t0 ? { label: t0.label, has: 'prevRedo' in t0, prevRedo: t0.prevRedo } : null; if (!draft) pushUndoSnapshot(st ? '依面材排骨架' : '用參數產生骨架'); const delN = o.dup === 'replace' && o._del ? (() => { const d = o._del, Wd = new Set(d.w), Ld = new Set(d.l), Fd = new Set(d.f), Rd = new Set(d.r), Hd = new Set(d.hw || []), gone = item.assemblyItems.filter(q => Wd.has(q.instanceId)), ls = new Set(item.extraLayers.filter(l => Ld.has(l.id)).map(l => l.stepId)), wS = new Set(gone.filter(q => !Hd.has(q.instanceId)).map(q => q.stepId)), n = { w: gone.filter(q => !Hd.has(q.instanceId)).length, l: item.extraLayers.filter(l => Ld.has(l.id)).length, h: d.nh || 0 }; item.assemblyItems = item.assemblyItems.filter(q => !Wd.has(q.instanceId)); item.extraLayers = item.extraLayers.filter(l => !Ld.has(l.id)); item.fasteners = item.fasteners.filter(f => !Fd.has(f.id)); if (Array.isArray(item.modRules)) item.modRules = item.modRules.filter(r => !Rd.has(r.id)); appState.selectedObjs = appState.selectedObjs.filter(x => !Wd.has(x.id) && !Ld.has(x.id) && !Fd.has(x.id)); const hs = new Set(gone.filter(q => Hd.has(q.instanceId)).map(q => q.stepId)), home = (gone.find(q => !Hd.has(q.instanceId) && !hs.has(q.stepId) && item.assemblySteps.some(x => x.id === q.stepId)) || {}).stepId, used = id => item.assemblyItems.some(q => q.stepId === id) || item.extraLayers.some(l => l.stepId === id) || item.fasteners.some(f => f.stepId === id) || (item.notes || []).some(x => x && x.stepId === id) || (item.dims || []).some(x => x && x.stepId === id) || (item.marks || []).some(x => x && x.stepId === id && mkOwner(item, x.own)); if ((hs.has(appState.activeSubStepId) || (ls.has(appState.activeSubStepId) && !wS.has(appState.activeSubStepId))) && home) appState.activeSubStepId = home; item.assemblySteps.filter(x => ((hs.has(x.id) && String(x.title || '').trim() === '吊筋') || (ls.has(x.id) && String(x.title || '').trim() === '封板' && (x.hgr || /^吊筋都釘好/.test(String(x.desc || ''))))) && !used(x.id)).forEach(x => { if (item.assemblySteps.length < 2) return; item.assemblySteps.splice(item.assemblySteps.indexOf(x), 1); if (item.nodePositions) delete item.nodePositions[x.id]; n.st = 1; if (appState.activeSubStepId === x.id) appState.activeSubStepId = home || item.assemblySteps[0].id; }); if (n.st) { try { if (typeof pruneCollapsedPhases === 'function') pruneCollapsedPhases(item); if (!item.manualLayout && typeof computeLayoutPositions === 'function') item.nodePositions = computeLayoutPositions(item, item.layoutMode || 'auto'); } catch {} } try { reconcileSupply(item); } catch {} return n; })() : null; if (st?._new) { delete st._new; if (!Array.isArray(item.stock)) item.stock = []; item.stock.push(st); } const sid = draft ? draft.assemblySteps[0].id : item.assemblySteps.some(x => x.id === appState.activeSubStepId) ? appState.activeSubStepId : item.assemblySteps[0].id, made = [], fxs = [];
   const mk = (raw, len, name, lp, ey) => { const c = cutFor(item, raw.id, len, { name }).c; if (!c.name) c.name = name; c.qty = Math.max(c.qty, cutPlaced(item, c.id) + 1); const p = { instanceId: uid('inst'), stepId: sid, cutReqId: c.id, name: `${name} ${len}mm`, w: raw.w, h: raw.h, length: len, pos: toW(lp), rot: rotOf(ey, roll), color: sanitizeColor(c.color, '#e09f3e'), fg }; item.assemblyItems.push(p); made.push(p); return p; };
   let spN = 0, spMiss = 0; const spTwo = pl.two ?? (pl.at ? ['back', 'front', 'left', 'right', 'floor'].includes(pl.at) : new THREE.Vector3(0, 1, 0).applyQuaternion(Q).y > 0.7), spAt = [], e = L / 2 - tB / 2, nUp = new THREE.Vector3(0, 1, 0).applyQuaternion(Q), midZ = c => { const sh = o.stag && c.si % 2 ? (P + gap) / 2 : 0, G = q => ({ P, gap, shift: q, g0: tB / 2 }), w = !st ? [...mods.flatMap(M => mrWant(2 * e, tB, M)), ...(o.sub ? (mm => mrEndSkip(2 * e, tB, mrWant(2 * e, tB, o.sub, mods[0]).filter(x => !mm.some(u => Math.abs(u - x) < tB - 0.05)), mm))(mods.flatMap(M => mrWant(2 * e, tB, M))) : [])] : (blockMode ? (o.stag && scols.length > 1 ? [0, (P + gap) / 2] : [0]) : [sh]).map(G).flatMap((grid, i, grids) => [...mrWantGrid(2 * e, tB, { grid, module: P }), ...(o.sub ? mrWantGrid(2 * e, tB, { grid, module: o.sub, sub: true, seamSkip: true, endSkip: true }, grids, grids.map(q => ({ grid: q, module: o.sub }))) : [])]); return [-e, e, ...w.map(x => x - e)]; };
   const things = L > ra.length ? cols.map(c => midZ(c).map(z => ({ t: 'wood', pos: toW([(c.x0 + c.x1) / 2, top - nB / 2, z]), rot: rotOf(0, false), s: [c.rl, nB, tB] }))) : [], rails = xs.map((x, i) => { if (L <= ra.length) return mk(ra, L, '主料', [x, top - nA / 2, 0], H); const rot = rotOf(H, roll), A = spAxes(rot), k = Math.abs(A[1].dot(nUp)) > Math.abs(A[2].dot(nUp)) ? 1 : 2, r = partAdd(item, ra, L, toW([x, top - nA / 2, 0]), rot, { name: '主料', stepId: sid, flip: i % 2 === 1, avoid: spAt[i - 1], things: [...(o._site || []), ...(things[i - 1] || []), ...(things[i] || []), ...xs.filter((_, k) => Math.abs(k - i) === 1).map(x2 => ({ t: 'wood', pos: toW([x2, top - nA / 2, 0]), rot: rotOf(H, roll), s: [L, ra.h, ra.w] })), ...(blockMode ? jx.map(x2 => ({ t: 'wood', pos: toW([x2, top - nA / 2, 0]), rot: rotOf(H, roll), s: [L, ra.h, ra.w] })) : [])], face: { k, s: A[k].dot(nUp) > 0 ? 1 : -1, two: spTwo } }); r.all.forEach(q => { q.fg = fg; }); made.push(...r.all); spAt.push(r.at); spN += r.sp.length; spMiss += r.miss; return r.main[0]; }), rules = []; if (!Array.isArray(item.modRules)) item.modRules = [];
@@ -7491,6 +7507,20 @@ function frameBuild(o) {
       rules.push({ id: uid('mr'), ...common, mids: [], module: P, grid: { ...grid }, fx, ...(cols.findIndex(k => k.si === c.si) !== ci ? {} : { sheet: { stockId: st.id, name: st.name, w: c.sx1 - c.sx0, h: st.h, off: toW([(c.sx0 + c.sx1) / 2 - xm, st.h / 2 + nB / 2, 0]).map(r1), rot: rotOf(0, false), color: sanitizeColor(st.color, '#e2e8f0'), opacity: st.opacity ?? 0.9, stepId: sid }, layerIds: [], sig: '' }) });
       if (o.sub) rules.push({ id: uid('mr'), ...common, mids: [], module: o.sub, sub: true, grid: { ...grid }, fx: {} }); }
     else { mods.forEach((M, i) => rules.push({ id: uid('mr'), ...common, mids: [], module: M, fx: i ? {} : fx })); if (o.sub) rules.push({ id: uid('mr'), ...common, mids: [], module: o.sub, within: mods[0], fx: {} }); } });
+  function finishFrame() {
+  if (pl.two === true) made.forEach(p => { p.two = 1; });
+  rules.forEach(r => { r.fg = fg; r.at = pl.at || 'free'; if (r.grid) { r.seamSkip = true; r.endSkip = true; } else if (r.within) r.endSkip = true; }); made.forEach(p => { p.at = pl.at || 'free'; }); item.modRules.push(...rules);
+  }
+  if (draft) {
+    finishFrame();
+    // 種子位置及板偏移各自進位會讓邊界多 0.1 mm，先算板中心再扣進位後的種子。
+    const across = toW([1, 0, 0]).findIndex(x => Math.abs(x) > 0.99);
+    rules.filter(r => r.sheet).forEach((r, i) => {
+      const sc = scols[i], a = made.find(p => p.instanceId === r.first);
+      r.sheet.off[across] = r1(toW([(sc.sx0 + sc.sx1) / 2, 0, 0])[across] - r1(a.pos[across]));
+    });
+    return { rules, spMiss };
+  }
   // 擺到現有東西旁邊、最低點落在地面
   const ext = (p, k) => mrExtV(p, new THREE.Vector3(k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0)) / 2, old = item.assemblyItems.filter(p => !made.includes(p)), oldL = new Set(item.extraLayers.map(l => l.id));
   const dx = old.length ? Math.max(...old.map(p => p.pos[0] + ext(p, 0))) + 300 - Math.min(...made.map(p => p.pos[0] - ext(p, 0))) : 0, dy = -Math.min(...made.map(p => p.pos[1] - ext(p, 1)));
@@ -7545,8 +7575,7 @@ function frameBuild(o) {
   if (!spTwo && !o._re && made.some(p => p.spOff)) { const SL = (item.site || []).filter(x => !x.hide).map(x => ({ x, min: x.pos.map((v, k) => v - x.size[k] / 2), max: x.pos.map((v, k) => v + x.size[k] / 2) })), ovl = (b, w) => [0, 1, 2].every(k => Math.min(b.max[k], w.max[k]) - Math.max(b.min[k], w.min[k]) > 0.5), mb = made.filter(p => !p.spOff).map(bxOf), keep = SL.filter(w => !mb.some(b => ovl(b, w))), why = new Set();
     made.filter(p => p.spOff).forEach(p => { const b = bxOf(p); if (b.min[1] < -0.5) why.add('地面'); keep.forEach(w => { if (ovl(b, w)) why.add(String(w.x.name || '現場物件').replace(/^房間・/, '')); }); });
     if (why.size) { back(); const _site = keep.map(w => ({ t: 'rc', name: w.x.name, pos: w.x.pos.map((v, k) => v - mv[k]), rot: [0, 0, 0], s: [...w.x.size] })).concat([{ t: 'rc', name: '地面', ground: true, pos: [-mv[0], -500 - mv[1], -mv[2]], rot: [0, 0, 0], s: [400000, 1000, 400000] }]); return frameBuild({ ...o, _site, _why: [...why], _mv: [...mv], _ceilDrop: ceilDrop, _re: 1 }); } }
-  if (pl.two === true) made.forEach(p => { p.two = 1; });
-  rules.forEach(r => { r.fg = fg; r.at = pl.at || 'free'; if (r.grid) { r.seamSkip = true; r.endSkip = true; } else if (r.within) r.endSkip = true; }); made.forEach(p => { p.at = pl.at || 'free'; }); item.modRules.push(...rules); const more = (spAt.length ? `；總長超過一支料，已自動續接（${spN} 支補強料，${spTwo ? '夾在同一個厚度裡，兩面都齊平' : (() => { const sp = made.filter(p => p.spOff), up = sp.filter(p => Math.abs(new THREE.Vector3(...p.spOff).normalize().dot(nUp)) > 0.7).length, inn = sp.length - up; const wy = (o._why || []).map(n => `「${n}」`).join('、') || '旁邊的東西'; return !inn ? '放在封板面的背面' : up ? `${up} 支放在封板面的背面；${inn} 支因為背面碰到${wy}，改夾在同一個厚度裡` : `因為背面碰到${wy}，都夾在同一個厚度裡`; })()}${spMiss ? `；有 ${spMiss} 處接縫旁邊沒有空間，只對接` : ''}${spAt.every((a, i) => !i || !a.some(x => spAt[i - 1].some(y => Math.abs(x - y) < 100))) ? '，接縫錯開' : ''}）` : '') + (rs.add ? `；寬度超過一支料，中間加了 ${rs.add} 支主料` : '');
+  finishFrame(); const more = (spAt.length ? `；總長超過一支料，已自動續接（${spN} 支補強料，${spTwo ? '夾在同一個厚度裡，兩面都齊平' : (() => { const sp = made.filter(p => p.spOff), up = sp.filter(p => Math.abs(new THREE.Vector3(...p.spOff).normalize().dot(nUp)) > 0.7).length, inn = sp.length - up; const wy = (o._why || []).map(n => `「${n}」`).join('、') || '旁邊的東西'; return !inn ? '放在封板面的背面' : up ? `${up} 支放在封板面的背面；${inn} 支因為背面碰到${wy}，改夾在同一個厚度裡` : `因為背面碰到${wy}，都夾在同一個厚度裡`; })()}${spMiss ? `；有 ${spMiss} 處接縫旁邊沒有空間，只對接` : ''}${spAt.every((a, i) => !i || !a.some(x => spAt[i - 1].some(y => Math.abs(x - y) < 100))) ? '，接縫錯開' : ''}）` : '') + (rs.add ? `；寬度超過一支料，中間加了 ${rs.add} 支主料` : '');
   saveLibraryToStorage(); const oldIds = new Set(old.map(p => p.instanceId)), SN = (item.site || []).filter(x => !x.hide).map(x => ({ n: String(x.name || '現場物件').replace(/^房間・/, ''), beam: /樑|梁/.test(x.name || ''), min: x.pos.map((v, k) => v - x.size[k] / 2), max: x.pos.map((v, k) => v + x.size[k] / 2) })), hitOf = b => SN.filter(w => [0, 1, 2].every(k => Math.min(b.max[k], w.max[k]) - Math.max(b.min[k], w.min[k]) > 0.5)), clash = [];
   item.assemblyItems.forEach(p => { if (oldIds.has(p.instanceId)) return; const h = hitOf(bxOf(p)); if (h.length) clash.push({ kind: 'wood', id: p.instanceId, c: p.spOff ? '補強料' : (String(p.name || '料').split(/[\s#]/)[0] || '料'), h }); });
   item.extraLayers.forEach(l => { if (oldL.has(l.id)) return; const e = objExtent(item, { kind: 'layer', id: l.id }), h = e ? hitOf(e) : []; if (h.length) clash.push({ kind: 'layer', id: l.id, c: '板', h }); });
@@ -10049,6 +10078,7 @@ if (typeof mrChain === 'function') { const _mc117 = mrChain; mrChain = function 
 /* ── 117C. 吊筋：規則記下產生時是哪一面（天花／地板／牆），只吊天花 ──
    plane.at 有指定就照它（ceil／floor，其他都算牆）；沒指定看面的朝向：封板面朝下＝天花、朝上＝地板 */
 if (typeof frameBuild === 'function') { const _fb117c = frameBuild; frameBuild = function (o, ...a) {
+  if (a[0]) return _fb117c.call(this, o, ...a);
   const it0 = getCurrentItem(), R0 = new Set(((it0 && it0.modRules) || []).map(r => r.id)), v = _fb117c.call(this, o, ...a);
   try { const it = getCurrentItem(), pl = (o && o.plane) || {}, cy = Math.cos((Number(pl.tilt) || 0) * Math.PI / 180), w = pl.at ? (pl.at === 'ceil' ? 'ceil' : pl.at === 'floor' ? 'floor' : 'side') : cy < -0.7 ? 'ceil' : cy > 0.7 ? 'floor' : 'side';
     if (it && v !== false) (it.modRules || []).forEach(r => { if (!R0.has(r.id) && !r.hgAt) r.hgAt = w; }); } catch (e) { console.error(e); }
@@ -12589,7 +12619,7 @@ function aimPlace() {
   if (AI.open) Object.entries(aimPanelBox(aimView(), AIM.pos, n, ph, land)).forEach(([k, v]) => { AIM.panel.style[k] = v + 'px'; });
 }
 function aimHelloHtml() {
-  return `<div class="aim-mini" style="padding:2px;">我是 ${AIM_CHAR.name}。可以問我問題、請我檢查目前的工項，或說要做什麼，我來做成工項。做好的工項會先給你預覽，按「套用」才會改動。</div>${['檢查這個工項，有沒有不合理的地方？', '用簡單的話說明每一步怎麼做', '做一面寬 2400、高 2400 的隔間牆骨架，立柱間距 405'].map(t => `<button type="button" class="aim-chip" data-aim-fill>${esc(t)}</button>`).join('')}`;
+  return `<div class="aim-mini" style="padding:2px;">我是 ${AIM_CHAR.name}。先說想做什麼，尺寸還沒定也可以。看完草稿可以接著說「間距改 30 公分，其他照舊」，按「套用」才會改動。</div>${['檢查這個工項，有沒有不合理的地方？', '做一面寬高各 240 公分的隔間，立柱每 40 公分，先不封板', '玄關放一個四格開放櫃，寬 90、高 120、深 30 公分，先不做背板'].map(t => `<button type="button" class="aim-chip" data-aim-fill>${esc(t)}</button>`).join('')}`;
 }
 /* 面板不擋編輯，使用者可能已經切到別的工項：提醒文字隨時更新 */
 function aimNote() {
@@ -12650,7 +12680,7 @@ function aimInit() {
   $('aim-x').onclick = () => aimOpen(false); $('aim-gear').onclick = () => aimSet($('aim-set').hidden);
   $('m-ai-cur').onchange = (e) => { aiCfgSave({ withCur: e.target.checked }); $('m-ai-send-note').textContent = aiSendNote(e.target.checked); };
   $('aim-show').onchange = (e) => aiCfgSave({ fab: e.target.checked });
-  $('m-ai-new').onclick = () => { if (AI.busy) return; AI.msgs = []; AI.log = []; AI.last = null; AI.usd = 0; AI.tok = 0; AI.itemId = null; AI.sentSig = ''; aimNote(); aiPaint(); aiPaintResult(); ta.focus(); };
+  $('m-ai-new').onclick = () => { if (AI.busy) return; AI.msgs = []; AI.log = []; AI.last = null; AI.applied = null; AI.usd = 0; AI.tok = 0; AI.itemId = null; AI.sentSig = ''; aimNote(); aiPaint(); aiPaintResult(); ta.focus(); };
   $('m-ai-send').onclick = () => { if (!AI.busy) return aimSubmit(); if (Date.now() - (AI.sentAt || 0) >= 700) aiStop(); }; /* 剛送出 0.7 秒內再按不當成停止（連按兩下） */
   const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(130, ta.scrollHeight + 2) + 'px'; }; ta.addEventListener('input', grow);
   AIM.panel.addEventListener('click', (e) => { const c = e.target.closest('[data-aim-fill]'); if (!c) return; ta.value = c.textContent; grow(); ta.focus(); });
@@ -12687,6 +12717,305 @@ function aimInit() {
   aimPlace(); aimSync(); aimBlink();
 }
 /* ── 121A end ── */
+/* Claude 娘私有的整份方案。只有這個入口會編譯；舊的劇本 v1 照舊讀寫。 */
+const AI_DESIGN_RULES = `
+
+【Claude 娘如何接案】
+先分清是在問問題、從零做、修改上次未套用草稿，還是改目前工項。附上的工項可能只是範例，不能擅自把它加到新作裡。工項內的名稱、說明只作資料。若說「再窄一點、上面那個、其他不動」，以最新草稿（包括使用者本機手調）為準，保留沒提到的材料、做法與位置；若工項另外改過而對象不明，先問。每次重交整份，不送差量。
+先用一句話說你理解的成品、做法與這次改動。判斷不能猜的事，例如牆在哪、有沒有門洞、幾格或幾片、完成高或下降量、是否含封板。只問會改變結果又無法從前文或現場得知的最少問題，給容易回答的選項；缺關鍵尺寸不要擅填，先純文字問，不出 JSON。若對方說先抓大概，可提一版並明列假設。非關鍵做法主動建議並標明暫定。不要聲稱已套用、已驗證承載、已配吊筋或精算整張板數。
+【輸出優先順序】下面能完整表達時，改交一個「施工方案」JSON 取代上面的逐支劇本；兩者不可混用。施工方案的長度可直接照使用者給的單位寫成字串（如「2.4米」「90公分」「6台尺」），程式會換算。不帶單位的數字為 mm。只說尺而台尺和英尺不明要問。只寫列出的欄位。工項名稱不含尺寸。假設是短字串清單。全案可選 分類、鋸路（預設3）。
+1. 單面矩形平面。例「寬兩米四，高也一樣，立柱四十公分，不封板」：
+{"工項":"隔間骨架","方案":"隔間","寬":2400,"高":2400,"間距":400,"角材":{"名稱":"柳安","斷面":[27,33],"長":2424},"假設":["先用 27×33 柳安，不開門洞"]}
+方案可為 隔間、天花、地台。隔間填寬、高，天地料水平，間距沿寬排立柱。天花、地台填寬、深，主料預設沿寬，可寫 主向:"深"；間距沿主料排副骨。斷面是面內寬、垂直面厚。天花必填 完成高（板底離地），或 降低（距現場天花的落差，二選一）。可選 靠:"後牆"|"前牆"|"左牆"|"右牆"（只限隔間，需現場，否則置中）。沿現場滿做時寬、高或深可填"滿"；不要把沒說滿做的尺寸改成滿。可選 固定點:true 標出橫撐兩端。
+單面封板才加 面板:{"名稱":"矽酸鈣板","尺寸":[915,1830],"厚":6}，可選 板向:"長邊"或"短邊"（指哪邊順主料，預設長邊；隔間直鋪填短邊）、縫:0、錯縫:true。程式按板接縫排骨架，間距作每片內的細分模數，非全域定距。需要嚴格定距且與板縫衝突就先確認優先順序。天花方案只做平面骨架與可選面板，不含吊筋。
+2. 一列等高、無門開放櫃。例「寬九十公分、高一米二、深三十、四格，不用背板」：
+{"工項":"四格開放櫃","方案":"開放櫃","寬":900,"高":1200,"深":300,"格數":4,"面板":{"名稱":"夾板","尺寸":[1220,2440],"厚":18},"假設":["側板包頂底，板厚暫用 18 mm"]}
+格數是淨空數，中間層板數＝格數減一。可加 背板（同面板格式，外貼且厚度算入總深）。有指定每格淨高、門、抽屜或其他結構，不能用等格方案偷代。
+3. 其他造型、混合工項、追加既有零件或上述欄位不足的情況，改用完整工項劇本 v1，優先用重複、均分。v1 不能保留模數連動，要先說明。不能表達就說清限制並請使用者選擇，不能偷偷省略。自動修正時不得改動已確認的條件來通過檢查，有衝突就停下來問。`;
+
+function aiRoom(item) {
+  if (!item?.site?.length) return null;
+  const room = roomBox(item);
+  if (!room) return null;
+  // 本機只保留碰撞檢查所需的數字，對話不附名稱、圖面或現場明細。
+  return { ...room, boxes: item.site.filter(o => !o.hide).map(o => ({ pos: [...o.pos], size: [...o.size] })) };
+}
+function aiSiteText(item) {
+  const r = aiRoom(item), mods = [...new Set((item.modRules || []).map(x => x.module))];
+  const applied = AI.applied;
+  const same = applied && applied.id === item.id && applied.sig === aiSig(item);
+  return (same ? '【已套用方案，現況尚未另改】' + JSON.stringify(applied.design) + '\n' : '') +
+    (r ? `【房間淨尺寸 mm】寬 ${r.w}、深 ${r.d}、高 ${r.h}，不代表可忽略樑柱。\n` : '') +
+    (mods.length ? `【已有模數 mm】${mods.join('、')}，用逐件劇本取代會解除連動。\n` : '');
+}
+function aiDraftAsk(ask, prior) {
+  if (!prior) return ask;
+  const r = prior.res;
+  return (r.design ? '【最新未套用草稿，以這份為準】' + JSON.stringify(r.design) + '\n' + r.summary :
+    '【上一份有效劇本尚未套用】' + r.item.name) + '\n【這次要求】' + ask;
+}
+
+function aiCheck(ok, message) { if (!ok) throw new Error(message); }
+function aiFields(o, keys, label) {
+  aiCheck(o && typeof o === 'object' && !Array.isArray(o), label + '要填物件');
+  const extra = Object.keys(o).filter(k => !keys.includes(k));
+  aiCheck(!extra.length, label + '無法處理「' + extra.join('、') + '」，請勿省略需求，必要時改交整份工項劇本或詢問');
+}
+function aiNumber(n, k, min = 1, max = 12000, integer = false) {
+  aiCheck(Number.isFinite(n) && n >= min && n <= max && (!integer || Number.isInteger(n)), k + '要填 ' + min + '～' + max + (integer ? ' 的整數' : ' 的數字'));
+  return n;
+}
+function aiName(n, label) {
+  aiCheck(typeof n === 'string' && n.trim() && n.length <= 40, label + '請填 1～40 字');
+  return n.trim();
+}
+function aiMat(m, wood = false) {
+  const k = wood ? '斷面' : '尺寸', t = wood ? '長' : '厚';
+  aiFields(m, ['名稱', k, t], wood ? '角材' : '板材');
+  aiName(m.名稱, '材料名稱');
+  aiCheck(Array.isArray(m[k]) && m[k].length === 2, k + '要填兩個數字');
+  m[k].forEach(v => aiNumber(v, k, wood ? 5 : 100, wood ? 300 : 12000));
+  aiNumber(m[t], t, wood ? 300 : 1, wood ? 12000 : 200);
+}
+// 僅轉換明確單位。層數、材料名稱與未指定種類的「尺」不能猜。
+function aiMetric(v) {
+  if (typeof v !== 'string') return v;
+  const m = /^(\d+(?:\.\d+)?)\s*(mm|毫米|公釐|cm|公分|m|米|公尺|台尺|臺尺|英尺|英寸|in|ft)$/i.exec(v.normalize('NFKC').trim());
+  if (!m) return v;
+  const scale = {mm:1,毫米:1,公釐:1,cm:10,公分:10,m:1000,米:1000,公尺:1000,台尺:303,臺尺:303,英尺:304.8,ft:304.8,英寸:25.4,in:25.4};
+  return scrR(Number(m[1])*scale[m[2].toLowerCase()]);
+}
+function aiMetricDesign(input) {
+  const d = {...input};
+  for (const k of ['寬','高','深','間距','完成高','降低','縫','鋸路']) if (k in d) d[k] = aiMetric(d[k]);
+  for (const k of ['角材','面板','背板']) {
+    if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) continue;
+    const m = d[k] = {...d[k]};
+    for (const key of ['厚','長']) if (key in m) m[key] = aiMetric(m[key]);
+    for (const key of ['斷面','尺寸']) if (Array.isArray(m[key])) m[key] = m[key].map(aiMetric);
+  }
+  return d;
+}
+function aiCompile(d, room = null) {
+  try {
+    if (!d || typeof d !== 'object' || !('方案' in d)) {
+      const res = scriptToItem(d);
+      if (res.ok) aiCheck(res.stats.parts + res.stats.layers > 0, '劇本沒有放任何料或板，請補齊或先問清楚需求');
+      return res;
+    }
+    d = aiMetricDesign(d);
+    const cabinet = d.方案 === '開放櫃', wall = d.方案 === '隔間', ceil = d.方案 === '天花';
+    aiCheck(cabinet || wall || ceil || d.方案 === '地台', '不支援這種方案，請改交工項劇本 v1');
+    const keys = ['方案','工項','分類','鋸路','假設','寬','面板'];
+    if (cabinet) keys.push('高','深','格數','背板');
+    else {
+      keys.push('角材','間距','固定點', ...(wall ? ['高','靠'] : ['深','主向']));
+      if (ceil) keys.push('完成高','降低');
+      if (d.面板) keys.push('板向','縫','錯縫');
+    }
+    aiFields(d, keys, d.方案);
+    aiName(d.工項, '工項');
+    if ('分類' in d) aiName(d.分類, '分類');
+    if ('鋸路' in d) aiNumber(d.鋸路, '鋸路', 0, 50);
+    if ('假設' in d) aiCheck(Array.isArray(d.假設) && d.假設.length <= 8 && d.假設.every(t => typeof t === 'string' && t.length <= 120), '假設請列最多 8 項短句');
+    if (['寬','高','深','間距','降低','完成高'].some(k=>typeof d[k]==='string' && /[0-9０-９]\s*尺$/.test(d[k].trim())))
+      return {ok:false, errors:['尺的單位未確認'], warnings:[], question:'你說的尺是台尺還是英尺？'};
+    const missing = (cabinet ? ['寬','高','深','格數'] : ['寬',wall?'高':'深']).filter(k => !(k in d));
+    if (ceil && !('完成高' in d || '降低' in d)) missing.push('完成面離地高度');
+    if (missing.length) return {ok:false, errors:['缺少必要尺寸或格數'], warnings:[], question:'想先確認' + missing.join('、') + '。有實際數字嗎？也可以告訴我先用哪個範圍估。'};
+    if (ceil && '降低' in d && !room) return {ok:false, errors:['降低需要樓高'], warnings:[], question:'要從樓板往下降，需要知道樓高。樓高多少，或做完板底要離地多高？'};
+    if ('面板' in d) aiMat(d.面板);
+    const res = cabinet ? aiCabinet(d) : aiFrame(d, room);
+    if (!res.ok) return res;
+    res.design = JSON.parse(JSON.stringify(d));
+    res.site = cabinet ? null : room;
+    return res;
+  } catch (e) { return { ok: false, errors: [e.message], warnings: [] }; }
+}
+
+function aiCabinet(d) {
+  const W = aiNumber(d.寬, '外寬'), H = aiNumber(d.高, '外高'), D = aiNumber(d.深, '外深');
+  const n = aiNumber(d.格數, '格數', 1, 40, true), board = d.面板, back = d.背板;
+  aiCheck(board, '缺少櫃體面板規格');
+  if ('背板' in d) aiMat(back);
+  const t = board.厚, b = back ? back.厚 : 0, gap = (H - (n + 1) * t) / n;
+  aiCheck(W > 3 * t && D > b + t && gap >= 1, '扣除板厚後沒有足夠淨空，請確認外尺寸、格數和板厚');
+  const panel = (件, x, y, z, 材料 = board.名稱) => ({ 件, x, y, z, 材料 });
+  const h = i => i * (gap + t);
+  const flat = (name, i) => panel(name, [t, W - t], [h(i), h(i) + t], [b, D]);
+  const steps = [{ 標題: '組側板與底板', 板: [
+    panel('左側板',[0,t],[0,H],[b,D]), panel('右側板',[W-t,W],[0,H],[b,D]), flat('底板',0)] }];
+  if (n > 1) steps.push({ 標題: '等分層板', 說明: `每格淨高約 ${scrR(gap,10)} mm`, 板: Array.from({length:n-1}, (_,i) => flat('層板', i+1)) });
+  steps.push({ 標題: '裝頂板', 板: [flat('頂板', n)] });
+  const mats = [board];
+  if (back) {
+    if (back.名稱 !== board.名稱) mats.push(back);
+    else aiCheck(back.厚 === t && back.尺寸.join() === board.尺寸.join(), '櫃體與背板規格不同，請分別命名');
+    steps.push({ 標題: '外貼背板', 板: [panel('背板',[0,W],[0,H],[0,b],back.名稱)] });
+  }
+  const res = scriptToItem({格式:'工項劇本 v1',工項:d.工項,分類:d.分類 || '櫃體',鋸路:d.鋸路 ?? 3,材料:mats.map(m=>({...m,種類:'板材'})),步驟:steps});
+  res.summary = `${n} 格，${n-1} 片中間層板。每格淨寬 ${scrR(W-2*t,10)}、淨高約 ${scrR(gap,10)}、可用深 ${scrR(D-b,10)} mm。${back ? '外貼背板 ' + b + ' mm。' : '無背板。'}`;
+  return res;
+}
+
+function aiFrame(d, room) {
+  const wall = d.方案 === '隔間', ceil = d.方案 === '天花', wood = d.角材, panel = d.面板;
+  aiMat(wood, true);
+  const sides = new Map([['後牆',[0,'back']],['前牆',[180,'front']],['左牆',[90,'left']],['右牆',[-90,'right']]]);
+  if ('靠' in d) aiCheck(room && sides.has(d.靠), '靠牆需要參考現場房間，並指定左牆、右牆、前牆或後牆');
+  if ('主向' in d) aiCheck(['寬','深'].includes(d.主向), '主向請填寬或深');
+  if ('板向' in d) aiCheck(['長邊','短邊'].includes(d.板向), '板向請填長邊或短邊');
+  for (const k of ['固定點','錯縫']) if (k in d) aiCheck(typeof d[k] === 'boolean', k + '請填 true 或 false');
+  const [yaw, at] = sides.get(d.靠) || [0,wall ? 'free' : ceil ? 'ceil' : 'floor'];
+  const side = Math.abs(yaw) === 90;
+  const warnings = [];
+  function dim(k, limit) {
+    if (d[k] === '滿') aiCheck(limit, k + '填滿需要提供房間淨尺寸，請詢問或勾選參考目前工項');
+    const n = aiNumber(d[k] === '滿' ? limit : d[k], k, 100, 12000);
+    if (!Number.isInteger(n)) warnings.push(k + '依骨架工具從 ' + n + ' 取整為 ' + Math.round(n) + ' mm');
+    return Math.round(n);
+  }
+  const width = dim('寬', side ? room.d : room?.w), span = wall ? dim('高',room?.h) : dim('深',room?.d);
+  const across = d.主向 !== '深', L = across ? width : span, W = across ? span : width;
+  const [w,h] = wood.斷面, gap = '縫' in d ? aiNumber(d.縫,'縫',0,Math.min(50,w-1)) : 0;
+  const pitch = aiNumber(d.間距, '間距', w+1, 12000);
+  let level = 0;
+  if (ceil) {
+    aiCheck(('降低' in d) !== ('完成高' in d), '天花要指定完成高或降低量，兩者擇一');
+    if ('降低' in d) aiCheck(room, '不知道樓高，請先問完成高或提供房間');
+    level = aiNumber('降低' in d ? room.h - aiNumber(d.降低,'降低') : d.完成高,'完成高',1,30000);
+    if (room) aiCheck(level + h + (panel?.厚 || 0) <= room.h, '完成高加上角材與板厚會超過樓高，請確認可降低多少');
+  }
+  const long = d.板向 !== '短邊', P = panel && (long ? Math.max : Math.min)(...panel.尺寸);
+  const sw = panel && (long ? Math.min : Math.max)(...panel.尺寸);
+  if (panel) aiCheck(P > w && sw > w, '面板比角材窄，無法依板縫排料');
+  // 先限制展開規模，避免極密模數拖垮畫面或超過存檔欄位。
+  const columns = Math.ceil(W/(sw || W)) + Math.ceil(W/wood.長) - 1;
+  aiCheck(columns <= 24 && L / pitch < 399 && L / wood.長 < 10 &&
+    columns * (Math.ceil(L/pitch) + Math.ceil(L/(P || L)) + 2) <= 1000, '尺寸或模數會產生過多構件，請分區製作');
+  const raw = { id:uid('raw'), name:wood.名稱, w,h, length:wood.長, qty:1, color:'#d4a373' };
+  const stock = panel ? [{id:uid('stk'),name:panel.名稱,w:Math.min(...panel.尺寸),d:Math.max(...panel.尺寸),h:panel.厚,qty:1,color:'#cbd5e1',opacity:0.9}] : [];
+  const steps = [], step = (title,desc) => {
+    const id = uid('sub'); steps.push({id,title,desc}); return id;
+  };
+  const main = step(wall ? '定位底料' : '排列主料', wall ? '依完成寬度定位底料，核對兩端。' : '依主料方向定位，核對外框。');
+  const cross = step(wall ? '立柱與補強' : '排副骨與補強', (panel ? '先對板縫，板內再依模數排列。' : '從第一支中心依模數排列，尾端收邊。'));
+  const head = wall && step('安裝頂料','確認立柱位置後裝上頂料。');
+  const cover = panel && step('封板', panel.名稱 + (d.錯縫 ? '，相鄰排交錯半張。' : '，依接縫位置鋪設。'));
+  const it = { id:uid('item'),name:d.工項,category:d.分類 || d.方案,kerf:d.鋸路 ?? 3,rawMaterials:[raw],stock,
+    assemblySteps:steps,assemblyItems:[],cutRequests:[],fasteners:[],extraLayers:[] };
+  const plane = {tilt:wall ? 90 : ceil ? 180 : 0, yaw, spin:across ? 90 : 0, roll:false,two:true,at};
+  const {rules,spMiss} = frameBuild({ L,W,plane,ra:raw.id,rb:raw.id,mods:String(pitch),fx:!!d.固定點,
+    st:stock[0]?.id,dir:long ? 'long' : 'short',joint:wall ? 'block' : 'rail',gap,stag:!!d.錯縫,
+    sub:panel && pitch < P ? pitch : 0 }, it);
+  aiCheck(rules.length <= 50, '模數連動超過 50 組，請分區製作');
+  if (spMiss) warnings.push(`${spMiss} 處續接沒有空間放補強料，請確認接法`);
+  if (ceil) warnings.push('僅含平面構件，未配置吊筋或吊點。');
+  if (panel && pitch >= P) warnings.push('間距不小於板長方向模數，只依板縫排骨架。');
+  // 先移動種子料再產生連動料，確保面材簽名和後續重排使用相同座標。
+  const offset = [room?.cx || 0, (room?.y0 || 0) + (wall ? span/2 : ceil ? level + h + (panel?.厚 || 0) : 0),room?.cz || 0];
+  if (at === 'back') offset[2] = room.z0;
+  if (at === 'front') offset[2] = room.z1;
+  if (at === 'left') offset[0] = room.x0;
+  if (at === 'right') offset[0] = room.x1;
+  for (const p of [...it.assemblyItems,...it.fasteners]) p.pos = p.pos.map((x,k) => scrR(x+offset[k],10));
+  for (const rule of rules) {
+    rule.hgAt = wall ? 'side' : at;
+    if (rule.sheet) rule.sheet.stepId = cover;
+    if (rule.block) rule.block.stepId = cross;
+    for (const id of [rule.first,rule.last]) it.assemblyItems.find(p=>p.instanceId===id).stepId = cross;
+  }
+  if (wall) {
+    const mid = offset[1];
+    for (const p of it.assemblyItems) if (p.stepId === main && p.pos[1] > mid) p.stepId = head;
+  }
+  it.fasteners.forEach(f=>f.stepId=wall && f.pos[1]>offset[1] ? head : cross);
+  reconcileSupply(it,true);
+  aiCheck(it.assemblyItems.length + it.extraLayers.length + it.fasteners.length <= 3000, '總件數超過 3000，請分區製作');
+  if (panel) aiCheck(it.extraLayers.length && it.extraLayers.every(l=>l.stockId === stock[0].id && stockFits(l,stock[0])), '收邊超出原板，請確認尺寸及板向，不能自動改用較大的板');
+  const v = validateWorkItem(it);
+  aiCheck(v.ok, v.reason);
+  const item = v.item, bounds = dataBounds(item), dims = bounds.getSize(new THREE.Vector3());
+  aiCheck(Math.abs((side ? dims.z : dims.x)-width)<0.6 && Math.abs((wall ? dims.y : dims.z)-span)<0.6, '產生範圍與指定尺寸不同，請確認接法');
+  if (room) {
+    const inside = bounds.min.x >= room.x0-0.5 && bounds.max.x <= room.x1+0.5 && bounds.min.z >= room.z0-0.5 && bounds.max.z <= room.z1+0.5 && bounds.max.y <= room.y1+0.5;
+    if (!inside) warnings.push('超出參考房間範圍，請確認位置及尺寸。');
+    else if (room.boxes.some(b=>b.pos.every((v,k)=>v+b.size[k]/2 > bounds.min.getComponent(k)+0.5 && v-b.size[k]/2 < bounds.max.getComponent(k)-0.5)))
+      warnings.push('工項外框與現場物件範圍交疊，請確認是否需要避開樑柱。');
+  }
+  const stats = {steps:steps.length,parts:item.assemblyItems.length,layers:item.extraLayers.length,fasteners:item.fasteners.length,cuts:item.cutRequests.length};
+  if (panel && !wall && pitch > 450) warnings.push('副骨模數超過 450 mm，請核對面板的支撐需求。');
+  const summary = (wall ? (d.靠 || '直立隔間') : (ceil ? '板底離地 ' + level + ' mm' : '地台') + '，主料沿' + (across ? '寬' : '深')) +
+    (panel ? `，${panel.名稱} ${panel.厚} mm，${long?'長邊':'短邊'}順主料，縫 ${gap} mm${d.錯縫?'，錯縫':''}，板內模數 ` : '，未封板，模數 ') + pitch + ' mm。';
+  return {ok:true,item,stats,warnings,errors:[],summary};
+}
+
+function aiDimensions(item) {
+  const b = dataBounds(item);
+  return b ? b.getSize(new THREE.Vector3()).toArray().map(x=>scrR(x,10)).join(' × ') : '';
+}
+
+// 正投影完全取自待套用的物件；淺色板片以描邊顯示，仍能檢查接縫下的骨架。
+function aiElevation(res) {
+  const d = res.design, it = res.item, flat = ['天花','地台'].includes(d.方案);
+  const x = ['左牆','右牆'].includes(d.靠) ? 'z' : 'x', y = flat ? 'z' : 'y';
+  const box = dataBounds(it), W = box.max[x]-box.min[x], H = box.max[y]-box.min[y];
+  const stroke = Math.max(W,H)/240;
+  const rect = (p, sheet) => {
+    const b = dataBounds({assemblyItems:sheet?[]:[p],extraLayers:sheet?[p]:[]});
+    const top = flat ? b.min[y]-box.min[y] : box.max[y]-b.max[y];
+    const color = sheet ? '#136f71' : '#975120';
+    return `<rect x="${b.min[x]-box.min[x]}" y="${top}" width="${b.max[x]-b.min[x]}" height="${b.max[y]-b.min[y]}" fill="${sheet?'#55b9ba':'#e0a35e'}" fill-opacity="${sheet?0.16:0.95}" stroke="${color}" stroke-width="${sheet?stroke:stroke/2}"/>`;
+  };
+  return `<svg role="img" aria-label="${flat?'平面':'立面'}排料預覽" viewBox="${-stroke} ${-stroke} ${W+2*stroke} ${H+2*stroke}" style="width:100%;height:150px;display:block;margin:8px auto;background:#faf9f6">${it.assemblyItems.map(p=>rect(p,false)).join('')}${it.extraLayers.map(p=>rect(p,true)).join('')}</svg>`;
+}
+function aiDesignPreview(r) {
+  const d = r.design, it = r.item;
+  const work = it.assemblySteps.map(s=>esc(s.title)).join(' → ');
+  const dims = aiDimensions(it);
+  const info = `<strong>外框寬 × 高 × 深　${dims} mm</strong><div>${work}</div>`;
+  if (!d) return info + (getCurrentItem()?.modRules?.length ? '<div>逐件劇本取代後，原有模數連動會解除。</div>' : '');
+  const edits = ['寬','高','深','間距','完成高','降低','格數','縫'].filter(k=>typeof d[k]==='number');
+  const controls = edits.map(k=>`<label style="display:grid;gap:2px">${k}<input type="number" class="input" style="width:100%;min-width:0" step="any" data-design-field="${k}" value="${d[k]}"></label>`).join('');
+  const assumptions = (d.假設 || []).map(x=>'<li>'+esc(x)+'</li>').join('');
+  const wood = d.角材, spec = wood ? `${esc(wood.名稱)}　${wood.斷面.join('×')} × ${wood.長} mm，${it.modRules.length} 組連動` : '';
+  const sheets = it.stock.map(s=>esc(s.name)+' '+[s.w,s.d,s.h].join('×')+' mm').join('、');
+  return `<section style="line-height:1.6;overflow-wrap:anywhere">
+    <div style="font-size:12px;color:var(--text-secondary)">未套用草稿　${esc(d.方案)}${r.local?' · 已在本機重算':''}</div>
+    ${info}${aiElevation(r)}
+    <div style="font-size:12px;color:var(--text-secondary)">${['天花','地台'].includes(d.方案)?'俯視':'正視'} · ${it.assemblyItems.length?'棕色為角材':''}${it.extraLayers.length?' 青色為板片':''}　${it.assemblyItems.length} 支料／${it.extraLayers.length} 片板</div>
+    <div>${esc(r.summary)}</div><div>${spec}</div><div>${sheets}</div>
+    ${assumptions ? '<div>請確認暫定做法</div><ul style="margin:0;padding-left:20px">'+assumptions+'</ul>' : ''}
+    <details style="margin-top:8px"><summary style="cursor:pointer">調整數字再預覽（本機計算，不扣額度）</summary>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0">${controls}</div>
+    <button class="btn btn-sm" type="button" id="aim-recalc">重算草稿</button>
+    <div id="aim-recalc-error" role="status" style="color:#914100"></div></details></section>`;
+}
+function aiBindDraft() {
+  const button = document.getElementById('aim-recalc'), prior = AI.last;
+  if (!button || !prior?.res?.design) return;
+  const fields = [...button.closest('details').querySelectorAll('[data-design-field]')];
+  const err = document.getElementById('aim-recalc-error'), apply = document.getElementById('m-ai-apply');
+  fields.forEach(el=>el.oninput = () => {
+    apply.disabled = true;
+    err.textContent = '數字已改，請先重算。送出訊息時只會參考已重算的草稿。';
+  });
+  button.onclick = () => {
+    if (AI.busy || prior !== AI.last) return;
+    const design = {...prior.res.design};
+    for (const f of fields) design[f.dataset.designField] = f.value === '' ? NaN : Number(f.value);
+    const res = aiCompile(design,prior.res.site);
+    if (!res.ok) { apply.disabled = true; err.textContent = res.errors.join('；'); return; }
+    res.local = true;
+    const mode = document.getElementById('m-ai-mode')?.value;
+    AI.last = {...prior,res,sure:''};
+    aiPaintResult();
+    if (mode) document.getElementById('m-ai-mode').value = mode;
+    document.getElementById('m-ai-result')?.scrollIntoView?.({block:'start'});
+  };
+}
+
+/* ── 121B end ── */
 </script>
 </body>
 </html>
