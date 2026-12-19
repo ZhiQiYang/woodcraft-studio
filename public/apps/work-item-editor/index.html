@@ -1143,6 +1143,13 @@ body.phone-ui #datum-panel .btn,body.phone-ui #datum-panel .dt-seg button,body.p
 #datum-panel .guide-top:has(> input[data-dt-o]),#datum-panel .guide-top:has(> input[data-dt-do]){flex-wrap:wrap}#datum-panel .guide-top > input[data-dt-o],#datum-panel .guide-top > input[data-dt-do]{flex:1 1 7.2em;min-width:7.2em}
 #edit-dims-hud.gd-under-badge{visibility:hidden!important}.snap-badge.gd-alt{background:#b45309;box-shadow:0 4px 14px -2px rgba(180,83,9,.5)}body.phone-ui #mode-chip{bottom:var(--mc-b,58px)!important}body.phone-ui:not(.tb-on):has(#datum-panel.dt-min[style*="flex"]):has(#guide-panel[style*="flex"]) #mode-chip[style*="flex"]:not([data-kind=select]){display:flex!important}body:not(.phone-ui) #guide-panel.gd-min:has(.gd-pkrow){max-width:min(520px,calc(100% - 28px))}body:not(.phone-ui) #guide-panel .gd-pkrow .gd-pk{flex:1 1 16em}body:not(.phone-ui) #guide-panel .gd-pk .row-sub{white-space:normal;overflow:visible}
 #split-panel .sp-n{white-space:nowrap}
+/* ── 120B ── */
+#obj-tip.tip-finger{font-size:15px;padding:8px 12px}
+@media (max-width:1000px){
+  #edit-pills.pl-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
+  #edit-pills.pl-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 32px);mask-image:linear-gradient(90deg,transparent,#000 32px)}
+  #edit-pills.pl-l.pl-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -2105,7 +2112,7 @@ transformControls.addEventListener('dragging-changed', (e) => {
     if (anchor && appState.selectedObjs.length > 1 && transformControls.mode === 'translate') {
       const item = getCurrentItem(); appState.selectedObjs.forEach(ref => { const m = editContentGroup.children.find(c => c.userData?.kind === ref.kind && c.userData?.id === ref.id); if (m && m !== anchor) multiDragFollowers.push({ mesh: m, data: getObjectData(item, ref), startPos: m.position.clone() }); });
     }
-  } else { clearSnapGuides(); dragAnchorStart = null; multiDragFollowers = []; saveLibraryToStorage(); document.getElementById('edit-dims-hud').textContent = formatBoundsText(editContentGroup); }
+  } else { clearSnapGuides(); dragAnchorStart = null; multiDragFollowers = []; saveLibraryToStorage(); document.getElementById('edit-dims-hud').textContent = formatBoundsText(editContentGroup, appState.editStep === 1 ? '原料區尺寸' : appState.editStep === 2 ? '加工展開尺寸' : '目前階段總尺寸'); }
 });
 transformControls.addEventListener('objectChange', () => {
   if (!appState.selectedObjs.length || !transformControls.object) return;
@@ -7753,10 +7760,10 @@ document.addEventListener('click', (e) => { const b = e.target.closest?.('#add-p
   const topOf = (h) => h.undo[h.undo.length - 1], _pu = pushUndoSnapshot, _st = showToast;
   pushUndoSnapshot = function (...a) { _pu(...a); const it = getCurrentItem(); if (it) mark = { t: performance.now(), id: it.id, n: topOf(getHistory(it.id)) }; };
   const live = () => !!mark && !!mark.n && getCurrentItem()?.id === mark.id && topOf(getHistory(mark.id)) === mark.n && JSON.stringify(getCurrentItem()) !== mark.n.data;
-  showToast = function (m, l) { _st(m, l); const on = touchUI && (!l || l === 'success') && !!mark && performance.now() - mark.t < 1200 && live(); b.hidden = !on; if (on) { clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 6000); } };
+  showToast = function (m, l) { _st(m, l); const on = touchUI && (!l || l === 'success') && !/^(已選取|已選這組|已框選|框內沒有可選取|這一步還沒有物件)/.test(String(m)) && !!mark && performance.now() - mark.t < 1200 && live(); b.hidden = !on; if (on) { clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 6000); } };
   b.addEventListener('click', (e) => { e.stopPropagation(); const ok = live(); mark = null; b.hidden = true; el.classList.remove('show'); if (ok) performUndo(); });
   let from = null; transformControls.addEventListener('dragging-changed', (ev) => { const o = transformControls.object; if (!byTouch()) return; if (ev.value) { from = o ? { p: o.position.clone(), r: [o.rotation.x, o.rotation.y, o.rotation.z], m: transformControls.mode } : null; return; }
-    if (!o || !from) return; const f = from, d = o.position.distanceTo(f.p), rot = [o.rotation.x, o.rotation.y, o.rotation.z].some((v, i) => Math.abs(v - f.r[i]) > 0.002); from = null; if (mark) mark.t = performance.now(); if (f.m === 'rotate' ? rot : d >= 0.5) showToast(f.m === 'rotate' ? '已旋轉' : `已移動 ${Math.round(d)} mm`); });
+    if (!o || !from) return; const f = from, d = o.position.distanceTo(f.p), rot = [o.rotation.x, o.rotation.y, o.rotation.z].some((v, i) => Math.abs(v - f.r[i]) > 0.002); from = null; if (mark) mark.t = performance.now(); if (f.m === 'rotate' ? rot : d >= 0.5) showToast(f.m === 'rotate' ? '已旋轉' : mvSay(o.position.clone().sub(f.p))); });
 }
 
 /* 底部調整列：複製、拉伸、貼牆 */
@@ -12361,6 +12368,73 @@ function gdGapRect(W, id) {
 }
 { const _av2 = gdAvoid; gdAvoid = function (W, sr) { const A = _av2.apply(this, arguments); try { if (gdUi.newId && !gdPhone()) { const r = gdGapRect(W, gdUi.newId); if (r) A.push(r); } } catch (err) { console.warn(err); } return A; }; }
 /* ── 120A end ── */
+/* ── 120B：Muse 第十九輪（手機：選取小卡和小條排開、手指拖把手的數字與提示、把手卡住、側欄、按鈕列捲動提示、多選小卡文字） ── */
+/* ---------- 1 手機：選取小卡（#right-inspector.peek）和參考線／基準面小條、模式膠囊上下排開（小卡不動，其他抬到它上方） ---------- */
+function ipPeekRect() { const ip = document.getElementById('right-inspector'); if (!ip || !ip.classList.contains('peek') || !ip.classList.contains('visible') || document.body.classList.contains('tb-on')) return null; const r = ip.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(ip).display !== 'none' ? r : null; }
+function ipGizmoRect() { /* 移動把手的觸控範圍（picker 的世界外框投影到螢幕）；拿不到就用物件中心 ±72px */
+  const tc = transformControls, o = tc.object; if (!o) return null; const W = editCanvasWrap.getBoundingClientRect(), P = (v) => { v.project(editCamera); return [W.left + (v.x + 1) / 2 * W.width, W.top + (1 - v.y) / 2 * W.height, v.z]; };
+  try { const gz = tc._gizmo || (tc.getHelper && tc.getHelper().children[0]) || tc.children?.[0], pk = gz?.picker?.[tc.mode]; if (pk) { gz.updateMatrixWorld?.(true); const B = new THREE.Box3().setFromObject(pk); if (!B.isEmpty()) { let l = 1e9, r = -1e9, t = 1e9, b = -1e9, ok = false; for (let i = 0; i < 8; i++) { const q = P(new THREE.Vector3(i & 1 ? B.max.x : B.min.x, i & 2 ? B.max.y : B.min.y, i & 4 ? B.max.z : B.min.z)); if (q[2] > 1) continue; ok = true; l = Math.min(l, q[0]); r = Math.max(r, q[0]); t = Math.min(t, q[1]); b = Math.max(b, q[1]); } if (ok && r - l < W.width * 0.9) return { l: l - 6, r: r + 6, t: t - 6, b: b + 6 }; } } } catch (err) { }
+  const v = new THREE.Vector3(); o.getWorldPosition(v); const q = P(v); if (q[2] > 1) return null; return { l: q[0] - 72, r: q[0] + 72, t: q[1] - 72, b: q[1] + 72 }; }
+function ipLand() { return document.body.classList.contains('land-ui'); }
+function ipLift(P, key) { /* 小條和選取小卡重疊 → 小條往上抬到小卡上方 6px */
+  if (!P || P.style.display !== 'flex') return false; const pk = ipPeekRect(); if (!pk) return false; const R = P.getBoundingClientRect();
+  if (!(R.width > 0) || R.right <= pk.left || R.left >= pk.right || R.bottom <= pk.top - 6 || R.top >= pk.bottom) return false;
+  const W = editCanvasWrap.getBoundingClientRect(), g = ipGizmoRect(), H = R.bottom - R.top, hit = (nb) => g && R.right > g.l && R.left < g.r && nb > g.t && nb - H < g.b;
+  let nb = pk.top - 6; if (hit(nb)) nb = ipLand() ? null : g.t - 6; /* 抬上去會蓋到移動把手（手指點把手會被小條吃掉）：直式 → 再抬到把手上方（下一行檢查放得下）；橫向畫布矮 → 不抬，維持原位 */
+  if (nb == null || nb - H < W.top + 96) return false;
+  const cur = parseFloat(P.style.getPropertyValue(key)) || parseFloat(getComputedStyle(P).bottom) || 0; P.style.setProperty(key, Math.round(cur + (R.bottom - nb)) + 'px'); return true; }
+{ const _p = dtPanelPlace; dtPanelPlace = function (...a) { const r = _p.apply(this, a); try { if (document.body.classList.contains('phone-ui') && datumPanel.classList.contains('dt-min')) ipLift(datumPanel, '--dt-b'); } catch (err) { console.warn(err); } return r; }; }
+{ const _p = gdPlace; gdPlace = function (...a) { const r = _p.apply(this, a); try { if ((gdPhone() || document.body.classList.contains('phone-ui')) && gdMinNow() && !(GP.on && GP.stage === 'dist')) { const C = document.getElementById('mode-chip'), mc = C && C.style.getPropertyValue('--mc-b'), up = ipLift(guidePanel, '--gd-b'); gdChipFit(); if ((up || (C && C.style.getPropertyValue('--mc-b') !== mc)) && typeof gdLabelCull === 'function') gdLabelCull(); /* 120A 的標籤避讓量的是抬高前的位置 → 抬了就重排一次標籤 */ } } catch (err) { console.warn(err); } return r; }; }
+{ const _c = gdChipFit; gdChipFit = function (...a) { const r = _c.apply(this, a); try { const C = document.getElementById('mode-chip'), pk = ipPeekRect(); if (r != null && C && pk) { const W = editCanvasWrap.getBoundingClientRect(), b = gdChipB(W.bottom, W.height, [pk]); if (b > r) { C.style.setProperty('--mc-b', b + 'px'); return b; } } } catch (err) { console.warn(err); } return r; }; }
+try { const ip = document.getElementById('right-inspector'), re = () => { gdPlaceSoon(); gdChipSoon(); try { if (DT.on) dtPanelFit(); } catch (err) { console.warn(err); } }; new MutationObserver(re).observe(ip, { attributes: true, attributeFilter: ['class', 'style'] }); new ResizeObserver(re).observe(ip); } catch (err) { console.warn(err); }
+/* ---------- 2 手指拖把手：數字不放在手指右下；放開提示寫方向和軸（+X 往右、+Y 往上、+Z 往前，和整組平移欄位一致） ---------- */
+function mvSay(v) {
+  const r = (n) => Math.round(n), ax = [['X', v.x, '往右', '往左'], ['Y', v.y, '往上', '往下'], ['Z', v.z, '往前', '往後']].filter(a => Math.abs(a[1]) >= 0.5);
+  if (!ax.length) return '已移動 0 mm';
+  if (ax.length === 1) { const [a, n, pz, ng] = ax[0]; return `已${n > 0 ? pz : ng}移 ${Math.abs(r(n))} mm（Δ${a} ${n > 0 ? '+' : ''}${r(n)}）`; }
+  return `已移動 ${ax.map(([a, n]) => `Δ${a} ${n > 0 ? '+' : ''}${r(n)}`).join('　')} mm`;
+}
+{ const _pt = placeTip; placeTip = function (e) { _pt(e); if (!e || e.pointerType !== 'touch' || !transformControls.dragging) return;
+    const wr = editCanvasWrap.getBoundingClientRect(), w = objTip.offsetWidth || 120, h = objTip.offsetHeight || 30; let l, t;
+    if (document.body.classList.contains('phone-ui') && !document.body.classList.contains('land-ui')) { l = 8; t = 10; } /* 直式手機：畫布左上（拖曳中按鈕列已淡掉） */
+    else { l = e.clientX - wr.left - w / 2; t = e.clientY - wr.top - h - 64; if (t < 4) { t = Math.max(4, e.clientY - wr.top - h / 2); l = e.clientX - wr.left - w - 56; if (l < 4) l = e.clientX - wr.left + 56; } } /* 其他觸控：手指上方，太靠上改放旁邊 */
+    objTip.style.left = `${Math.max(4, Math.min(wr.width - w - 4, l))}px`; objTip.style.top = `${t}px`; objTip.classList.add('tip-finger'); };
+  transformControls.addEventListener('dragging-changed', (ev) => { if (ev.value) return; objTip.classList.remove('tip-finger'); if (document.body.classList.contains('phone-ui')) { try { gdPlaceSoon(); if (DT.on) dtPanelFit(); } catch (err) { } } }); } /* 拖完把手位置變了 → 小條重擺（避把手） */
+/* ---------- 3a 拖把手被系統手勢取消（pointercancel）：照放開處理，不留在「拖曳中」 ---------- */
+function gzCancelDrag(e) {
+  const tc = transformControls; if (!tc || !tc.dragging) return false; const ev = { pointerId: e && e.pointerId, clientX: e ? e.clientX : 0, clientY: e ? e.clientY : 0, button: 0, pointerType: (e && e.pointerType) || 'touch' };
+  try { if (typeof tc._onPointerUp === 'function' && tc.enabled) tc._onPointerUp(ev); else tc.pointerUp(typeof tc._getPointer === 'function' ? tc._getPointer(ev) : { x: 0, y: 0, button: 0 }); } catch (err) { console.warn(err); }
+  if (tc.dragging) { let saw = false; const h = () => { saw = true; }; try { tc.addEventListener('dragging-changed', h); tc.dragging = false; tc.axis = null; if (!saw) tc.dispatchEvent({ type: 'dragging-changed', value: false }); tc.dispatchEvent({ type: 'mouseUp', mode: tc.mode }); } catch (err) { console.warn(err); } finally { tc.removeEventListener('dragging-changed', h); } } /* r160 的 dragging setter 自己會送 dragging-changed，別送兩次 */
+  return true;
+}
+try { editRenderer.domElement.addEventListener('pointercancel', gzCancelDrag); window.addEventListener('pointercancel', (e) => { if (e.target !== editRenderer.domElement) gzCancelDrag(e); }); } catch (err) { console.warn(err); }
+/* ---------- 4 手機側欄（蓋在畫布上的抽屜）：打開時屬性表退回小條；開著時點畫布＝只收側欄 ---------- */
+{ const sb = document.getElementById('sidebar'), open = () => !!sb && PHONE_MQ.matches && appState.viewMode === 'edit' && !sb.classList.contains('collapsed');
+  const _tt = touchTap; touchTap = function (e) { if (open() && !multiOn) { sb.classList.add('collapsed'); return; } return _tt.apply(this, arguments); }; /* 手指：最外層，工具點選、換一支都不跑 */
+  const _et = editTap; editTap = function (e) { if (open() && !multiOn && !(e && e.button > 0)) { sb.classList.add('collapsed'); return; } return _et.apply(this, arguments); };
+  if (sb) new MutationObserver(() => { if (open() && inspOpen) { inspOpen = false; renderRightInspector(); } }).observe(sb, { attributes: true, attributeFilter: ['class'] }); }
+/* ---------- 5 按鈕列溢出：兩端淡出提示；滑鼠滾輪、按住拖都能捲（拖過 6px 才算，放開不誤按）。多選小卡寫「整組調整」 ---------- */
+{ const pl = document.getElementById('edit-pills');
+  if (pl) {
+    const set = (c, v) => { if (pl.classList.contains(c) !== v) pl.classList.toggle(c, v); }; /* 狀態有變才動 class，免得一直觸發監看按鈕列的 MutationObserver */
+    const upd = () => { const m = pl.scrollWidth - pl.clientWidth, x = pl.scrollLeft; set('pl-l', m > 1 && x > 1); set('pl-r', m > 1 && x < m - 1); };
+    pl.addEventListener('scroll', upd, { passive: true }); try { new ResizeObserver(upd).observe(pl); } catch {}
+    try { new MutationObserver(upd).observe(pl, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] }); } catch {}
+    pl.addEventListener('wheel', (e) => { /* capture：最左兩顆自己擋了 wheel／pointerdown */ if (pl.scrollWidth <= pl.clientWidth + 1 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; pl.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false, capture: true });
+    pl.addEventListener('focusin', (e) => { try { e.target.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch {} });
+    let d = null, eat = false;
+    pl.addEventListener('pointerdown', (e) => { d = e.pointerType === 'mouse' && e.button === 0 && pl.scrollWidth > pl.clientWidth + 1 ? { x: e.clientX, s: pl.scrollLeft, mv: false } : null; }, true);
+    window.addEventListener('pointermove', (e) => { if (!d) return; if (!(e.buttons & 1)) { d = null; return; } const dx = e.clientX - d.x; if (!d.mv && Math.abs(dx) > 6) d.mv = true; if (d.mv) pl.scrollLeft = d.s - dx; });
+    const end = (e) => { eat = e.type === 'pointerup' && !!(d && d.mv); d = null; if (eat) setTimeout(() => { eat = false; }, 0); }; /* capture：按鈕列自己擋了 pointerup 冒泡 */
+    window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true);
+    pl.addEventListener('click', (e) => { if (eat) { e.stopPropagation(); e.preventDefault(); eat = false; } }, true);
+    upd();
+  }
+}
+{ const _r = renderRightInspector; renderRightInspector = function (...a) { const r = _r.apply(this, a);
+    try { const em = document.querySelector('#right-inspector .insp-peek .ip-main em'); if (em && !inspOpen && appState.selectedObjs.length > 1 && document.body.classList.contains('phone-ui')) em.textContent = '整組調整'; } catch (err) { console.warn(err); }
+    return r; }; }
+/* ── 120B end ── */
 </script>
 </body>
 </html>
