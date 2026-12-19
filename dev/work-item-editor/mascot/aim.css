@@ -1,5 +1,5 @@
 /* 121A 懸浮角色與 AI 對話面板 */
-.aim-fab{position:fixed;left:0;top:0;width:84px;height:84px;padding:0;border:0;background:none;border-radius:50%;cursor:grab;z-index:150;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.aim-fab{position:fixed;left:0;top:0;width:120px;height:120px;padding:0;border:0;background:none;border-radius:50% 50% 30% 30%;cursor:grab;z-index:150;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .aim-fab[hidden],#aim-panel[hidden],#aim-set[hidden]{display:none!important}
 .aim-fab *{pointer-events:none}
 .aim-fab:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -48,7 +48,10 @@
 .aim-chip{display:block;width:100%;text-align:left;margin-top:6px;padding:8px 11px;border:1px solid var(--border-strong);border-radius:11px;background:#fff;font:inherit;color:inherit;cursor:pointer}
 .aim-chip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .aim-chip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-body.phone-ui .aim-fab,body.land-ui .aim-fab{width:64px;height:64px}
+body.phone-ui .aim-fab,body.land-ui .aim-fab{width:64px;height:64px;border-radius:50%}
+body:not(.phone-ui,.land-ui) .aim-half,body:is(.phone-ui,.land-ui) .aim-full{display:none}
+.aim-full::before{display:none}
+body:not(.phone-ui,.land-ui) .aim-badge{right:4px;top:4px}
 body.touch-ui .aim-row textarea,body.phone-ui .aim-row textarea,body.land-ui .aim-row textarea,body.touch-ui #aim-set input[type=text]{font-size:16px}
 #aim-root.full .aim-fab,body.viewer-mode #aim-root,body.kb-open .aim-fab,body.phone-ui.sheet-on .aim-fab{display:none}
 @media print{#aim-root{display:none}}

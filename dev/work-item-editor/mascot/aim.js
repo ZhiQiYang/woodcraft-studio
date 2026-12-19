@@ -1,7 +1,9 @@
 /* ---------- 121A 🔒 懸浮角色 Claude 娘＋AI 對話面板（不擋 3D） ----------
    狀態圖：idle 待機、blink 眨眼、hover 滑鼠靠近、listen 面板開著、think 思考中、reply 回覆中、done 完成、error 出錯、drag 拖曳、rest 休息。
    位置記在 work_item_editor_aim_pos：記的是使用者放的位置；視窗縮小時先收進畫面，放大後會回到原位。 */
-const AIM_CHAR = { id: 'claude', name: 'Claude 娘', frames: __FRAMES__ };
+const AIM_CHAR = { id: 'claude', name: 'Claude 娘', frames: __FRAMES__,
+  full: __FULL__ }; /* 121C：frames＝半身（手機按鈕、面板頭像）；full＝全身（電腦按鈕） */
+const aimSize = (phone) => phone ? 64 : 120; /* 和 aim.css 的 .aim-fab 一致 */
 const AIM_POS_LS = 'work_item_editor_aim_pos', AIM_REST = 60000;
 const AIM = { root: null, fab: null, panel: null, pics: [], hover: false, drag: null, react: '', rt: 0, rest: false, restT: 0, want: null, pos: { x: 0, y: 0 }, skip: false, shown: '' };
 const aimStill = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
@@ -36,8 +38,8 @@ function aimReact(st, ms = 2400) {
 }
 /* 可用範圍：手機鍵盤跳出時，用還看得到的那一塊 */
 function aimView() { const v = window.visualViewport, z = v && v.scale < 1.05; return { w: innerWidth, h: z ? v.height : innerHeight, t: z ? v.offsetTop : 0, kb: !!z && innerHeight - v.height - v.offsetTop > 120 }; }
-/* 預設位置：電腦避開右下角的軸向圖示與尺寸列；手機（直放、橫放）放在軸向圖示上方 */
-function aimHome(w, h, n, phone) { return phone ? { x: w - n - 14, y: h - n - 112 } : { x: w - n - 208, y: h - n - 66 }; }
+/* 預設位置：電腦放在右下角軸向圖示的上方（工項庫展開、收合都不蓋到）；手機（直放、橫放）放在軸向圖示上方 */
+function aimHome(w, h, n, phone) { return phone ? { x: w - n - 14, y: h - n - 112 } : { x: w - n - 208, y: h - n - 196 }; }
 function aimFit(p, w, h, n) { const m = 6; return { x: Math.max(m, Math.min(w - n - m, p.x)), y: Math.max(m, Math.min(h - n - m, p.y)) }; }
 function aimPanelBox(v, pos, n, phone, land) {
   const g = 8; let w, h, x, y;
@@ -45,12 +47,12 @@ function aimPanelBox(v, pos, n, phone, land) {
   else if (phone) { w = v.w - 2 * g; h = v.kb ? v.h - 2 * g : Math.min(v.h - 2 * g, Math.max(360, Math.round(v.h * 0.72))); x = g; y = v.h - h - g; }
   else {
     w = Math.min(390, v.w - 2 * g); h = Math.min(580, v.h - 2 * g); x = pos.x - w - 12; if (x < g) x = pos.x + n + 12;
-    x = Math.max(g, Math.min(v.w - w - g, x)); y = Math.max(g, Math.min(v.h - h - g, pos.y + n - h));
+    x = Math.max(g, Math.min(v.w - w - g, x)); y = Math.max(g, Math.min(v.h - h - g, Math.max(110, pos.y + n - h))); /* 放得下就不蓋上方工具列 */
   }
   return { left: Math.round(x), top: Math.round(y + v.t), width: Math.round(w), height: Math.round(h) };
 }
 function aimPlace() {
-  if (!AIM.fab) return; const ph = PHONE_MQ.matches, land = LAND_MQ.matches, n = ph ? 64 : 84;
+  if (!AIM.fab) return; const ph = PHONE_MQ.matches, land = LAND_MQ.matches, n = aimSize(ph);
   if (!(AIM.drag && AIM.drag.on)) AIM.pos = aimFit(AIM.want || aimHome(innerWidth, innerHeight, n, ph), innerWidth, innerHeight, n);
   AIM.fab.style.transform = `translate(${AIM.pos.x}px,${AIM.pos.y}px)`;
   AIM.root.classList.toggle('full', ph && AI.open);
@@ -94,7 +96,7 @@ function aimSubmit() {
   ta.value = ''; ta.style.height = ''; AI.sentAt = Date.now(); aimSet(false); aiSend(ask); aimNote();
 }
 function aimPics(box) {
-  const m = {}; for (const [k, v] of Object.entries(AIM_CHAR.frames)) { const im = document.createElement('img'); im.alt = ''; im.draggable = false; im.src = 'data:image/webp;base64,' + v; if (k === 'blink') im.className = 'bk'; box.append(im); m[k] = im; }
+  const m = {}; for (const [k, v] of Object.entries(box.matches('.aim-full') ? AIM_CHAR.full : AIM_CHAR.frames)) { const im = document.createElement('img'); im.alt = ''; im.draggable = false; im.src = 'data:image/webp;base64,' + v; if (k === 'blink') im.className = 'bk'; box.append(im); m[k] = im; }
   AIM.pics.push(m);
 }
 function aimBlink() {
@@ -110,7 +112,7 @@ function aimInit() {
     <div id="aim-set" hidden><div id="m-ai-keybox"></div><label><input type="checkbox" id="m-ai-cur"${cfg.withCur ? ' checked' : ''}><span>參考目前工項<span id="aim-cur"></span></span></label><label><input type="checkbox" id="aim-show"${cfg.fab ? ' checked' : ''}>顯示懸浮角色（關掉後可從「檔案」選單打開）</label><div class="aim-mini" id="m-ai-send-note" style="margin-top:8px;">${aiSendNote(cfg.withCur)}</div></div>
     <div class="aim-bd"><div id="m-ai-note" class="aim-mini" style="color:#8a5d00;margin-bottom:6px;" hidden></div><div id="m-ai-log"></div><div id="m-ai-result" style="margin-top:8px;"></div></div>
     <div class="aim-ft"><div class="aim-row"><textarea id="m-ai-ask" rows="1" aria-label="要跟 ${AIM_CHAR.name} 說的話" placeholder="問問題，或說要做什麼…"></textarea><button type="button" class="btn btn-sm btn-primary" id="m-ai-send">送出</button></div><div id="m-ai-foot" class="aim-mini" style="margin-top:6px;"></div><div class="aim-mini" style="font-size:11px;margin-top:4px;">使用 ${AI_MODELS[AI_MODEL].label}，非官方產品。AI 可能出錯，施工前請自行確認。</div></div></section>
-    <button type="button" class="aim-fab" aria-haspopup="dialog" aria-controls="aim-panel" aria-expanded="false" title="${AIM_CHAR.name}：點一下對話，按住可以拖走"><span class="aim-bob"><span class="aim-pic"></span></span><span class="aim-badge" aria-hidden="true"></span></button>`;
+    <button type="button" class="aim-fab" aria-haspopup="dialog" aria-controls="aim-panel" aria-expanded="false" title="${AIM_CHAR.name}：點一下對話，按住可以拖走"><span class="aim-bob"><span class="aim-pic aim-half"></span><span class="aim-pic aim-full"></span></span><span class="aim-badge" aria-hidden="true"></span></button>`;
   document.body.append(root); AIM.root = root; AIM.panel = root.querySelector('#aim-panel'); const fab = AIM.fab = root.querySelector('.aim-fab'); fab.hidden = !cfg.fab;
   root.querySelectorAll('.aim-pic').forEach(aimPics);
   try { const p = JSON.parse(localStorage.getItem(AIM_POS_LS) || 'null'); if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) AIM.want = { x: p.x, y: p.y }; } catch {}
@@ -136,7 +138,7 @@ function aimInit() {
     if (AIM.drag || e.button !== 0 || !e.isPrimary) return; AIM.skip = false; try { fab.setPointerCapture(e.pointerId); } catch {}
     AIM.drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: AIM.pos.x, y: AIM.pos.y, lx: e.clientX, on: false };
   });
-  const move = (e) => { const d = AIM.drag; AIM.pos = aimFit({ x: d.x + e.clientX - d.sx, y: d.y + e.clientY - d.sy }, innerWidth, innerHeight, fab.offsetWidth || 84); };
+  const move = (e) => { const d = AIM.drag; AIM.pos = aimFit({ x: d.x + e.clientX - d.sx, y: d.y + e.clientY - d.sy }, innerWidth, innerHeight, fab.offsetWidth || aimSize(PHONE_MQ.matches)); };
   fab.addEventListener('pointermove', (e) => {
     const d = AIM.drag; if (!d || d.id !== e.pointerId) return;
     if (!d.on && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) { d.on = true; aimSync(); } if (!d.on) return;

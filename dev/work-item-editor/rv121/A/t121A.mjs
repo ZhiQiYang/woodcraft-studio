@@ -64,7 +64,7 @@ await sc('5) 角色狀態優先順序', async () => {
 await sc('6) 位置與面板都留在畫面內', async () => {
   const home = ev('aimHome'), fit = ev('aimFit'), box = ev('aimPanelBox');
   for (const [w, h, ph, land] of [[1280, 800, false, false], [1920, 1080, false, false], [700, 500, false, false], [390, 844, true, false], [320, 568, true, false], [844, 390, true, true], [667, 375, true, true]]) {
-    const n = ph ? 64 : 84, inS = (x, y, W, H2) => x >= 0 && y >= 0 && x + W <= w && y + H2 <= h;
+    const n = ev('aimSize')(ph), inS = (x, y, W, H2) => x >= 0 && y >= 0 && x + W <= w && y + H2 <= h;
     for (const p of [home(w, h, n, ph), { x: -500, y: -500 }, { x: 9999, y: 9999 }, { x: 10, y: h / 2 }]) {
       const q = fit(p, w, h, n); ok(inS(q.x, q.y, n, n), `角色 ${w}×${h}`, q);
       const b = box({ w, h, t: 0, kb: false }, q, n, ph, land); ok(inS(b.left, b.top, b.width, b.height), `面板 ${w}×${h}`, b);

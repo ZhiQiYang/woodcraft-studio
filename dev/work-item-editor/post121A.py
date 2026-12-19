@@ -1,5 +1,6 @@
 # 121A：懸浮角色「Claude 娘」＋不擋 3D 的 AI 對話面板（使用者 2026-12-19 決定 🔒，見 SSOT「懸浮角色 Claude 娘」）
 #   - 角色圖 mascot/claude.json（10 個狀態、半身圓形 192px WebP；使用者提供原圖），嵌進單檔 HTML。
+#     121C（使用者 2026-12-20「換成全身」🔒）：電腦按鈕改用全身 120px（mascot/claude-full.json，240px WebP）；手機按鈕與面板頭像維持半身。
 #   - 沿用 119P 的送出／自動修正／預覽→套用流程，只把彈出視窗換成浮動面板；面板關掉後 AI 繼續做，做完角色會通知。
 #   - 🔒 模型只用 Claude Sonnet 5.5（5.6 出來後測過再改 AI_MODEL）；不自動換備援模型。
 #   - 面板不擋編輯，所以「取代目前工項」前會檢查：開著的是不是同一個工項、送出後有沒有又改過。
@@ -71,11 +72,11 @@ R("id=\"btn-ai-run\">用一句話叫 AI 做…</button>');\n  document.getElemen
 # ---- 樣式與程式 ----
 i = s.rindex('</style>', 0, s.index('<script type="module">'))
 s = s[:i] + rd('aim.css') + s[i:]
-js = rd('aim.js'); assert js.count('__FRAMES__') == 1
-frames = json.dumps(json.loads(rd('claude.json')), separators=(',\n', ':'))
+js = rd('aim.js'); assert js.count('__FRAMES__') == 1 and js.count('__FULL__') == 1
+pic = lambda n: json.dumps(json.loads(rd(n)), separators=(',\n', ':'))
 # 接在 120 系列最後一段後面（120C、120D、之後的 120E… 都可以，不綁死是哪一段）
 m = re.findall(r"/\* ── 120[A-Z] end ── \*/\n</script>", s)
 if len(m) != 1: print('end marker count', len(m)); sys.exit(1)
-R(m[0], m[0][:-len('</script>')] + js.replace('__FRAMES__', frames) + "/* ── 121A end ── */\n</script>")
+R(m[0], m[0][:-len('</script>')] + js.replace('__FRAMES__', pic('claude.json')).replace('__FULL__', pic('claude-full.json')) + "/* ── 121A end ── */\n</script>")
 open(p, 'w', encoding='utf-8').write(s)
 print('post121A ok')
