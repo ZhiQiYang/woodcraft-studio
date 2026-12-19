@@ -51,7 +51,7 @@ const ovl = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
     ok((await ev('transformControls.dragging')) === false, '取消後不再是拖曳中');
     ok((await ev('editOrbit.enabled')) === true, '畫面可以轉（orbit 恢復）');
     const nU = await ev('getHistory(getCurrentItem().id).undo.length'), cam0 = await ev('JSON.stringify(editCamera.position.toArray().map(Math.round))'), pz0 = await ev(`JSON.stringify(getCurrentItem().assemblyItems.map(p => p.pos))`);
-    const L = VP.width > VP.height; await T.drag(L ? 700 : 270, L ? 160 : 300, 60, 40, 10); await page.waitForTimeout(400);
+    const L = VP.width > VP.height; const BP = L ? [700, 160] : JSON.parse(await ev(`(() => { for (const y of [300, 360, 420, 480]) { const e = document.elementFromPoint(270, y); if (e && e.tagName === 'CANVAS') return JSON.stringify([270, y]); } return '[270,300]'; })()`)); console.log('   blank pt', BP); await T.drag(BP[0], BP[1], 60, 40, 10); /* 120D：小條移到上方後 y300 可能落在小條上，改找真的畫布點 */ await page.waitForTimeout(400);
     const pz1 = await ev(`JSON.stringify(getCurrentItem().assemblyItems.map(p => p.pos))`), cam1 = await ev('JSON.stringify(editCamera.position.toArray().map(Math.round))');
     ok(pz0 === pz1, '下一指在空白處拖：料不動', { pz0, pz1 }); ok(cam0 !== cam1, '下一指在空白處拖：轉視角', { cam0, cam1 });
     ok((await ev('getHistory(getCurrentItem().id).undo.length')) === nU, '沒有多出復原紀錄');

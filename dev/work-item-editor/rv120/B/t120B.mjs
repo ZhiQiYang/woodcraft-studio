@@ -46,9 +46,12 @@ sc('1 【中】選取小卡蓋住參考線小條 → 小條抬到小卡上方；
   const P0 = `(() => { const P = { style: { display: 'flex', v: {}, setProperty(k, x) { this.v[k] = x; }, getPropertyValue(k) { return this.v[k] || ''; } }, getBoundingClientRect: () => ({ left: 20, top: 690, right: 520, bottom: 734, width: 500, height: 44 }) }; window.__P = P; return P; })()`;
   const lift = (gz, H8 = 800) => ev(`(() => { const R = { left: 0, top: 0, width: 800, height: ${H8}, right: 800, bottom: ${H8} }; editCanvasWrap.getBoundingClientRect = () => R; window.__igr ||= ipGizmoRect; ipGizmoRect = () => (${J(gz)}); const ok = ipLift(${P0}, '--gd-b'); return JSON.stringify([ok, window.__P.style.v['--gd-b'] || null]); })()`);
   let r = JSON.parse(lift(null)); ok(r[0] === true && r[1] === '40px', '沒把手：抬到小卡上方 6px（底邊 734→694）', r);
-  r = JSON.parse(lift({ l: 200, r: 340, t: 600, b: 720 })); ok(r[0] === true && r[1] === '140px', '直式（畫布高）：抬上去會蓋把手 → 抬到把手上方（底邊 594）', r);
+  /* 120D 改規則：會蓋把手時不再抬到把手上方（會飄到畫面中央），改放畫布上方那排的下面（這裡假設那排底在 100px） */
+  ev('if (typeof ipTopY === "function") { window.__itop ||= ipTopY; ipTopY = () => 100; }');
+  r = JSON.parse(lift({ l: 200, r: 340, t: 600, b: 720 })); ok(r[0] === true && r[1] === '590px', '直式：抬上去會蓋把手 → 放畫布上方（底邊 144）', r);
   ev('window.__ild ||= ipLand; ipLand = () => true'); r = JSON.parse(lift({ l: 200, r: 340, t: 600, b: 720 })); ev('ipLand = window.__ild'); ok(r[0] === false, '橫向：會蓋到把手就不抬，免得手指點把手被小條吃掉', r);
-  r = JSON.parse(lift({ l: 200, r: 340, t: 120, b: 690 })); ok(r[0] === false, '直式但把手上方放不下：不抬', r);
+  r = JSON.parse(lift({ l: 200, r: 340, t: 120, b: 690 })); ok(r[0] === false, '直式但畫布上方也會蓋到把手：不抬', r);
+  ev('if (window.__itop) ipTopY = window.__itop');
   r = JSON.parse(lift({ l: 600, r: 740, t: 600, b: 720 })); ok(r[0] === true && r[1] === '40px', '把手在旁邊（不重疊）：照常抬', r);
   ev('ipPeekRect = window.__ipr; ipGizmoRect = window.__igr; editCanvasWrap.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 800, right: 800, bottom: 800 })');
 });
