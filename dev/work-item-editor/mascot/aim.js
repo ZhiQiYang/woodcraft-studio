@@ -57,7 +57,7 @@ function aimPlace() {
   if (AI.open) Object.entries(aimPanelBox(aimView(), AIM.pos, n, ph, land)).forEach(([k, v]) => { AIM.panel.style[k] = v + 'px'; });
 }
 function aimHelloHtml() {
-  return `<div class="aim-mini" style="padding:2px;">我是 ${AIM_CHAR.name}。可以問我問題、請我檢查目前的工項，或說要做什麼，我來做成工項。做好的工項會先給你預覽，按「套用」才會改動。</div>${['檢查這個工項，有沒有不合理的地方？', '用簡單的話說明每一步怎麼做', '做一面寬 2400、高 2400 的隔間牆骨架，立柱間距 405'].map(t => `<button type="button" class="aim-chip" data-aim-fill>${esc(t)}</button>`).join('')}`;
+  return `<div class="aim-mini" style="padding:2px;">我是 ${AIM_CHAR.name}。先說想做什麼，尺寸還沒定也可以。看完草稿可以接著說「間距改 30 公分，其他照舊」，按「套用」才會改動。</div>${['檢查這個工項，有沒有不合理的地方？', '做一面寬高各 240 公分的隔間，立柱每 40 公分，先不封板', '玄關放一個四格開放櫃，寬 90、高 120、深 30 公分，先不做背板'].map(t => `<button type="button" class="aim-chip" data-aim-fill>${esc(t)}</button>`).join('')}`;
 }
 /* 面板不擋編輯，使用者可能已經切到別的工項：提醒文字隨時更新 */
 function aimNote() {

@@ -46,6 +46,12 @@ Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 
 - 改版前先 `git pull`，發布用的 build2 要包含 121A（`grep -c "121A end" build2/work-item-editor.html` 要是 1），否則會把角色蓋掉。
 - 改 AI 相關函式（`ai*`、`AI_*`）時注意 121A 有就地取代，錨點不對重建會直接中止。
 
+### 121B（Claude 娘的施工方案與本機重算）
+
+- 從 `mascot/design.js` 的 `AI_DESIGN_RULES`、`aiCompile` 開始看。原有 `工項劇本 v1` 保留，規則平面和等格開放櫃多一條整份方案的輸入路徑。`post121B.py` 把它接到 121A 之後，並讓既有骨架與供料引擎能在獨立草稿上運作。新增 121 系列修補接在 `/* ── 121B end ── */` 後。
+- `. ./env.sh; MOD=mod87.mjs node rv121/B/t121B.mjs` 跑離線實算，無金鑰。這只能驗證指定理解能否落成成品。真實 Sonnet 對話仍須先詢問使用者。Windows 若舊快照測試取不到函式結尾，確認 Git checkout 保留倉庫 LF（`git -c core.autocrlf=false clone …`）。建置輸出照舊轉 CRLF。
+- 入口維持 `?ai`，詳見 SSOT 121B 及 `docs/prompts/Claude娘-121B-成品驗收.md`。本次未改公開教學內容，未開放一般入口。
+
 ## 發布（測試全過就直接發布，不必再問使用者）🔒
 
 ```bash
