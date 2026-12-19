@@ -49,8 +49,8 @@ sc('1 【中】選取小卡蓋住參考線小條 → 小條抬到小卡上方；
   /* 120D 改規則：會蓋把手時不再抬到把手上方（會飄到畫面中央），改放畫布上方那排的下面（這裡假設那排底在 100px） */
   ev('if (typeof ipTopY === "function") { window.__itop ||= ipTopY; ipTopY = () => 100; }');
   r = JSON.parse(lift({ l: 200, r: 340, t: 600, b: 720 })); ok(r[0] === true && r[1] === '590px', '直式：抬上去會蓋把手 → 放畫布上方（底邊 144）', r);
-  ev('window.__ild ||= ipLand; ipLand = () => true'); r = JSON.parse(lift({ l: 200, r: 340, t: 600, b: 720 })); ev('ipLand = window.__ild'); ok(r[0] === false, '橫向：會蓋到把手就不抬，免得手指點把手被小條吃掉', r);
-  r = JSON.parse(lift({ l: 200, r: 340, t: 120, b: 690 })); ok(r[0] === false, '直式但畫布上方也會蓋到把手：不抬', r);
+  ev('window.__ild ||= ipLand; ipLand = () => true'); r = JSON.parse(lift({ l: 200, r: 340, t: 600, b: 720 })); ev('ipLand = window.__ild'); ok(r[0] === true && r[1] === '590px', '橫向：小卡上方會蓋把手 → 也放畫布上方（120E：不再和小卡重疊）', r);
+  r = JSON.parse(lift({ l: 200, r: 340, t: 120, b: 690 })); ok(r[0] === true && r[1] === '590px', '上下都會蓋到把手：上方那格縮窄到把手右邊（346～786；120E）', r);
   ev('if (window.__itop) ipTopY = window.__itop');
   r = JSON.parse(lift({ l: 600, r: 740, t: 600, b: 720 })); ok(r[0] === true && r[1] === '40px', '把手在旁邊（不重疊）：照常抬', r);
   ev('ipPeekRect = window.__ipr; ipGizmoRect = window.__igr; editCanvasWrap.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 800, right: 800, bottom: 800 })');
