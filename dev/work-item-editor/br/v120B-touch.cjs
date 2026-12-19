@@ -40,7 +40,7 @@ const ovl = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
     console.log('   mid', JSON.stringify(mid), await ev(`JSON.stringify([transformControls.axis, transformControls.object.position.toArray()])`)); await T.tp('touchEnd', []); await page.waitForTimeout(500);
     console.log('   P1', await ev(`JSON.stringify([getCurrentItem().assemblyItems.map(p => p.pos), transformControls.object && transformControls.object.position.toArray()])`));
     const t2 = await toasts(); const PP = JSON.parse(await ev(`JSON.stringify(getCurrentItem().assemblyItems[1].pos)`)), side = Math.abs(PP[0] - 200) > 0.5 || Math.abs(PP[2]) > 0.5;
-    ok(side ? t2.some(t => /^已移動 .*ΔY \+\d+.* mm$/.test(t)) : t2.some(t => /^已往上移 \d+ mm（ΔY \+\d+）$/.test(t)), side ? '放開提示：吸附也動到側向 → 列出每個方向' : '放開提示「已往上移 N mm（ΔY +N）」', t2);
+    ok(!side, 'X、Z 不動（120C 🔒 拖單軸箭頭只吸那一軸）', PP); ok(t2.some(t => /^已往上移 \d+ mm（ΔY \+\d+）$/.test(t)), '放開提示「已往上移 N mm（ΔY +N）」', t2);
     const y1 = JSON.parse(await ev(`JSON.stringify(getCurrentItem().assemblyItems.map(p => p.pos[1]))`)); ok(y1.every((v, i) => v > y0[i] + 10), '兩支一起往上', { y0, y1 });
     await ev('(performUndo(), 1)'); await page.waitForTimeout(400); await toasts();
     console.log('3 拖到一半被系統取消（pointercancel）');
