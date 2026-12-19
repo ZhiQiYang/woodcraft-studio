@@ -1,0 +1,14 @@
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'build2'), TUT = path.dirname(fileURLToPath(import.meta.url));
+const INJ = '<script src="/__tut/node_modules/html-to-image/dist/html-to-image.js"></script><script src="/__tut/cap.js"></script><script src="/__tut/rec.js"></script>';
+const type = f => ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream');
+http.createServer((q, s) => {
+  const u = new URL(q.url, 'http://x'); let p = decodeURIComponent(u.pathname);
+  if (q.method === 'POST' && p.startsWith('/__save/')) { const name = path.basename(p); const ch = []; q.on('data', c => ch.push(c)); q.on('end', () => { let buf = Buffer.concat(ch); const t = buf.toString('latin1', 0, 30); if (t.startsWith('data:')) buf = Buffer.from(buf.toString('latin1').split(',')[1], 'base64'); fs.writeFileSync(path.join(TUT, 'shots', name), buf); s.end('ok ' + buf.length); }); return; }
+  if (q.method === 'POST' && p.startsWith('/__anim/')) { const name = path.basename(p); const ch = []; q.on('data', c => ch.push(c)); q.on('end', () => { let buf = Buffer.concat(ch); const t = buf.toString('latin1', 0, 30); if (t.startsWith('data:')) buf = Buffer.from(buf.toString('latin1').split(',')[1], 'base64'); fs.writeFileSync(path.join(TUT, 'anim', name), buf); s.end('ok ' + buf.length); }); return; }
+  if (q.method === 'POST' && p.startsWith('/__log/')) { const name = path.basename(p).replace(/[^\w-]/g, ''); const ch = []; q.on('data', c => ch.push(c)); q.on('end', () => { fs.writeFileSync(path.join(TUT, 'replay', 'out', name + '.json'), Buffer.concat(ch)); s.end('ok'); }); return; }
+  if (p === '/cap.html') { let h = fs.readFileSync(path.join(ROOT, 'work-item-editor.html'), 'utf8').replace('<head>', '<head>' + INJ); if (u.searchParams.has('touch')) h = h.replaceAll('(pointer:coarse)', '(min-width:1px)').replaceAll('(hover:none)', '(min-width:1px)').replaceAll('@supports (-webkit-touch-callout:none)', '@supports (display:block)'); s.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return s.end(h); }
+  const f = p.startsWith('/__tut/') ? path.join(TUT, p.slice(7)) : path.join(ROOT, p === '/' ? 'index.html' : p);
+  if (!path.resolve(f).startsWith(path.resolve(p.startsWith('/__tut/') ? TUT : ROOT)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end('nf'); }
+  s.writeHead(200, { 'content-type': type(f), 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(s);
+}).listen(8765, '127.0.0.1', () => console.log('listening 8765'));

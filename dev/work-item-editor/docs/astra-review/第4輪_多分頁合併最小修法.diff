@@ -1,0 +1,12 @@
+46c46
+<   const res = { adopted: [], added: [], removed: [], conflicts: [], ids: new Set() }, mem = appState.library, stIds = new Set();
+---
+>   const res = { adopted: [], added: [], removed: [], conflicts: [], ids: new Set() }, mem = appState.library, stIds = new Set(), localChanged = (i) => libDirty.has(i.id) && JSON.stringify(i) !== memBase.get(i.id);
+51c51
+<     if (k >= 0) { const mj = JSON.stringify(mem[k]); if (!libDirty.has(x.id)) { mem[k] = v.item; memBase.set(x.id, vj); historyMap.delete(x.id); res.adopted.push(v.item.name); res.ids.add(x.id); } else if (mj !== sj) { const cp = v.item; cp.id = uid('item'); cp.name = conflictName(cp.name, [...mem, ...arr.filter(Boolean)]); mem.splice(k + 1, 0, cp); res.conflicts.push(mem[k].name); } }
+---
+>     if (k >= 0) { const mj = JSON.stringify(mem[k]); if (!localChanged(mem[k])) { mem[k] = v.item; memBase.set(x.id, vj); historyMap.delete(x.id); res.adopted.push(v.item.name); res.ids.add(x.id); } else if (mj !== sj) { const cp = v.item; cp.id = uid('item'); cp.name = conflictName(cp.name, [...mem, ...arr.filter(Boolean)]); mem.splice(k + 1, 0, cp); res.conflicts.push(mem[k].name); } }
+54c54
+<   for (let k = mem.length - 1; k >= 0; k--) { const i = mem[k]; if (!stIds.has(i.id) && libBase.has(i.id) && !libDirty.has(i.id)) { mem.splice(k, 1); historyMap.delete(i.id); libBase.delete(i.id); memBase.delete(i.id); res.removed.push(i.name); } }
+---
+>   for (let k = mem.length - 1; k >= 0; k--) { const i = mem[k]; if (!stIds.has(i.id) && libBase.has(i.id) && !localChanged(i)) { mem.splice(k, 1); historyMap.delete(i.id); libBase.delete(i.id); memBase.delete(i.id); res.removed.push(i.name); } }

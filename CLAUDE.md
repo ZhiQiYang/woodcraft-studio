@@ -14,6 +14,7 @@ GitHub 公開儲存庫為 **`ZhiQiYang/woodcraft-studio`**，主分支為 **`mai
 | `/woodcraft/` | `public/woodcraft/index.html` | 獨立的木工設計工具。 |
 | `/room-space/` | `public/room-space/index.html` | 獨立的房間模擬器。 |
 | `/apps/mingjian-ceiling/` | `public/apps/mingjian-ceiling/index.html` | 獨立的名間茶舍木作天花板。 |
+| `/apps/work-item-editor/`、`/apps/work-item-editor-guide/` | [`dev/work-item-editor/`](dev/work-item-editor/README.md)（修補腳本、回歸測試、教學源檔、SSOT） | 3D 工項流程編輯器與使用教學。開工前先讀該資料夾的 README；產物用 `publish-app.mjs` 上架。 |
 
 手機版（`/apps/gouzuo/mobile/`）的設計規則、共用元件用法、新增一頁的骨架與踩過的坑整理在 [`docs/gouzuo-mobile-design.md`](docs/gouzuo-mobile-design.md)，做手機版功能前先讀；升版用 `node scripts/bump-gouzuo-mobile.mjs <版號>`。構作測試在 `tests/test-gouzuo-*.cjs`。一般構作任務不修改其他三個 App、共用樣式 `public/styles.css`、字型／圖片、LINE 素材 `line/`、正式路由及 `wrangler.jsonc`。修改草稿、專案格式或 `window.WoodSection` 命令時，保留舊檔讀取、既有腳本和復原紀錄的相容性。
 

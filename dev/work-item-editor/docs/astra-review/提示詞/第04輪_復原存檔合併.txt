@@ -1,0 +1,92 @@
+【審查 #4｜狀態、復原／重做、儲存與多分頁合併】
+你是資深前端工程師。以下是木作 3D 工項流程編輯器（單一 HTML、純 JS、three.js r160、單位 mm、資料存 localStorage）的一段程式碼。請從四個面向審查：
+1. 功能正確性：找出 bug 與邊界條件問題，附具體輸入和錯誤結果。
+2. 效能：哪裡可以跑更快；說明複雜度與實際影響，只提值得做的。
+3. 冗餘與整潔：重複、死碼、可合併處；在「所有功能與輸出完全不變」前提下的簡化。
+4. 可維護性：命名、拆分、魔術數字、註解、可測試性。
+本輪重點：(a) 復原快照與存檔的效能：每次修改都 JSON.stringify 整個工項／整個工項庫，工項大時是否會卡、記憶體上限；(b) libMergeStored 多分頁合併的正確性（兩邊都改、一邊刪一邊改、驗證失敗的資料）；(c) 死碼與重複（例如 return 之後的程式、重複的 JSON.parse/stringify）。
+規則：只根據這段程式碼推論；沒給的函式不要假設行為，需要時標「推測」。每條發現寫：位置（函式名＋片段）、問題、修改（可直接替換的程式碼）、為什麼功能不變（或明說會改變什麼）、風險。最多 8 條，依價值排序。最後附完整的修改後版本（改動很小可只給 diff）。用繁體中文，盡量精簡。
+
+```js
+// 狀態、Undo/Redo、儲存
+const appState = {
+  library: [], commonLayers: [], activeItemId: null, viewMode: 'overview', editStep: 1, activeSubStepId: null,
+  selectedObjs: [], hiddenObjKeys: new Set(), assemblyTool: 'translate', magneticSnap: true, dimPreviousSteps: false, lockPreviousSteps: false,
+  activeFlowCardKey: null, tourSpeedMs: 2100, tourIndex: -1, searchQuery: '', topZIndex: 10, userManualView: false,
+  minimapUserOverride: null, minimapCustomPos: null,
+  lastRawForm: { name: '柳安角材 (8尺)', w: 33, h: 27, length: 2424, qty: 6 }, lastCutForm: { name: '', targetLength: 849, qty: 2 }
+};
+const selKey = (k, id) => `${k}:${id}`, isSelected = (k, id) => appState.selectedObjs.some(s => s.kind === k && s.id === id);
+const historyMap = new Map(), getHistory = (id) => { if (!historyMap.has(id)) historyMap.set(id, { undo: [], redo: [] }); return historyMap.get(id); };
+function pushUndoSnapshot(label = '修改工項') { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id), snap = JSON.stringify(item), top = h.undo[h.undo.length - 1]; if (top && top.data === snap) { top.label = label; if (h.redo.length) top.prevRedo = h.redo; } else { h.undo.push({ label, data: snap, prevRedo: h.redo }); if (h.undo.length > 50) h.undo.shift(); } h.redo = []; updateUndoButtons(); }
+function dropNoopUndo(h, item) { const cur = JSON.stringify(item); while (h.undo.length && h.undo[h.undo.length - 1].data === cur) { const e = h.undo.pop(); if (!h.redo.length && e.prevRedo && e.prevRedo.length) h.redo = e.prevRedo; } }
+function keepSelection() { const it = getCurrentItem(), at = it ? it.assemblySteps.findIndex(x => x.id === appState.activeSubStepId) : -1; appState.selectedObjs = it ? appState.selectedObjs.filter(r => { const d = getObjectData(it, r), i = d ? it.assemblySteps.findIndex(x => x.id === d.stepId) : -1; return !!d && (i < 0 || at < 0 || i <= at); }) : []; }
+function performUndo() { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id); dropNoopUndo(h, item); updateUndoButtons(); if (!h.undo.length) return showToast('沒有可以復原的動作', 'warning'); const e = h.undo.pop(); h.redo.push({ label: e.label, data: JSON.stringify(item) }); appState.library[appState.library.findIndex(x => x.id === item.id)] = JSON.parse(e.data); keepSelection(); saveLibraryToStorage(); updateUndoButtons(); showToast(`已復原：${e.label}`); renderAll(false); }
+function performRedo() { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id); if (!h.redo.length) dropNoopUndo(h, item); updateUndoButtons(); if (!h.redo.length) return; const e = h.redo.pop(); h.undo.push({ label: e.label, data: JSON.stringify(item) }); appState.library[appState.library.findIndex(x => x.id === item.id)] = JSON.parse(e.data); keepSelection(); saveLibraryToStorage(); updateUndoButtons(); showToast(`已重做：${e.label}`); renderAll(false); }
+function updateUndoButtons() {
+  const item = getCurrentItem(), h = item ? getHistory(item.id) : { undo: [], redo: [] }, u = document.getElementById('btn-undo'), r = document.getElementById('btn-redo');
+  u.disabled = !h.undo.length; r.disabled = !h.redo.length;
+  u.title = h.undo.length ? `復原：${h.undo[h.undo.length - 1].label} (Ctrl+Z)` : '復原 (Ctrl+Z)';
+  r.title = h.redo.length ? `重做：${h.redo[h.redo.length - 1].label} (Ctrl+Y)` : '重做 (Ctrl+Y)';
+}
+function setSaveStatus(ok, txt) {
+  const p = document.getElementById('save-status'), t = document.getElementById('save-status-text'); p.classList.toggle('error', !ok);
+  if (ok) { const d = new Date(); t.textContent = txt || `已儲存 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } else t.textContent = txt || '儲存失敗'; fieldStatusSync();
+}
+let skippedStorageCount = 0, backedUpStorage = false;
+function loadLibraryFromStorage() {
+  try { const _rs = localStorage.getItem(STORAGE_KEY); if (_rs) { let bad = false; try { const p = JSON.parse(_rs); bad = !Array.isArray(p) || p.some(x => !validateWorkItem(x).ok); } catch { bad = true; } if (bad) { localStorage.setItem(STORAGE_KEY + '_backup', _rs); backedUpStorage = true; } } } catch {}
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (Array.isArray(parsed)) { const v = []; for (const entry of parsed) { const res = validateWorkItem(entry); if (res.ok) v.push(res.item); else skippedStorageCount++; } if (v.length) { appState.library = v; return; } }
+  } catch { skippedStorageCount = -1; }
+  appState.library = createDefaultPresets();
+}
+function loadCommonLayers() { try { const v = sanitizeCommonLayersList(JSON.parse(localStorage.getItem(COMMON_LAYERS_KEY) || 'null')); if (v.length) { appState.commonLayers = v; return; } } catch {} appState.commonLayers = createDefaultCommonLayers(); }
+const saveCommonLayers = () => { try { localStorage.setItem(COMMON_LAYERS_KEY, JSON.stringify(appState.commonLayers)); } catch { saveFailAt = Date.now(); showToast('「板材與構件」清單沒有存進本機：儲存空間已滿或權限受限', 'error'); } };
+// 78-02) 逐筆合併：寫入前先讀本機最新內容。別的分頁改過、這邊沒改 → 採用別人的；兩邊都改 → 兩份都留；別的分頁刪了、這邊沒改 → 刪
+var libBase = new Map(), memBase = new Map(), libDirty = new Set();
+function libBaseReset() { libBase = new Map(); memBase = new Map(); let arr = null; try { arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {} if (Array.isArray(arr)) arr.forEach(x => { if (x && typeof x.id === 'string') libBase.set(x.id, JSON.stringify(x)); }); appState.library.forEach(i => memBase.set(i.id, JSON.stringify(i))); }
+function conflictName(name, list) {
+  const d = new Date(), p = (n) => String(n).padStart(2, '0'), base = name.replace(/（另一個分頁的版本[^（）]*）$/, ''), tag = `另一個分頁的版本 ${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  for (let k = 1; ; k++) { const tail = `（${tag}${k > 1 ? ` 第 ${k} 份` : ''}）`, nm = base.slice(0, 80 - tail.length) + tail; if (!list.some(i => i.name === nm)) return nm; }
+}
+function libMergeStored() {
+  let arr; try { arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch { return null; } if (!Array.isArray(arr)) return null;
+  const res = { adopted: [], added: [], removed: [], conflicts: [], ids: new Set() }, mem = appState.library, stIds = new Set();
+  arr.forEach(x => {
+    if (!x || typeof x.id !== 'string') return; stIds.add(x.id); const sj = JSON.stringify(x); if (sj === libBase.get(x.id)) return;
+    const v = validateWorkItem(x); if (!v.ok) return; const k = mem.findIndex(i => i.id === x.id), vj = JSON.stringify(v.item); libBase.set(x.id, sj);
+    if (k >= 0 && (() => { const mv = validateWorkItem(JSON.parse(JSON.stringify(mem[k]))); return mv.ok && JSON.stringify(mv.item) === vj; })()) { memBase.set(x.id, JSON.stringify(mem[k])); return; }
+    if (k >= 0) { const mj = JSON.stringify(mem[k]); if (!libDirty.has(x.id)) { mem[k] = v.item; memBase.set(x.id, vj); historyMap.delete(x.id); res.adopted.push(v.item.name); res.ids.add(x.id); } else if (mj !== sj) { const cp = v.item; cp.id = uid('item'); cp.name = conflictName(cp.name, [...mem, ...arr.filter(Boolean)]); mem.splice(k + 1, 0, cp); res.conflicts.push(mem[k].name); } }
+    else { mem.unshift(v.item); memBase.set(x.id, vj); res.added.push(v.item.name); }
+  });
+  for (let k = mem.length - 1; k >= 0; k--) { const i = mem[k]; if (!stIds.has(i.id) && libBase.has(i.id) && !libDirty.has(i.id)) { mem.splice(k, 1); historyMap.delete(i.id); libBase.delete(i.id); memBase.delete(i.id); res.removed.push(i.name); } }
+  if (!mem.length) { mem.push(...createDefaultPresets()); }
+  res.any = res.adopted.length + res.added.length + res.removed.length + res.conflicts.length > 0; return res;
+}
+function libMergeNotice(mg) {
+  if (!mg || !mg.any) return; if (!appState.library.some(i => i.id === appState.activeItemId)) { appState.activeItemId = appState.library[0].id; appState.viewMode = 'overview'; }
+  const n = mg.adopted.length + mg.added.length + mg.removed.length;
+  showToast(mg.conflicts.length ? `「${mg.conflicts[0]}」兩個分頁同時改過；這裡的版本保留，另一個分頁的版本另存一份，名稱後面有註明和時間` : `另一個分頁修改了 ${n} 筆工項，這裡已同步成最新內容`, 'warning');
+}
+function saveLibraryToStorage() { supplyGuard(false); const mg = libMergeStored(); try { const parts = appState.library.map(i => JSON.stringify(i)); localStorage.setItem(STORAGE_KEY, '[' + parts.join(',') + ']'); libBase = new Map(appState.library.map((i, k) => [i.id, parts[k]])); memBase = new Map(libBase); libDirty.clear(); setSaveStatus(true); saveBad = false; if (mg && mg.any) setTimeout(() => { libMergeNotice(mg); renderAll(false); }, 0); return true; } catch { saveBad = true; saveFailAt = Date.now(); setSaveStatus(false, '儲存失敗'); showToast('儲存失敗：本機儲存空間已滿或權限受限，建議匯出 JSON 備份', 'error'); return false; } }
+function getCurrentItem() {
+  let item = appState.library.find(i => i.id === appState.activeItemId);
+  if (!item && appState.library.length) { item = appState.library[0]; appState.activeItemId = item.id; }
+  if (item) {
+    if (!item.assemblySteps?.length) item.assemblySteps = [{ id: uid('sub'), title: '基礎骨架組裝', desc: '拖曳加工件定位組裝。', phase: '' }];
+    item.extraLayers ||= []; item.nodePositions ||= {}; item.kerf ??= 3; item.layoutMode ||= 'auto'; item.collapsedPhases ||= [];
+    if (typeof item.manualLayout !== 'boolean') item.manualLayout = Object.keys(item.nodePositions).length > 0;
+    if (!item.assemblySteps.some(s => s.id === appState.activeSubStepId)) appState.activeSubStepId = item.assemblySteps[0].id;
+  }
+  return item;
+}
+function getObjectData(item, ref) { if (!ref) return null; return ref.kind === 'wood' ? item.assemblyItems.find(x => x.instanceId === ref.id) : ref.kind === 'layer' ? item.extraLayers.find(x => x.id === ref.id) : ref.kind === 'fastener' ? item.fasteners.find(x => x.id === ref.id) : null; }
+function syncCategorySelect(catValue) { return syncCatV2(catValue); const sel = document.getElementById('header-work-category'), val = (catValue && String(catValue).trim()) ? String(catValue).trim() : '其他工法'; const opts = DEFAULT_CATEGORIES.includes(val) ? DEFAULT_CATEGORIES : [...DEFAULT_CATEGORIES, val]; sel.innerHTML = opts.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''); sel.value = val; }
+function checkPhaseContiguity(steps) { const seen = new Set(); let prev = ''; for (const s of steps) { const p = (s.phase || '').trim(); if (p && p !== prev && seen.has(p)) return { ok: false, brokenPhase: p }; if (p) seen.add(p); prev = p; } return { ok: true, brokenPhase: '' }; }
+function getExistingPhases(item) { const list = []; item.assemblySteps.forEach(s => { if (s.phase && !list.includes(s.phase)) list.push(s.phase); }); return list; }
+function getPhaseTheme(item, phaseName) { return PHASE_THEMES[Math.max(0, getExistingPhases(item).indexOf(phaseName)) % PHASE_THEMES.length]; }
+function pruneCollapsedPhases(item) { const v = new Set(item.assemblySteps.map(s => s.phase).filter(Boolean)); item.collapsedPhases = (item.collapsedPhases || []).filter(p => v.has(p)); }
+
+```

@@ -1,0 +1,80 @@
+【審查 #7｜數字欄位算式輸入、欄位套用規則、記住上次的工項】
+你是資深前端工程師。以下是木作 3D 工項流程編輯器（單一 HTML、純 JS、three.js r160、單位 mm、資料存 localStorage）的一段程式碼。請從四個面向審查：
+1. 功能正確性：找出 bug 與邊界條件問題，附具體輸入和錯誤結果。
+2. 效能：哪裡可以跑更快；說明複雜度與實際影響，只提值得做的。
+3. 冗餘與整潔：重複、死碼、可合併處；在「所有功能與輸出完全不變」前提下的簡化。
+4. 可維護性：命名、拆分、魔術數字、註解、可測試性。
+本輪重點：算式解析是否安全（不能執行任意程式）、運算子優先序與小數／負數／除以零等邊界、欄位 Enter／Esc／離開時的行為是否一致。
+規則：只根據這段程式碼推論；沒給的函式不要假設行為，需要時標「推測」。每條發現寫：位置（函式名＋片段）、問題、修改（可直接替換的程式碼）、為什麼功能不變（或明說會改變什麼）、風險。最多 8 條，依價值排序。最後附完整的修改後版本（改動很小可只給 diff）。用繁體中文，盡量精簡。
+
+```js
+// 6) 數字欄位可直接打算式：例如長度欄輸入 2424/3 或 1830-33*2，離開欄位時自動算出結果
+const isNumField = (el) => el && el.tagName === 'INPUT' && (el.type === 'number' || el.dataset.numField === '1');
+document.addEventListener('focusin', (e) => {
+  const el = e.target; if (!(el.tagName === 'INPUT' && el.type === 'number')) return;
+  el.dataset.numField = '1'; el.type = 'text'; el.inputMode = 'decimal'; el.autocomplete = 'off';
+  if (!el.title) el.title = '可直接輸入算式，例如 2424/3 或 1830-33*2';
+  requestAnimationFrame(() => { if (document.activeElement === el) el.select(); });
+});
+function evalNumField(el) {
+  const hv = halfNum(el.value).trim().replace(/^(-?\d{1,3}(?:,\d{3})+)(\.\d+)?$/, (m, a, b) => a.replace(/,/g, '') + (b || '')); if (hv !== el.value) el.value = hv; // 全形轉半形；1,200 這種千分位也認得
+  const raw = el.value.trim().replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/^=/, '');
+  if (!raw || /^-?\d*\.?\d+$/.test(raw) || !/^[\d\s.+\-*/()]+$/.test(raw)) return;
+  try { const v = Function(`"use strict";return (${raw})`)(); if (Number.isFinite(v)) { const r = Math.round(v * 100) / 100; el.value = String(r); showToast(`${raw.replace(/\*/g, '×').replace(/\//g, '÷')} = ${r}`); } } catch {}
+}
+document.addEventListener('change', (e) => { if (e.target.dataset?.numField === '1') evalNumField(e.target); }, true);
+document.addEventListener('focusout', (e) => { const el = e.target; if (el.dataset?.numField !== '1') return; if (el.value === '' || /^-?\d*\.?\d+$/.test(el.value.trim())) { el.type = 'number'; delete el.dataset.numField; } });
+document.addEventListener('keydown', (e) => {
+  const el = e.target; if (el.dataset?.numField !== '1') return;
+  if (e.key === 'Enter') { el.blur(); return; }
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault(); evalNumField(el);
+  const step = (parseFloat(el.getAttribute('step')) || 1) * (e.shiftKey ? 10 : 1), cur = parseFloat(el.value) || 0;
+  el.value = String(Math.round((cur + (e.key === 'ArrowUp' ? step : -step)) * 100) / 100); fieldStepped = el; el.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+// 92) 欄位輸入的套用規則：離開欄位（或 Enter）才套用；Esc 還原成進欄位時的內容；還沒套用時狀態顯示「尚未套用」，關閉或重新整理前先套用
+const FIELD_SEL = '#header-work-name,#inp-kerf,#sidebar [data-action^="edit-"],#sidebar [data-stock-k],#sidebar [data-cs-title],#sidebar [data-cs-desc],#right-inspector [id^="insp-"],#mr-mod,[data-site-id],[data-g-v],[data-sp-title]';
+const isLiveField = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !['color', 'range', 'checkbox', 'radio', 'file'].includes(el.type) && el.matches(FIELD_SEL);
+const fieldStart = new WeakMap(); var fieldStepped = null, fieldSent = false, fieldAway = null, savePrev = null; // fieldSent：這次改的內容已經送出過 change；fieldAway：切到別的視窗時還停在裡面的欄位
+const fieldDirty = (el) => isLiveField(el) && fieldStart.has(el) && el.value !== fieldStart.get(el);
+function fieldStatusSync() {
+  const p = document.getElementById('save-status'), t = document.getElementById('save-status-text'), on = fieldDirty(document.activeElement) && !p.classList.contains('error');
+  if (on) { if (t.textContent !== '尚未套用') savePrev = t.textContent; t.textContent = '尚未套用'; p.title = '正在輸入的內容還沒套用；按 Enter 或點別的地方就會套用並儲存，按 Esc 取消'; }
+  else if (p.classList.contains('pending')) { if (t.textContent === '尚未套用') t.textContent = savePrev || '已儲存'; p.title = '自動儲存狀態'; }
+  p.classList.toggle('pending', on);
+}
+document.addEventListener('focusin', (e) => {
+  const el = e.target, back = fieldAway === el; fieldAway = null; if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
+  if (!back) { fieldStart.set(el, el.value); fieldSent = false; } setTimeout(fieldStatusSync, 0); // 切到別的視窗再回來不算重新進欄位，原始內容不能換掉
+}, true);
+document.addEventListener('input', () => { fieldSent = false; fieldStatusSync(); }, true);
+window.addEventListener('change', (e) => { const el = e.target; fieldSent = true; if (fieldStepped === el) fieldStepped = null; setTimeout(() => { if (fieldStart.has(el)) fieldStart.set(el, el.value); fieldStatusSync(); }, 0); }, true);
+// 程式寫進欄位的數字（方向鍵）、或切過視窗之後，瀏覽器不一定會在離開時發 change，這裡補上
+function fieldFlush(el) { const need = !fieldSent && fieldStart.has(el) && el.value !== fieldStart.get(el) && (fieldStepped === el || isLiveField(el)); fieldStepped = null; if (need) el.dispatchEvent(new Event('change', { bubbles: true })); }
+document.addEventListener('focusout', (e) => { const el = e.target; if (document.activeElement === el) { fieldAway = el; return; } fieldFlush(el); setTimeout(fieldStatusSync, 0); }, true);
+window.addEventListener('keydown', (e) => {
+  const el = e.target; if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || !fieldDirty(el)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); fieldStepped = null; el.value = fieldStart.get(el); el.select?.(); fieldStatusSync();
+}, true);
+function fieldCommit() { const el = document.activeElement; if (!fieldDirty(el) || fieldSent) return; el.blur(); fieldFlush(el); }
+window.addEventListener('beforeunload', fieldCommit, true); window.addEventListener('pagehide', fieldCommit, true);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && matchMedia('(pointer:coarse)').matches) fieldCommit(); }); // 手機切走後可能直接被系統關掉，等不到 pagehide
+
+// 93) 記住上次開的工項與子步驟。重新整理看這個分頁自己的；重新開啟看最後一次用的
+const LAST_OPEN = 'work_item_last_open'; var lastOpenStr = '', openReady = false; // 啟動途中也會更新畫面，還原完成前不要寫，免得蓋掉上次的紀錄
+function rememberOpen() {
+  if (!openReady) return;
+  const str = JSON.stringify({ id: appState.activeItemId, sub: appState.activeSubStepId }); if (str === lastOpenStr) return; lastOpenStr = str;
+  try { sessionStorage.setItem(LAST_OPEN, str); localStorage.setItem(LAST_OPEN, str); } catch {}
+}
+function restoreOpen() {
+  openReady = true;
+  for (const get of [() => sessionStorage, () => localStorage]) {
+    try { const o = JSON.parse(get().getItem(LAST_OPEN) || 'null'), it = o && appState.library.find(i => i.id === o.id); if (!it) continue; appState.activeItemId = it.id; appState.activeSubStepId = (it.assemblySteps.find(s => s.id === o.sub) || it.assemblySteps[0])?.id || null; return true; } catch {}
+  }
+  return false;
+}
+window.addEventListener('focus', () => { lastOpenStr = ''; rememberOpen(); }); // 多分頁時以最後看的那個分頁為準
+
+```

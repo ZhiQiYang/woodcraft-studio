@@ -1,0 +1,8 @@
+node_modules/
+build2/
+mod87.mjs
+**/_full_mod.mjs
+par/mt/out.mjs
+par/mt9/out.mjs
+tut/_out/
+tut/resolved.json

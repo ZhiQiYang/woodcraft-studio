@@ -1,0 +1,154 @@
+【審查 #10｜以另一支料為基準擺放、間距、拖曳吸附】
+你是資深前端工程師。以下是木作 3D 工項流程編輯器（單一 HTML、純 JS、three.js r160、單位 mm、資料存 localStorage）的一段程式碼。請從四個面向審查：
+1. 功能正確性：找出 bug 與邊界條件問題，附具體輸入和錯誤結果。
+2. 效能：哪裡可以跑更快；說明複雜度與實際影響，只提值得做的。
+3. 冗餘與整潔：重複、死碼、可合併處；在「所有功能與輸出完全不變」前提下的簡化。
+4. 可維護性：命名、拆分、魔術數字、註解、可測試性。
+本輪重點：吸附計算的正確性（旋轉後的料、多選）、每次 pointermove 的計算量、重複的幾何程式能否共用。
+規則：只根據這段程式碼推論；沒給的函式不要假設行為，需要時標「推測」。每條發現寫：位置（函式名＋片段）、問題、修改（可直接替換的程式碼）、為什麼功能不變（或明說會改變什麼）、風險。最多 8 條，依價值排序。最後附完整的修改後版本（改動很小可只給 diff）。用繁體中文，盡量精簡。
+
+```js
+// 45) 以「另一支料」為基準來擺：兩支之間補一支、貼齊、輸入間距、直接拖物件本身
+var relMode = null;
+const relBanner = document.createElement('div'); relBanner.className = 'mode-banner'; relBanner.id = 'rel-banner'; editCanvasWrap.appendChild(relBanner);
+function relMeshOf(ref) { return editContentGroup.children.find(c => c.userData?.kind === ref.kind && c.userData.id === ref.id); }
+function relBox(mesh) { mesh.updateMatrixWorld(true); return new THREE.Box3().setFromObject(mesh); }
+function relSync() {
+  const on = !!relMode && appState.viewMode === 'edit' && appState.editStep === 3; if (relMode && !on) relMode = null;
+  relBanner.classList.toggle('visible', on); editCanvasWrap.classList.toggle('dim-cursor', on || (appState.assemblyTool === 'dim' && appState.editStep === 3 && appState.viewMode === 'edit'));
+  if (on) relBanner.textContent = relMode.type === 'attach' ? '貼齊：點一下要靠上去的那個面 · Esc 取消' : !relMode.a ? '補一支：先點第一支料的面 · Esc 結束' : !relMode.b ? '補一支：再點另一支料的面，中間自動補滿 · Esc 結束' : '補一支：再點這兩支任一處可繼續補 · Esc 結束';
+  document.querySelectorAll('[data-rel]').forEach(b => b.classList.toggle('toggled', on && relMode.type === b.dataset.rel)); queueMicrotask(modeSync);
+  if (!on) { relHover.visible = false; relPicked.visible = false; } else if (relMode.type !== 'between' || !relMode.a || relMode.b) relPicked.visible = false;
+}
+function relStart(type) {
+  if (relMode && relMode.type === type) { relMode = null; return relSync(); }
+  if (type === 'attach') { const sel = appState.selectedObjs.filter(r => r.kind === 'wood' || r.kind === 'layer'); if (sel.length !== 1) return showToast('先選一支要移動的料，再按「貼齊」', 'warning'); relMode = { type, ref: sel[0] }; }
+  else relMode = { type: 'between', a: null, b: null };
+  if (appState.assemblyTool !== 'translate') setTool('translate'); relSync();
+}
+function relHit(e, withSite) {
+  const rect = editRenderer.domElement.getBoundingClientRect(); pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1; raycaster.setFromCamera(pointer, editCamera);
+  const list = editContentGroup.children.filter(c => c.userData?.kind === 'wood' || c.userData?.kind === 'layer' || (withSite && c.userData?.site)); const h = withSite ? wHits(tolPick(e, list, true)).find(x => !x.object.userData.site || x.object.parent === editContentGroup) : tolPick(e, list, true)[0]; if (!h) return null;
+  let root = h.object; while (root.parent && root.parent !== editContentGroup) root = root.parent; return { hit: h, root };
+}
+function relSame(a, b) { return a && b && (a === b || (a.userData.kind && a.userData.kind === b.userData.kind && a.userData.id === b.userData.id) || (a.userData.site && a.userData.site === b.userData.site)); }
+function relFind(m) { return m.userData.kind ? relMeshOf({ kind: m.userData.kind, id: m.userData.id }) : editContentGroup.children.find(c => c.userData?.site && c.userData.site === m.userData.site); }
+function relAxis(h) { if (!h.hit.face) return -1; const n = h.hit.face.normal.clone().transformDirection(h.hit.object.matrixWorld), an = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)]; return an.indexOf(Math.max(...an)); }
+function betweenAdd(mA, mB, p, pref) {
+  const item = getCurrentItem(), A = relBox(mA), B = relBox(mB), ax = ['x', 'y', 'z']; let k = -1, gap = 0, lo = 0;
+  ax.forEach((n, i) => { const g1 = B.min[n] - A.max[n], g2 = A.min[n] - B.max[n], g = Math.max(g1, g2); if (g > gap) { gap = g; k = i; lo = g1 >= g2 ? A.max[n] : B.max[n]; } });
+  (pref || []).some(i => { if (i < 0) return false; const n = ax[i], g1 = B.min[n] - A.max[n], g2 = A.min[n] - B.max[n], g = Math.max(g1, g2); if (g < 10) return false; k = i; gap = g; lo = g1 >= g2 ? A.max[n] : B.max[n]; return true; });
+  if (k < 0 || gap < 10) { showToast('這兩個面之間沒有空隙，補不進去', 'warning'); return false; }
+  const src = [mA, mB].map(m => m.userData.kind === 'wood' ? getObjectData(item, { kind: 'wood', id: m.userData.id }) : null).find(Boolean), srcCut = src && item.cutRequests.find(c => c.id === src.cutReqId);
+  const raw = item.rawMaterials.find(r => r.id === srcCut?.rawId) || item.rawMaterials[0]; if (!raw) { showToast('請先在步驟 1 新增原料', 'error'); return false; }
+  const len = Math.round(gap);
+  const { half, rot } = btOrient(k, len, raw, A, B), pos = [0, 0, 0];
+  pos[k] = lo + gap / 2;
+  [0, 1, 2].filter(j => j !== k).forEach(j => { const n = ax[j], e = half[j], oMin = Math.max(A.min[n], B.min[n]), oMax = Math.min(A.max[n], B.max[n]);
+    if (oMax - oMin < 2 * e - 0.5) { pos[j] = oMax > oMin ? (oMin + oMax) / 2 : (Math.min(A.max[n], B.max[n]) + Math.max(A.min[n], B.min[n])) / 2; return; }
+    if (j === 1) { pos[j] = oMin + e; return; }
+    let c = Math.round(p[n] / 5) * 5; if (c - e - oMin < 40) c = oMin + e; else if (oMax - (c + e) < 40) c = oMax - e; pos[j] = Math.max(oMin + e, Math.min(oMax - e, c)); });
+  if (len > raw.length) { pushUndoSnapshot(`兩支之間補 ${len}mm`); const r = partAdd(item, raw, len, pos, rot); appState.selectedObjs = r.all.map(d => ({ kind: 'wood', id: d.instanceId })); saveLibraryToStorage(); renderAll(false); showToast(spSay(r, len)); return true; }
+  pushUndoSnapshot(`兩支之間補一支 ${len}mm`); const { c, made } = cutFor(item, raw.id, len), spare = c.qty - cutPlaced(item, c.id); if (spare <= 0) c.qty += 1;
+  const instId = uid('inst'); item.assemblyItems.push({ instanceId: instId, stepId: appState.activeSubStepId, cutReqId: c.id, name: c.name ? `${c.name} ${len}mm` : `加工件 ${len}mm`, w: raw.w, h: raw.h, length: len, pos: pos.map(v => Math.round(v * 10) / 10), rot, color: sanitizeColor(c.color, '#e09f3e') });
+  appState.selectedObjs = [{ kind: 'wood', id: instId }]; saveLibraryToStorage(); renderAll(false);
+  showToast(`已補上一支 ${len}mm` + (made ? '，步驟 2 已新增這個長度' : spare <= 0 ? '，步驟 2 已多裁 1 支' : '')); return true;
+}
+function attachTo(ref, h) {
+  const item = getCurrentItem(), d = getObjectData(item, ref), m = relMeshOf(ref); if (!d || !m || !h.hit.face) return false; if (relSame(m, h.root)) { showToast('要點「另一支」料的面', 'warning'); return false; }
+  const n = h.hit.face.normal.clone().transformDirection(h.hit.object.matrixWorld), ax = ['x', 'y', 'z'], an = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)], k = an.indexOf(Math.max(...an)), sgn = n.getComponent(k) >= 0 ? 1 : -1;
+  const S = relBox(m), T = relBox(h.root), delta = [0, 0, 0], kn = ax[k]; delta[k] = sgn > 0 ? T.max[kn] - S.min[kn] : T.min[kn] - S.max[kn];
+  [0, 1, 2].filter(j => j !== k).forEach(j => { const a = ax[j], sc = (S.min[a] + S.max[a]) / 2, base = h.hit.point[a] - sc; let best = base, bd = 61;
+    [T.min[a] - S.min[a], T.max[a] - S.max[a], (T.min[a] + T.max[a]) / 2 - sc].forEach(c => { const dd = Math.abs(c - base); if (dd < bd) { bd = dd; best = c; } }); delta[j] = best; });
+  pushUndoSnapshot('貼齊到另一支'); d.pos = d.pos.map((v, i) => Math.round((v + delta[i]) * 10) / 10); saveLibraryToStorage(); renderAll(false); showToast('已貼齊'); return true;
+}
+function handleRelClick(e) {
+  if (!relMode) return false; const h = relHit(e, true); if (!h) { showToast(relMode.type === 'attach' ? '請點在另一支料的面上' : '請點在料上', 'warning'); return true; }
+  if (relMode.type === 'attach') { if (attachTo(relMode.ref, h)) relMode = null; relSync(); return true; }
+  const a = relMode.a && relFind(relMode.a), b = relMode.b && relFind(relMode.b);
+  if (!a) relMode.a = h.root;
+  else if (!b) { if (relSame(a, h.root)) showToast('第二下要點「另一支」料', 'warning'); else if (betweenAdd(a, h.root, relMode.p || h.hit.point, [relMode.k ?? -1, relAxis(h)])) relMode.b = h.root; else { relMode.a = null; } }
+  else if (relSame(a, h.root) || relSame(b, h.root)) betweenAdd(a, b, h.hit.point, [relMode.k ?? -1]);
+  else { relMode.a = h.root; relMode.b = null; }
+  if (relMode.a && !relMode.b) { relMode.p = h.hit.point.clone(); relMode.k = relAxis(h); relFaceShow(relPicked, h); } relSync(); return true;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) relStart(b.dataset.rel); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && relMode) { e.preventDefault(); e.stopPropagation(); relMode = null; relSync(); showToast('已結束'); } }, true);
+// 間距：選兩支，直接輸入要的距離
+function gapInfo() {
+  const item = getCurrentItem(), sel = appState.selectedObjs.filter(r => r.kind === 'wood' || r.kind === 'layer'); if (sel.length !== 2 || appState.selectedObjs.length !== 2) return null;
+  const a = objExtent(item, sel[0]), b = objExtent(item, sel[1]); if (!a || !b) return null; let k = 0, best = -Infinity;
+  [0, 1, 2].forEach(i => { const g = Math.max(b.min[i] - a.max[i], a.min[i] - b.max[i]); if (g > best) { best = g; k = i; } });
+  const side = (b.min[k] + b.max[k]) >= (a.min[k] + a.max[k]) ? 1 : -1, cen = Math.abs((b.min[k] + b.max[k]) / 2 - (a.min[k] + a.max[k]) / 2);
+  return { a, b, k, side, gap: Math.round(best * 10) / 10, cen: Math.round(cen * 10) / 10 };
+}
+function gapApply() {
+  const g = gapInfo(); if (!g) return; const mode = document.getElementById('gap-mode').value, v = Number(document.getElementById('gap-val').value); if (!Number.isFinite(v) || v < 0) return showToast('請輸入 0 以上的數字', 'warning');
+  const cur = mode === 'cen' ? g.cen : g.gap, d = (v - cur) * g.side; if (Math.abs(d) < 0.05) return;
+  pushUndoSnapshot(`設定間距 ${v}mm`); g.b.d.pos[g.k] = Math.round((g.b.d.pos[g.k] + d) * 10) / 10; saveLibraryToStorage(); renderAll(false); showToast(`已把後選的那支沿 ${'XYZ'[g.k]} 軸移到${mode === 'cen' ? '中心距' : '淨距'} ${v} mm`);
+}
+{ const insp = document.getElementById('right-inspector');
+  new MutationObserver(() => {
+    if (insp.querySelector('.gap-box')) return; const g = gapInfo(), field = insp.querySelector('#insp-multi-step')?.closest('.field'); if (!g || !field) return;
+    const box = document.createElement('div'); box.className = 'gap-box field';
+    box.innerHTML = `<label for="gap-val">兩支的間距（移動後選的那支）</label><div class="gap-line"><select class="input" id="gap-mode" aria-label="間距算法"><option value="gap">淨距</option><option value="cen">中心距</option></select><input class="input num" id="gap-val" type="number" min="0" step="1" value="${Math.max(0, g.gap)}" /><button type="button" class="btn btn-sm btn-primary" id="gap-go">套用</button></div><span class="row-sub">目前沿 ${'XYZ'[g.k]} 軸：淨距 ${g.gap} mm · 中心距 ${g.cen} mm</span>`; field.after(box);
+  }).observe(insp, { childList: true });
+  insp.addEventListener('click', (e) => { if (e.target.closest('#gap-go')) gapApply(); });
+  insp.addEventListener('change', (e) => { if (e.target.id === 'gap-mode') { const g = gapInfo(); if (g) document.getElementById('gap-val').value = Math.max(0, e.target.value === 'cen' ? g.cen : g.gap); e.stopPropagation(); } }, true);
+  insp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'gap-val') { e.preventDefault(); gapApply(); } });
+}
+// 直接拖物件本身：抓著料在水平面上滑動，會吸附並顯示和旁邊的距離；拖空白處才是轉視角
+var bodyDrag = null;
+const dragTip = document.createElement('div'); dragTip.id = 'drag-tip'; editCanvasWrap.appendChild(dragTip);
+function dragGaps(mesh, skip) {
+  const D = relBox(mesh), out = { x: null, z: null };
+  editContentGroup.children.forEach(o => { if (skip.has(o) || !(o.userData?.kind === 'wood' || o.userData?.kind === 'layer' || o.userData?.site)) return; const B = relBox(o); if (B.max.y < D.min.y - 1 || B.min.y > D.max.y + 1) return;
+    if (B.max.z > D.min.z && B.min.z < D.max.z) { const g = Math.max(B.min.x - D.max.x, D.min.x - B.max.x); if (g >= -0.5 && (out.x === null || g < out.x)) out.x = Math.max(0, g); }
+    if (B.max.x > D.min.x && B.min.x < D.max.x) { const g = Math.max(B.min.z - D.max.z, D.min.z - B.max.z); if (g >= -0.5 && (out.z === null || g < out.z)) out.z = Math.max(0, g); } });
+  return out;
+}
+editCanvasWrap.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || e.pointerType === 'touch' || e.shiftKey || e.ctrlKey || e.metaKey || e.target !== editRenderer.domElement) return;
+  if (appState.viewMode !== 'edit' || appState.editStep !== 3 || appState.assemblyTool !== 'translate' || relMode || ghost || transformControls.axis || transformControls.dragging) return;
+  if (transformControls.object && typeof transformControls._getPointer === 'function') { try { transformControls.pointerHover(transformControls._getPointer(e)); } catch {} if (transformControls.axis) return; }
+  const h = relHit(e, false); if (!h || (appState.lockPreviousSteps && h.root.userData.stepId !== appState.activeSubStepId)) return;
+  const dir = editCamera.getWorldDirection(new THREE.Vector3()), lk = editCamera.isOrthographicCamera && Math.abs(dir.y) < 0.3 ? (Math.abs(dir.x) > Math.abs(dir.z) ? 0 : 2) : 1, nv = new THREE.Vector3().setComponent(lk, 1);
+  const q = new THREE.Vector3(), plane = new THREE.Plane(nv, -h.hit.point.getComponent(lk)); if (!raycaster.ray.intersectPlane(plane, q)) return;
+  bodyDrag = { ref: { kind: h.root.userData.kind, id: h.root.userData.id }, plane, lk, q0: q.clone(), x: e.clientX, y: e.clientY, on: false }; editOrbit.enabled = false;
+}, true);
+window.addEventListener('pointermove', (e) => {
+  const bd = bodyDrag; if (!bd) return; if (!e.buttons) { bodyDragEnd(false); return; }
+  if (!bd.on) { if (Math.hypot(e.clientX - bd.x, e.clientY - bd.y) < 6) return;
+    if (!appState.selectedObjs.some(s => s.kind === bd.ref.kind && s.id === bd.ref.id)) { appState.selectedObjs = [bd.ref]; refreshStep3SelectionUI(); }
+    const item = getCurrentItem(); bd.group = appState.selectedObjs.filter(r => r.kind !== 'fastener' || true).map(r => ({ r, d: getObjectData(item, r), m: relMeshOf(r) })).filter(x => x.d && x.m).map(x => ({ ...x, p0: x.m.position.clone(), p00: x.m.position.clone() }));
+    bd.main = bd.group.find(x => x.r.kind === bd.ref.kind && x.r.id === bd.ref.id); if (!bd.main) return bodyDragEnd(false); bd.on = true; bd.B = wNow(); bd.boxes = bd.group.map(x => wMB(x.m)); bd.mb = bd.group.indexOf(bd.main); bd.pos = bd.main.p0.clone(); transformControls.detach(); clearTip(); editCanvasWrap.classList.add('body-dragging'); }
+  bd.ev = e;
+  const rect = editRenderer.domElement.getBoundingClientRect(); pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1; raycaster.setFromCamera(pointer, editCamera);
+  const m = bd.main.m, off = bd.pos.clone().sub(bd.main.p0), now = wShift(bd.boxes, wArr(off)); let am;
+  if (bd.lk === 1) am = wAim(bd.B, bd.plane, now[bd.mb], bd.boxes[bd.mb]); else { const q = new THREE.Vector3(); am = raycaster.ray.intersectPlane(bd.plane, q) && q.length() < 60000 ? { q } : null; } if (!am) return;
+  const tg = (am.cen ? am.q.clone() : bd.main.p0.clone().add(am.q).sub(bd.q0)).round(); tg.setComponent(bd.lk, bd.main.p0.getComponent(bd.lk));
+  const fr = am.back ? bd.main.p0 : bd.pos, fb = am.back ? bd.boxes : now, stop = () => { if (wAlt || !bd.B.length) return; const r = wStop(bd.B, fb, wArr(m.position.clone().sub(fr)), am.order); if (r.hit) m.position.set(fr.x + r.d[0], fr.y + r.d[1], fr.z + r.d[2]); };
+  m.position.copy(tg); stop(); if (bd.lk !== 1) { const low = Math.min(...now.map(b => b.min[1])) + m.position.y - bd.pos.y, lim = Math.min(0, ...bd.boxes.map(b => b.min[1])); if (low < lim) m.position.y += lim - low; }
+  if (appState.magneticSnap) { const k = m.position.getComponent(bd.lk); try { applyMagneticSnapping(m); } catch {} m.position.setComponent(bd.lk, k); stop(); }
+  bd.pos = m.position.clone();
+  const dv = m.position.clone().sub(bd.main.p0); bd.group.forEach(x => { if (x !== bd.main) x.m.position.copy(x.p0).add(dv); });
+  const g = dragGaps(m, new Set(bd.group.map(x => x.m))), wr = editCanvasWrap.getBoundingClientRect(), parts = []; if (g.x !== null) parts.push(`左右距 ${Math.round(g.x)}`); if (g.z !== null) parts.push(`前後距 ${Math.round(g.z)}`);
+  const tw = wTouch(bd.B, wShift(bd.boxes, wArr(dv))[bd.mb]);
+  dragTip.textContent = (bd.copy ? '複製 · ' : '') + (tw ? (tw > 1 ? '已貼兩面牆 · ' : '已貼牆 · ') : '') + (bd.lk !== 1 ? `離地 ${Math.round(bd.boxes[bd.mb].min[1] + dv.y)} mm` : parts.length ? parts.join(' · ') + ' mm' : `移動 ${Math.round(dv.x)}, ${Math.round(dv.z)} mm`); dragTip.style.left = `${Math.min(wr.width - 190, e.clientX - wr.left + 16)}px`; dragTip.style.top = `${e.clientY - wr.top + 18}px`; dragTip.classList.add('show');
+});
+function bodyDragEnd(commit) {
+  const bd = bodyDrag; if (!bd) return; bodyDrag = null; editOrbit.enabled = true; dragTip.classList.remove('show'); editCanvasWrap.classList.remove('body-dragging'); try { clearSnapGuides(); } catch {}
+  if (!bd.on) return; const dv = bd.main.m.position.clone().sub(bd.main.p0);
+  bdGhost([]); const rows = bd.group.map(x => { const v = x.m.position.clone().sub(x.p00); return { r: x.r, d: x.d, pos: [r10(x.d.pos[0] + v.x), r10(x.d.pos[1] + v.y), r10(x.d.pos[2] + v.z)], rot: bd.turn && x.d.rot ? [x.m.rotation.x, x.m.rotation.y, x.m.rotation.z] : null }; });
+  if (commit && bd.copy) { if (dv.length() > 0.5 || bd.turn) { const it = getCurrentItem(); pushUndoSnapshot('拖曳複製'); appState.selectedObjs = cloneMoved(it, rows); saveLibraryToStorage(); showToast(`已複製 ${rows.length} 件，原本的留在原位`); } }
+  else if (commit && (dv.length() > 0.5 || bd.turn)) { pushUndoSnapshot('拖曳移動'); rows.forEach(x => { x.d.pos = x.pos; if (x.rot) x.d.rot = x.rot; }); saveLibraryToStorage(); }
+  renderAll(false);
+}
+window.addEventListener('pointerup', () => bodyDragEnd(true));
+window.addEventListener('keydown', (e) => { const bd = bodyDrag; if (!bd?.on || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopImmediatePropagation();
+  const m = bd.main.m, L = bd.group, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), c = m.position.clone(), un = (B) => ({ min: [0, 1, 2].map(k => Math.min(...B.map(b => b.min[k]))), max: [0, 1, 2].map(k => Math.max(...B.map(b => b.max[k]))) });
+  L.forEach(x => { if (x !== bd.main) x.m.position.sub(c).applyQuaternion(q).add(c); if (x.d.rot) x.m.quaternion.premultiply(q); }); bd.turn = true; const v = wAlt ? [0, 0, 0] : wPush(bd.B, un(L.map(x => wMB(x.m)))); L.forEach(x => x.m.position.add(new THREE.Vector3(...v)));
+  bd.pos = m.position.clone(); const dv = bd.pos.clone().sub(bd.main.p0); L.forEach(x => { if (x !== bd.main) x.p0 = x.m.position.clone().sub(dv); }); bd.boxes = wShift(L.map(x => wMB(x.m)), wArr(dv.clone().negate())); window.dispatchEvent(new PointerEvent('pointermove', { clientX: bd.ev.clientX, clientY: bd.ev.clientY, buttons: 1, pointerType: 'mouse' })); }, true);
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bodyDrag?.on) { e.preventDefault(); e.stopPropagation(); bodyDragEnd(false); } }, true);
+
+```

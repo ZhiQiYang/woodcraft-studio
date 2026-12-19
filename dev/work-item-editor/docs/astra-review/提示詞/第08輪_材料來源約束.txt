@@ -1,0 +1,70 @@
+【審查 #8｜材料來源約束：後面步驟用到的料一定來自前面步驟】
+你是資深前端工程師。以下是木作 3D 工項流程編輯器（單一 HTML、純 JS、three.js r160、單位 mm、資料存 localStorage）的一段程式碼。請從四個面向審查：
+1. 功能正確性：找出 bug 與邊界條件問題，附具體輸入和錯誤結果。
+2. 效能：哪裡可以跑更快；說明複雜度與實際影響，只提值得做的。
+3. 冗餘與整潔：重複、死碼、可合併處；在「所有功能與輸出完全不變」前提下的簡化。
+4. 可維護性：命名、拆分、魔術數字、註解、可測試性。
+本輪重點：約束檢查的正確性（步驟順序、數量、刪除或移動料之後）、效能（每次重畫都全部重算？）、與裁切計畫的一致性。
+規則：只根據這段程式碼推論；沒給的函式不要假設行為，需要時標「推測」。每條發現寫：位置（函式名＋片段）、問題、修改（可直接替換的程式碼）、為什麼功能不變（或明說會改變什麼）、風險。最多 8 條，依價值排序。最後附完整的修改後版本（改動很小可只給 diff）。用繁體中文，盡量精簡。
+
+```js
+// 37) 材料來源約束：後面步驟用到的東西一定來自前面步驟。需求往前傳——施工用了幾支，加工件就至少幾支；裁切要幾支原料，備料就至少幾支；板材構件也一律登記在步驟 1
+var supplyBusy = false, supplyPending = null;
+function stockFits(l, st) { const a = [l.w, l.h, l.d].sort((x, y) => x - y), b = [st.w, st.h, st.d].sort((x, y) => x - y); return a.every((v, i) => v <= b[i] + 0.01); }
+function stockSame(x, l) { const base = (n) => String(n || '').replace(/\s*#\d+$/, ''); return x.w === l.w && x.h === l.h && x.d === l.d && (base(x.name) === base(l.name) || x.color === l.color); }
+function stockUsed(item, id) { return item.extraLayers.filter(l => l.stockId === id).length; }
+function stockTotal(item) { return (item.stock || []).reduce((n, x) => n + x.qty, 0); }
+function reconcileSupply(item) {
+  const msgs = []; if (!item || !Array.isArray(item.rawMaterials)) return msgs; if (!Array.isArray(item.stock)) item.stock = [];
+  repairRefs(item.rawMaterials, item.cutRequests, item.assemblyItems, msgs); if (typeof applyModRules === 'function') applyModRules(item, msgs);
+  const cutMap = new Map(item.cutRequests.map(c => [c.id, c])), rawMap = new Map(item.rawMaterials.map(r => [r.id, r])), cutName = (c) => c.name || `${c.targetLength}mm 加工件`;
+  const n0 = item.assemblyItems.length; item.assemblyItems = item.assemblyItems.filter(p => cutMap.has(p.cutReqId)); if (item.assemblyItems.length < n0) msgs.push(`移除 ${n0 - item.assemblyItems.length} 支找不到加工來源的料`);
+  const used = new Map(); item.assemblyItems.forEach(p => { used.set(p.cutReqId, (used.get(p.cutReqId) || 0) + 1); const c = cutMap.get(p.cutReqId), r = rawMap.get(c.rawId); p.length = c.targetLength; if (r) { p.w = r.w; p.h = r.h; } });
+  item.cutRequests.forEach(c => { const u = used.get(c.id) || 0; if (u > c.qty) { supOwn(c); c.qty = u; msgs.push(`加工件「${cutName(c)}」調整為 ${u} 支（施工步驟已用 ${u} 支）`); } supFollow(c, u, 0); });
+  item.cutRequests = item.cutRequests.filter(c => c.qty > 0);
+  syncSticks(item);
+  computeCuttingPlan(item).results.forEach(({ raw, bins }) => { if (bins.length > raw.qty) { supOwn(raw); raw.qty = bins.length; msgs.push(`原料「${raw.name}」備料調整為 ${bins.length} 支（裁切計畫需要 ${bins.length} 支）`); } const q0 = raw.qty; if (supFollow(raw, bins.length, 1)) msgs.push(`步驟 1 備料已跟著減少：「${raw.name}」${q0} → ${raw.qty} 支`); });
+  item.extraLayers.forEach(l => {
+    let st = item.stock.find(x => x.id === l.stockId); if (st && !stockFits(l, st)) st = null;
+    if (!st) st = item.stock.find(x => stockSame(x, l));
+    if (!st) { st = { id: uid('stk'), name: String(l.name || '構件').replace(/\s*#\d+$/, ''), w: l.w, h: l.h, d: l.d, color: l.color, opacity: l.opacity ?? 0.9, qty: 0, auto: 1 }; item.stock.push(st); msgs.push(`步驟 1 備料新增「${st.name}」`); }
+    l.stockId = st.id;
+  });
+  item.stock = item.stock.filter(st => { const u = stockUsed(item, st.id); if (st.auto) { if (!u) return false; st.qty = u; return true; } if (u > st.qty) { supOwn(st); st.qty = u; msgs.push(`「${st.name}」備料調整為 ${u} 件（施工步驟已用 ${u} 件）`); } const q0 = st.qty; if (supFollow(st, u, 1)) msgs.push(`步驟 1 備料已跟著減少：「${st.name}」${q0} → ${st.qty} 件`); return true; });
+  return msgs;
+}
+function supplyGuard(fromRender) {
+  if (supplyBusy) return; migrate6mm(); const item = appState.library.find(i => i.id === appState.activeItemId) || appState.library[0]; if (!item) return;
+  const fresh = !Array.isArray(item.stock) || !Array.isArray(item.sticks); supplyBusy = true; let msgs = []; try { msgs = reconcileSupply(item); if (fromRender && (msgs.length || fresh)) saveLibraryToStorage(); } finally { supplyBusy = false; }
+  if (!msgs.length || (fresh && !msgs.some(m => m.startsWith('已補建')))) return;
+  const first = !supplyPending; supplyPending = (supplyPending || []).concat(msgs); if (!first) return;
+  setTimeout(() => { const all = supplyPending; supplyPending = null; if (!fromRender) renderAll(false); showToast(all.length === 1 ? all[0] : `${all[0]}（另有 ${all.length - 1} 項一起調整）`); }, 0);
+}
+function addStockBoards(targetGroup, item, zStart) {
+  let z = zStart + 80; (item.stock || []).forEach(st => { if (!st.qty) return; const L = Math.max(st.w, st.d), Wd = Math.min(st.w, st.d), show = Math.min(st.qty, 24);
+    for (let i = 0; i < show; i++) { const m = createBoxMesh(L, st.h, Wd, st.color, st.opacity ?? 0.9, 0x475569); m.position.set(0, st.h / 2 + i * (st.h + 3), z + Wd / 2); targetGroup.add(m); } z += Wd + 160; });
+}
+function stockHint(item, cl) { const st = (item.stock || []).find(x => stockSame(x, cl)); return `<span class="stock-hint">${st ? `備料 ${st.qty} 件 · 已用 ${stockUsed(item, st.id)}` : '尚未備料，放入時自動登記'}</span>`; }
+function stockCardHtml(item) {
+  const list = item.stock || [];
+  return `<div class="card-box"><div class="card-title"><span>板材與構件備料 (<span class="num">${list.length}</span>)</span><button class="btn btn-sm" data-stock-act="add">${ic('plus')}新增</button></div><div class="row-sub" style="margin-bottom:8px;line-height:1.55;">步驟 3 放入的板材、填充材都從這裡來。施工時不夠會自動補到這裡。</div><div class="item-list">${list.map(st => { const u = stockUsed(item, st.id); return `<div class="row-card-col"><input class="input" value="${esc(st.name)}" data-stock-id="${esc(st.id)}" data-stock-k="name" aria-label="備料名稱" /><div class="form-grid-3"><div class="field"><label>寬 W</label><input class="input num" type="number" value="${st.w}" data-stock-id="${esc(st.id)}" data-stock-k="w" /></div><div class="field"><label>厚 H</label><input class="input num" type="number" value="${st.h}" data-stock-id="${esc(st.id)}" data-stock-k="h" /></div><div class="field"><label>深 D</label><input class="input num" type="number" value="${st.d}" data-stock-id="${esc(st.id)}" data-stock-k="d" /></div></div><div class="qty-bar"><div class="qty-stepper"><button class="btn btn-icon" data-stock-adj="-1" data-stock-id="${esc(st.id)}" aria-label="減少數量">－</button><input class="input num" type="number" min="${Math.max(1, u)}" value="${st.qty}" style="width:62px;text-align:center;" data-stock-id="${esc(st.id)}" data-stock-k="qty" aria-label="備料數量" /><button class="btn btn-icon" data-stock-adj="1" data-stock-id="${esc(st.id)}" aria-label="增加數量">＋</button></div><span class="row-sub num">已用 ${u} 件</span><button class="btn btn-sm btn-danger" data-stock-del="${esc(st.id)}">${ic('trash')}刪除</button></div></div>`; }).join('') || '<div class="row-sub">尚未備料。可在這裡新增，或直接到步驟 3 放入構件。</div>'}</div></div>`;
+}
+function stockEdit(id, label, fn) { const item = getCurrentItem(), st = (item.stock || []).find(x => x.id === id); if (!st) return; pushUndoSnapshot(label); const r = fn(st, item); delete st.auto; saveLibraryToStorage(); renderAll(false); if (typeof r === 'string') showToast(r, 'warning'); }
+document.addEventListener('click', (e) => {
+  const t = e.target.closest?.('[data-stock-act],[data-stock-adj],[data-stock-del]'); if (!t || !t.closest('#sidebar')) return; const item = getCurrentItem();
+  if (t.dataset.stockAct === 'add') { pushUndoSnapshot('新增板材備料'); if (!Array.isArray(item.stock)) item.stock = []; item.stock.push({ id: uid('stk'), name: '新板材', w: 1220, h: 6, d: 2440, color: '#e5e7eb', opacity: 0.9, qty: 1 }); saveLibraryToStorage(); renderAll(false); }
+  else if (t.dataset.stockAdj) stockEdit(t.dataset.stockId, '調整備料數量', (st, it) => { const u = stockUsed(it, st.id), v = st.qty + Number(t.dataset.stockAdj); if (v < Math.max(1, u)) return u ? `施工步驟已用 ${u} 件，不能少於這個數量` : '備料最少 1 件'; st.qty = v; });
+  else if (t.dataset.stockDel) { const st = (item.stock || []).find(x => x.id === t.dataset.stockDel); if (!st) return; const u = stockUsed(item, st.id), go = () => { pushUndoSnapshot(`刪除備料「${st.name}」`); item.extraLayers = item.extraLayers.filter(l => l.stockId !== st.id); item.stock = item.stock.filter(x => x.id !== st.id); appState.selectedObjs = []; saveLibraryToStorage(); renderAll(false); };
+    u ? openConfirmModal('刪除備料', `刪除「${st.name}」會連帶移除施工步驟中已放入的 ${u} 件，確定要刪除嗎？`, go) : go(); }
+});
+document.addEventListener('change', (e) => {
+  const el = e.target.closest?.('[data-stock-k]'); if (!el || !el.closest('#sidebar')) return; const k = el.dataset.stockK;
+  stockEdit(el.dataset.stockId, '修改備料', (st, it) => {
+    if (k === 'name') { st.name = el.value.trim().slice(0, 40) || st.name; return; }
+    const v = Number(el.value); if (!Number.isFinite(v) || v <= 0) return '請輸入大於 0 的數字';
+    if (k === 'qty') { const u = stockUsed(it, st.id), q = Math.round(v); if (q < Math.max(1, u)) { st.qty = Math.max(1, u); return u ? `施工步驟已用 ${u} 件，不能少於這個數量` : '備料最少 1 件'; } st.qty = q; return; }
+    const next = { ...st, [k]: v }, bad = it.extraLayers.filter(l => l.stockId === st.id && !stockFits(l, next)).length; if (bad) return `施工步驟有 ${bad} 件比這個尺寸大，請先調整它們再改備料尺寸`; st[k] = v;
+  });
+});
+
+```

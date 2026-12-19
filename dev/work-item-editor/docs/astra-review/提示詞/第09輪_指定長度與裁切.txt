@@ -1,0 +1,94 @@
+【審查 #9｜組裝時直接指定長度、每支原料記住裁切（含排版修正）】
+你是資深前端工程師。以下是木作 3D 工項流程編輯器（單一 HTML、純 JS、three.js r160、單位 mm、資料存 localStorage）的一段程式碼。請從四個面向審查：
+1. 功能正確性：找出 bug 與邊界條件問題，附具體輸入和錯誤結果。
+2. 效能：哪裡可以跑更快；說明複雜度與實際影響，只提值得做的。
+3. 冗餘與整潔：重複、死碼、可合併處；在「所有功能與輸出完全不變」前提下的簡化。
+4. 可維護性：命名、拆分、魔術數字、註解、可測試性。
+本輪重點：改長度後裁切計畫同步的正確性、與 syncSticks 的互動、邊界（長度超過原料、改成 0 或負數、多選）。
+規則：只根據這段程式碼推論；沒給的函式不要假設行為，需要時標「推測」。每條發現寫：位置（函式名＋片段）、問題、修改（可直接替換的程式碼）、為什麼功能不變（或明說會改變什麼）、風險。最多 8 條，依價值排序。最後附完整的修改後版本（改動很小可只給 diff）。用繁體中文，盡量精簡。
+
+```js
+// 42) 組裝時直接指定長度：不用先回步驟 2 算尺寸，取料或改長度後裁切計畫自動同步
+function cutFor(item, rawId, len, like) {
+  let c = item.cutRequests.find(x => x.rawId === rawId && x.targetLength === len && (!like || (x.name || '') === (like.name || ''))) || item.cutRequests.find(x => x.rawId === rawId && x.targetLength === len), made = false;
+  if (!c) { c = { id: uid('cut'), rawId, name: like?.name || '', targetLength: len, qty: 0, color: PALETTE[item.cutRequests.length % PALETTE.length] }; item.cutRequests.push(c); made = true; }
+  return { c, made };
+}
+function cutPlaced(item, id) { return item.assemblyItems.filter(p => p.cutReqId === id).length; }
+function lenCheck(raw, v) {
+  const len = Math.round(Number(v) * 10) / 10; if (!Number.isFinite(len) || len < 10) { showToast('請輸入 10mm 以上的長度', 'warning'); return 0; }
+  if (len > 20000) { showToast('長度最多 20000mm', 'warning'); return 0; } return len;
+}
+function takeRowHtml(item) { return '';
+  if (!item.rawMaterials.length) return ''; const one = item.rawMaterials.length === 1;
+  return `<div class="take-row"><div class="take-line">${one ? '' : `<select class="input" id="take-raw" aria-label="從哪種原料裁">${item.rawMaterials.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`}<input class="input num" id="take-len" type="number" min="10" step="1" placeholder="需要的長度 mm" aria-label="需要的長度" /><button type="button" class="btn btn-sm btn-primary" id="btn-take-len">${ic('plus')}取一支</button></div><div class="row-sub" style="line-height:1.55;">直接輸入要用的長度就好，步驟 2 的裁切會自動補上，剩下的料頭也會跟著更新。</div></div>`;
+}
+function takeLength(v, rawId) {
+  const item = getCurrentItem(), raw = item.rawMaterials.find(r => r.id === (rawId || document.getElementById('take-raw')?.value)) || item.rawMaterials[0]; if (!raw) return showToast('請先在步驟 1 新增原料', 'error');
+  const len = lenCheck(raw, v ?? document.getElementById('take-len')?.value); if (!len) return; if (len > raw.length) return longTake(raw, len);
+  pushUndoSnapshot(`取用 ${len}mm 角材`); const { c, made } = cutFor(item, raw.id, len), spare = c.qty - cutPlaced(item, c.id); if (spare <= 0) c.qty += 1;
+  const instId = uid('inst'), pos = findNonOverlappingPos(item, raw.h / 2 + 60, [len / 2, raw.h / 2, raw.w / 2]);
+  item.assemblyItems.push({ instanceId: instId, stepId: appState.activeSubStepId, cutReqId: c.id, name: c.name ? `${c.name} ${len}mm` : `加工件 ${len}mm`, w: raw.w, h: raw.h, length: len, pos, rot: [0, 0, 0], color: sanitizeColor(c.color, '#e09f3e') });
+  appState.selectedObjs = [{ kind: 'wood', id: instId }]; appState.assemblyTool = 'translate'; saveLibraryToStorage(); renderAll(false); startGhostFollow('wood', instId);
+  showToast(made ? `步驟 2 已新增裁切 ${len}mm × 1` : spare <= 0 ? `步驟 2 的 ${len}mm 已多裁 1 支` : `已取用步驟 2 現有的 ${len}mm`);
+}
+function retargetPart(part, v) {
+  const item = getCurrentItem(), old = item.cutRequests.find(c => c.id === part.cutReqId), raw = item.rawMaterials.find(r => r.id === old?.rawId); if (!old || !raw) return false;
+  const len = lenCheck(raw, v); if (!len) return false; if (len === part.length) return true; if (len > raw.length) return longRetarget(part, raw, len);
+  pushUndoSnapshot(`改長度為 ${len}mm`); const autoName = part.name === (old.name ? `${old.name} ${old.targetLength}mm` : `加工件 ${old.targetLength}mm`);
+  const solo = cutPlaced(item, old.id) === 1 && old.qty === 1; let c;
+  if (solo && !item.cutRequests.some(x => x !== old && x.rawId === raw.id && x.targetLength === len)) { old.targetLength = len; c = old; }
+  else { c = cutFor(item, raw.id, len, old).c; if (c.qty - cutPlaced(item, c.id) <= 0) c.qty += 1; part.cutReqId = c.id; old.qty -= 1; if (old.qty <= 0 && !cutPlaced(item, old.id)) item.cutRequests = item.cutRequests.filter(x => x !== old); part.color = sanitizeColor(c.color, '#e09f3e'); }
+  part.length = len; if (autoName) part.name = c.name ? `${c.name} ${len}mm` : `加工件 ${len}mm`;
+  saveLibraryToStorage(); renderAll(false); showToast(`已改為 ${len}mm，步驟 2 的裁切已同步`); return true;
+}
+document.addEventListener('click', (e) => { if (e.target.closest('#btn-take-len')) takeLength(); });
+function takeLengthOk(v, rawId) { const n = getCurrentItem().assemblyItems.length; takeLength(v, rawId); return getCurrentItem().assemblyItems.length > n; }
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'take-len') { e.preventDefault(); takeLength(); } });
+{ const insp = document.getElementById('right-inspector');
+  new MutationObserver(() => {
+    if (appState.selectedObjs.length !== 1 || appState.selectedObjs[0].kind !== 'wood' || insp.querySelector('#insp-len')) return; const anchor = insp.querySelector('#insp-step')?.closest('.field'); if (!anchor) return;
+    const p = getObjectData(getCurrentItem(), appState.selectedObjs[0]); if (!p) return;
+    const box = document.createElement('div'); box.className = 'field'; box.innerHTML = `<label for="insp-len">長度 (mm)</label><input class="input num" id="insp-len" type="number" min="10" step="1" value="${p.length}" title="改這裡，步驟 2 的裁切會自動同步" /><span class="row-sub" style="margin-top:3px;">改長度後，步驟 2 的裁切與料頭會自動更新</span>${partRawTag(getCurrentItem(), p) ? `<span class="row-sub raw-tag">原料：${esc(partRawTag(getCurrentItem(), p))}</span>` : ''}`; anchor.after(box);
+  }).observe(insp, { childList: true });
+  insp.addEventListener('change', (e) => { if (e.target.id !== 'insp-len') return; e.stopPropagation(); const p = getObjectData(getCurrentItem(), appState.selectedObjs[0]); if (!p) return; if (!retargetPart(p, e.target.value)) e.target.value = p.length; }, true);
+}
+
+// 43) 每支原料固定記住自己被裁成哪些加工件：新需求另開新料，舊料不動；想省料時才手動重新排版
+function syncSticks(item) {
+  const kerf = Math.max(0, Number(item.kerf) || 0), cutMap = new Map(item.cutRequests.map(c => [c.id, c])), rawMap = new Map(item.rawMaterials.map(r => [r.id, r]));
+  if (!Array.isArray(item.sticks)) { item.sticks = []; computeCuttingPlanAuto(item).results.forEach(({ raw, bins }) => bins.forEach(b => item.sticks.push({ id: uid('bar'), rawId: raw.id, segs: b.segments.map(x => x.cutReqId) }))); }
+  const count = new Map(), used = (st) => st.segs.reduce((a, id, i) => a + cutMap.get(id).targetLength + (i ? kerf : 0), 0);
+  item.sticks = item.sticks.filter(st => rawMap.has(st.rawId));
+  item.sticks.forEach(st => { const L = rawMap.get(st.rawId).length, ol = Array.isArray(st.len) && st.len.length === st.segs.length ? st.len : null, lost = (v) => { if (v > 0) st.was = [...(Array.isArray(st.was) ? st.was : []), v].slice(-20); return false; }; // 刪掉的長度記著，同長度的料再放回來就用原來這一段
+    st.segs = st.segs.filter((id, ix) => { const c = cutMap.get(id); if (!c || c.rawId !== st.rawId || c.targetLength > L) return lost(ol?.[ix]); const n = count.get(id) || 0; if (n >= c.qty) return lost(c.targetLength); count.set(id, n + 1); return true; });
+    while (st.segs.length > 1 && used(st) > L) { const id = st.segs.pop(); count.set(id, count.get(id) - 1); } });
+  item.cutRequests.forEach(c => { const raw = rawMap.get(c.rawId); if (!raw || c.targetLength > raw.length) return; const fresh = [];
+    for (let k = (count.get(c.id) || 0); k < c.qty; k++) { const bk = item.sticks.find(x => x.rawId === raw.id && Array.isArray(x.was) && x.was.includes(c.targetLength) && x.segs.length && used(x) + kerf + c.targetLength <= raw.length); if (bk) { bk.was.splice(bk.was.indexOf(c.targetLength), 1); if (!bk.was.length) delete bk.was; bk.segs.push(c.id); continue; } let st = fresh.find(x => used(x) + kerf + c.targetLength <= raw.length); if (!st) { st = { id: uid('bar'), rawId: raw.id, segs: [] }; fresh.push(st); item.sticks.push(st); } st.segs.push(c.id); } });
+  item.sticks = item.sticks.filter(st => st.segs.length); item.sticks.forEach(st => { st.len = st.segs.map(id => cutMap.get(id).targetLength); });
+}
+function stickPlan(item) {
+  const kerf = Math.max(0, Number(item.kerf) || 0), results = [], issues = [], cutMap = new Map(item.cutRequests.map(c => [c.id, c]));
+  for (const raw of item.rawMaterials) {
+    item.cutRequests.filter(c => c.rawId === raw.id && c.targetLength > raw.length).forEach(r => issues.push(`「${r.name ? `${r.name} (${r.targetLength}mm)` : `${r.targetLength}mm 加工件`}」超過原料「${raw.name}」總長 ${raw.length}mm，無法裁切。`));
+    let cutLen = 0; const bins = item.sticks.filter(st => st.rawId === raw.id).map(st => {
+      const segments = st.segs.map(id => cutMap.get(id)).filter(c => c && c.rawId === raw.id).map(c => ({ cutReqId: c.id, length: c.targetLength, color: sanitizeColor(c.color, '#e09f3e') }));
+      let rem = raw.length - segments.reduce((a, x, i) => a + x.length + (i ? kerf : 0), 0); if (rem > 0) rem = Math.max(0, rem - kerf); segments.forEach(x => { cutLen += x.length; });
+      return { segments, remaining: Math.max(0, rem), stickId: st.id }; }).filter(b => b.segments.length);
+    const shortage = bins.length > raw.qty; if (shortage) issues.push(`原料「${raw.name}」不足：需要 ${bins.length} 支，目前僅 ${raw.qty} 支（差 ${bins.length - raw.qty} 支）。`);
+    const total = bins.length * raw.length; results.push({ raw, bins, shortage, totalUsedStock: bins.length, yieldRate: total ? ((cutLen / total) * 100).toFixed(1) : '0.0' });
+  }
+  const rawIds = new Set(item.rawMaterials.map(r => r.id)); item.cutRequests.forEach(c => { if (!rawIds.has(c.rawId)) issues.push(`加工件「${c.name || c.targetLength + 'mm'}」對應的原料已不存在。`); });
+  return { results, issues, hasShortage: issues.length > 0 };
+}
+function repackSticks() {
+  const item = getCurrentItem(); if (!item) return; const plan = computeCuttingPlanAuto(item), before = (item.sticks || []).length, after = plan.results.reduce((n, r) => n + r.bins.length, 0);
+  if (after >= before) return showToast(plan.optimal ? `目前用 ${before} 支原料，已經是最少支數` : '本次沒有找到更省的排法');
+  pushUndoSnapshot('重新排版省料'); delete item.sticks; saveLibraryToStorage(); renderAll(false); if (stOpen) stApply(true);
+  showToast(`已重新排版：用到的原料從 ${before} 支變成 ${after} 支，多出 ${before - after} 支整料可以少備`);
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-repack]')) { e.stopPropagation(); repackSticks(); } }, true);
+const repackPill = document.createElement('div'); repackPill.id = 'repack-pill'; repackPill.innerHTML = `<button type="button" data-repack title="現在每筆新需求都另開新料、舊料不動。想省料時按這裡，把所有加工件重新排進最少支數的原料">重新排版省料</button>`; document.getElementById('edit-pills').appendChild(repackPill);
+function syncRepack() { repackPill.style.display = appState.viewMode === 'edit' && appState.editStep === 2 ? 'flex' : 'none'; }
+
+```
