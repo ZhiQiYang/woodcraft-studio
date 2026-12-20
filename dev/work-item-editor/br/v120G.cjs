@@ -7,10 +7,10 @@ const T = async (ev) => JSON.parse(await ev('JSON.stringify(window.__T.splice(0)
   { const { b, page, ev } = await room({ vp: { width: 1440, height: 900 } });
     // 低 1：原料長度 0 → 不加、欄位改成 50；再按一次才加
     await page.click('.edit-step-btn[data-edit-step="1"]'); await page.waitForTimeout(400); await T(ev);
-    const n0 = await ev('getCurrentItem().rawMaterials.length'); await page.fill('#inp-raw-len', '0'); await page.click('#btn-add-raw'); await page.waitForTimeout(300);
+    const n0 = await ev('getCurrentItem().rawMaterials.length'); await page.click('#inp-raw-len'); await page.waitForTimeout(300); await page.fill('#inp-raw-len', '0'); await page.click('#btn-add-raw'); await page.waitForTimeout(300);
     let t = await T(ev); ok(await ev('getCurrentItem().rawMaterials.length') === n0 && await page.inputValue('#inp-raw-len') === '50' && t.some(x => /長度改成 50.*還沒加入/.test(x)), '低1 原料長度 0：不加，欄位改成 50，說還沒加入', t);
     await page.click('#btn-add-raw'); await page.waitForTimeout(300); ok(await ev('getCurrentItem().rawMaterials.length') === n0 + 1, '低1 看過再按一次：加入（長 50）', await ev('getCurrentItem().rawMaterials.slice(-1)[0].length'));
-    await page.fill('#inp-raw-len', ''); await page.click('#btn-add-raw'); await page.waitForTimeout(300); ok(await ev('getCurrentItem().rawMaterials.length') === n0 + 1, '低1 長度空白：不加');
+    await page.click('#inp-raw-len'); await page.waitForTimeout(300); await page.fill('#inp-raw-len', ''); await page.click('#btn-add-raw'); await page.waitForTimeout(300); ok(await ev('getCurrentItem().rawMaterials.length') === n0 + 1, '低1 長度空白：不加');
     await T(ev); await page.evaluate(() => { document.getElementById('inp-raw-len').value = '2424'; }); await page.click('#btn-add-raw'); await page.waitForTimeout(300); const t1 = await T(ev); ok(await ev('getCurrentItem().rawMaterials.length') === n0 + 2, '低1 正常數字：一次就加', { t1, vals: await page.evaluate(() => ['w', 'h', 'len', 'qty'].map(k => document.getElementById('inp-raw-' + k).value)) });
     await page.click('.edit-step-btn[data-edit-step="3"]'); await page.waitForTimeout(500); await T(ev);
     // 低 2：放角材打 700，Esc 一次就結束，長度回到打之前

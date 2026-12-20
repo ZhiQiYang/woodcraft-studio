@@ -119,7 +119,7 @@ const setup = (px, o = {}) => { for (const k in els) delete els[k]; el(px + '-pl
   els['m-sf-st'].selectedOptions = [{ dataset: { big: '2440', small: '1220', h: '9' } }]; ui.plSync('m-sf'); ok(els['m-sf-sub'].value === '348.9', '#3 換 2440 板 → 348.9', els['m-sf-sub'].value);
   els['m-sf-at'].value = ''; els['m-sf-tilt'].value = '180'; ui.plSync('m-sf'); ok(els['m-sf-sub'].value === '348.9', '#3 沒按天花按鈕但水平面朝下 → 也帶入');
   els['m-sf-tilt'].value = '90'; ui.plSync('m-sf'); ok(els['m-sf-sub'].value === '', '#3 改成立面 → 自動帶的清掉', els['m-sf-sub'].value);
-  els['m-sf-tilt'].value = '0'; ui.plSync('m-sf'); ok(els['m-sf-sub'].value === '', '#3 地板（朝上）→ 空白');
+  els['m-sf-tilt'].value = '0'; ui.plSync('m-sf'); ok(els['m-sf-sub'].value === '348.9', '#3 地板（朝上）→ 也帶入（120J 第二十四輪低 6：地板預設空白、產生後才提醒下垂，改成和天花一樣自動帶）', els['m-sf-sub'].value);
   els['m-sf-tilt'].value = '180'; els['m-sf-sub'].value = '300'; els['m-sf-sub'].dataset.user = '1'; ui.plSync('m-sf'); ok(els['m-sf-sub'].value === '300', '#3 使用者改過就不覆蓋'); }
 // #2 天花完成面欄位旁的樑底提示
 { const R = api.roomBox(it0), b = ui.rfBeam(it0, R); ok(b && Math.round(b.y) === 2100 && b.n === 'RC 樑', '#2 找到最低的樑 RC 樑 2100', JSON.stringify(b)); ok(/data-yb="2100" data-nm="RC 樑" hidden/.test(ui.rfBeamSpan('m-sf', R)), '#2 欄位旁的樑底資料');
