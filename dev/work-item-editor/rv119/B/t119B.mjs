@@ -54,7 +54,7 @@ ok(nearV(X.dtLzPick({ ax: 'z', v: -50 }, null, [800, 2400, -50]), [800, 1000, -5
 { const m = (o) => X.dtModeNow({ on: true, ...o }); ok(X.dtModeNow({ on: false }) === null, '工具沒開不接手狀態條');
   ok(m({ sub: 'idle' }).join('|') === 'rel|基準面／雷射|點線一下就彈墨線', '待命');
   ok(m({ sub: 'new', draft: { ax: 'y', v: 1 } }).join('|') === 'rel|新增水平面|打離地高度，Enter 確定', '輸入中（水平）');
-  ok(m({ sub: 'new', draft: { ax: 'x', v: 1 } }).join('|') === 'rel|新增直立面|打X 位置，Enter 確定' && m({ sub: 'new', draft: { ax: 'z', v: 1 } })[2] === '打Z 位置，Enter 確定', '輸入中（直立面換成 X、Z 位置）');
+  ok(m({ sub: 'new', draft: { ax: 'x', v: 1 } }).join('|') === 'rel|新增直立面|打 X 位置，Enter 確定' && m({ sub: 'new', draft: { ax: 'z', v: 1 } })[2] === '打 Z 位置，Enter 確定', '輸入中（直立面換成 X、Z 位置）');
   ok(m({ sub: 'face' }).join('|') === 'rel|基準面|點一個面（料、板、牆都可以）' && m({ sub: 'off' }).join('|') === 'rel|基準面|往外偏移幾 mm？Enter 確定（負數＝往裡面）' && m({ sub: 'laser' }).join('|') === 'rel|雷射|點一下放雷射的位置', '點表面、偏移、放雷射');
   ok(m({ sub: 'new', edit: 'a', draft: { ax: 'y', v: 1 } })[1] === '修改基準面', '修改中'); }
 // 螢幕投影與候選
@@ -88,7 +88,7 @@ sc('開啟、新增水平面', () => {
   const v = M.validateWorkItem(JSON.parse(JSON.stringify(cur()))).item; ok(JSON.stringify(v.datums) === JSON.stringify(cur().datums), '存檔白名單保留基準面', [v.datums, cur().datums]);
 });
 sc('直立面、打數字、Esc', () => {
-  ev("dtNew('x')"); ok(DT.draft.ax === 'x' && DT.draft.v === 0 && ev('modeNow()').join('|') === 'rel|新增直立面|打X 位置，Enter 確定', '直立・前後向：預設結構中心');
+  ev("dtNew('x')"); ok(DT.draft.ax === 'x' && DT.draft.v === 0 && ev('modeNow()').join('|') === 'rel|新增直立面|打 X 位置，Enter 確定', '直立・前後向：預設結構中心');
   DT.t0 = ev('dtFieldVal()'); DT.typed = '5'; ev('dtTypedUse()'); DT.typed = '50'; ev('dtTypedUse()'); ok(DT.draft.v === 50, '打數字即時預覽');
   ev('dtEsc()'); ok(DT.typed === '' && DT.draft.v === 0 && DT.sub === 'new', 'Esc 一次：取消打的字');
   ev('dtEsc()'); ok(DT.sub === 'idle' && !DT.draft && DT.on, 'Esc 兩次：取消新增');

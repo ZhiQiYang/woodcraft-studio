@@ -31,8 +31,8 @@ Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 
 編輯器是單一 HTML（約 1.6 MB，`<script type="module">` 裡是全部程式）。不直接改 HTML，而是寫修補腳本：
 
 - `base118.html` ＋ 依檔名順序套 `post118*.py`、`post119*.py`、`post12*.py` → `build2/work-item-editor.html`，並抽出 `mod87.mjs`（給測試用）。
-- 下一個修補檔命名 `post120F.py`、`post120G.py`…（檔名排序就是套用順序）。
-- 修補檔格式照 `post119X.py`：`R(old, new)` 取代，`old` 必須在檔案中剛好出現一次（否則印出 anchor count 並中止）；新增的一大段 JS 接在上一段的結束標記後面（現在最後一段是 `/* ── 120E end ── */`，新段落用 `/* ── 120F end ── */` 收尾）。開頭註解寫清楚修什麼、為什麼。
+- 下一個修補檔命名 `post120H.py`、`post120I.py`…（檔名排序就是套用順序）。
+- 修補檔格式照 `post119X.py`：`R(old, new)` 取代，`old` 必須在檔案中剛好出現一次（否則印出 anchor count 並中止）；新增的一大段 JS 接在上一段的結束標記後面（現在最後一段是 `/* ── 120G end ── */`，新段落用 `/* ── 120H end ── */` 收尾）。開頭註解寫清楚修什麼、為什麼。
 - 每個修補配一支測試：`rv120/A/t120A.mjs`（照 `rv119/X/tX.mjs` 的寫法，用 `rv119/T/hT.mjs` 這類 harness：整個模組＋真的 three 0.186＋假 DOM）。另外留一份修改前的模組（例如 `rv120/A/preA.mjs`），確認新測試在修改前會失敗、修改後全過。
 - `runall.sh` 掃 `rv119/*/t119*.mjs`、`rv12*/*/t12*.mjs` 和幾支指定測試；新一輪測試照 `rv120/A/t120A.mjs` 命名就會自動跑到（測試最後要 `process.exit(0)`，否則 harness 不會結束）。
 - 注意：瀏覽器版用 three **0.160**（CDN），測試用 0.186，TransformControls 內部欄位可能不同，碰到把手（gizmo）相關要特別小心。
@@ -42,7 +42,7 @@ Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 
 ### 121A（懸浮角色 Claude 娘＋AI 對話面板）
 
 - `post121A.py` 只負責接上；樣式在 `mascot/aim.css`、程式在 `mascot/aim.js`、圖在 `mascot/claude.json`（半身：手機按鈕、面板頭像）和 `mascot/claude-full.json`（全身：電腦按鈕，121C）。這三樣直接改檔案，不另寫修補檔。規則與 🔒 見 SSOT「懸浮角色 Claude 娘」。
-- 檔名排序在 `post120*.py` 之後，會自動接在 120 系列最後一段後面；所以**繼續加 `post120E.py`、`post120F.py` 不用改它**，照舊接在 120 上一段的結束標記後面。
+- 檔名排序在 `post120*.py` 之後，會自動接在 120 系列最後一段後面；所以**繼續加 `post120H.py`、`post120I.py` 不用改它**，照舊接在 120 上一段的結束標記後面。
 - 改版前先 `git pull`，發布用的 build2 要包含 121A（`grep -c "121A end" build2/work-item-editor.html` 要是 1），否則會把角色蓋掉。
 - 改 AI 相關函式（`ai*`、`AI_*`）時注意 121A 有就地取代，錨點不對重建會直接中止。
 
