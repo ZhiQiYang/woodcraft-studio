@@ -7440,7 +7440,7 @@ function applyModRules(item, msgs, detached = false) {
       .filter(p => p.first === r.first && p.last === r.last && p.grid && p.sub && !p.sheetOnly && !p.blockOnly).map(p => ({ grid: p.grid, module: p.module })) : undefined;
     if (subs) { const sg = (a, b) => Math.abs((a.shift || 0) - (b.shift || 0)) < 0.01 && Math.abs(a.P - b.P) < 0.01 && Math.abs((a.g0 || 0) - (b.g0 || 0)) < 0.01; subs = [...grids.map(g => ({ grid: g, module: (subs.find(q => sg(q.grid, g)) || { module: r.module }).module })), ...subs.filter(q => !grids.some(g => sg(q.grid, g)))]; } // 118H：解除其中一組後仍保留兄弟排
     if (!aux && r.grid && r.sub && typeof r.seamSkip !== 'boolean') { const fu = a => a.filter(x => !used.some(u => Math.abs(u - x) < t - 0.05)).length, nA = fu(mrWantGrid(D, t, { ...r, seamSkip: true }, grids)), nB = fu(mrWantGrid(D, t, { ...r, seamSkip: false }, grids)), n = (r.mids || []).filter(id => byId.has(id)).length; r.seamSkip = nA === nB || n === nA; } // 118D
-    const want = aux ? [] : (r.grid ? mrWantGrid(D, t, r, grids, subs) : r.endSkip && r.within ? mrEndSkip(D, t, mrWant(D, t, r.module, r.within), used) : mrWant(D, t, r.module, r.within)).filter(x => !used.some(u => Math.abs(u - x) < t - 0.05));
+    const want = aux ? [] : (r.grid ? mrWantGrid(D, t, r, grids, subs) : r.endSkip && r.within ? mrEndSkip(D, t, mrWant(D, t, r.module, r.within), used) : mrWant(D, t, r.module, r.within)).filter(x => !used.some(u => Math.abs(u - x) < t - 0.05)).filter(x => !(r.col && typeof colSkip === 'function' && colSkip(item, A, dir, D, t, x)));
     if (!aux) occ.set(ok, used.concat(want));
     r.mids = (r.mids || []).filter(id => byId.has(id) && id !== r.first && id !== r.last); r.mids.sort((x, y) => mrDot(byId.get(x), dir) - mrDot(byId.get(y), dir)); let added = 0, removed = 0;
     const cut = item.cutRequests.find(c => c.id === A.cutReqId), base = String(A.name || '橫撐').replace(/\s*(#\d+|\d+-[頭尾])$/, ''), at = x => [0, 1, 2].map(k => r1(A.pos[k] + dir.getComponent(k) * x));
@@ -7612,7 +7612,7 @@ function frameBuild(o, draft = null) {
   if (!spTwo && !o._re && made.some(p => p.spOff)) { const SL = (item.site || []).filter(x => !x.hide).map(x => ({ x, min: x.pos.map((v, k) => v - x.size[k] / 2), max: x.pos.map((v, k) => v + x.size[k] / 2) })), ovl = (b, w) => [0, 1, 2].every(k => Math.min(b.max[k], w.max[k]) - Math.max(b.min[k], w.min[k]) > 0.5), mb = made.filter(p => !p.spOff).map(bxOf), keep = SL.filter(w => !mb.some(b => ovl(b, w))), why = new Set();
     made.filter(p => p.spOff).forEach(p => { const b = bxOf(p); if (b.min[1] < -0.5) why.add('地面'); keep.forEach(w => { if (ovl(b, w)) why.add(String(w.x.name || '現場物件').replace(/^房間・/, '')); }); });
     if (why.size) { back(); const _site = keep.map(w => ({ t: 'rc', name: w.x.name, pos: w.x.pos.map((v, k) => v - mv[k]), rot: [0, 0, 0], s: [...w.x.size] })).concat([{ t: 'rc', name: '地面', ground: true, pos: [-mv[0], -500 - mv[1], -mv[2]], rot: [0, 0, 0], s: [400000, 1000, 400000] }]); return frameBuild({ ...o, _site, _why: [...why], _mv: [...mv], _ceilDrop: ceilDrop, _re: 1 }); } }
-  finishFrame(); const more = (spAt.length ? `；總長超過一支料，已自動續接（${spN} 支補強料，${spTwo ? '夾在同一個厚度裡，兩面都齊平' : (() => { const sp = made.filter(p => p.spOff), up = sp.filter(p => Math.abs(new THREE.Vector3(...p.spOff).normalize().dot(nUp)) > 0.7).length, inn = sp.length - up; const wy = (o._why || []).map(n => `「${n}」`).join('、') || '旁邊的東西'; return !inn ? '放在封板面的背面' : up ? `${up} 支放在封板面的背面；${inn} 支因為背面碰到${wy}，改夾在同一個厚度裡` : `因為背面碰到${wy}，都夾在同一個厚度裡`; })()}${spMiss ? `；有 ${spMiss} 處接縫旁邊沒有空間，只對接` : ''}${spAt.every((a, i) => !i || !a.some(x => spAt[i - 1].some(y => Math.abs(x - y) < 100))) ? '，接縫錯開' : ''}）` : '') + (rs.add ? `；寬度超過一支料，中間加了 ${rs.add} 支主料` : '');
+  finishFrame(); if (RB) rules.forEach(r => { r.col = 1; }); /* 120H 在房間裡產生的骨架會避開柱子 */ const more = (spAt.length ? `；總長超過一支料，已自動續接（${spN} 支補強料，${spTwo ? '夾在同一個厚度裡，兩面都齊平' : (() => { const sp = made.filter(p => p.spOff), up = sp.filter(p => Math.abs(new THREE.Vector3(...p.spOff).normalize().dot(nUp)) > 0.7).length, inn = sp.length - up; const wy = (o._why || []).map(n => `「${n}」`).join('、') || '旁邊的東西'; return !inn ? '放在封板面的背面' : up ? `${up} 支放在封板面的背面；${inn} 支因為背面碰到${wy}，改夾在同一個厚度裡` : `因為背面碰到${wy}，都夾在同一個厚度裡`; })()}${spMiss ? `；有 ${spMiss} 處接縫旁邊沒有空間，只對接` : ''}${spAt.every((a, i) => !i || !a.some(x => spAt[i - 1].some(y => Math.abs(x - y) < 100))) ? '，接縫錯開' : ''}）` : '') + (rs.add ? `；寬度超過一支料，中間加了 ${rs.add} 支主料` : '');
   saveLibraryToStorage(); const oldIds = new Set(old.map(p => p.instanceId)), SN = (item.site || []).filter(x => !x.hide).map(x => ({ n: String(x.name || '現場物件').replace(/^房間・/, ''), beam: /樑|梁/.test(x.name || ''), min: x.pos.map((v, k) => v - x.size[k] / 2), max: x.pos.map((v, k) => v + x.size[k] / 2) })), hitOf = b => SN.filter(w => [0, 1, 2].every(k => Math.min(b.max[k], w.max[k]) - Math.max(b.min[k], w.min[k]) > 0.5)), clash = [];
   item.assemblyItems.forEach(p => { if (oldIds.has(p.instanceId)) return; const h = hitOf(bxOf(p)); if (h.length) clash.push({ kind: 'wood', id: p.instanceId, c: p.spOff ? '補強料' : (String(p.name || '料').split(/[\s#]/)[0] || '料'), h }); });
   item.extraLayers.forEach(l => { if (oldL.has(l.id)) return; const e = objExtent(item, { kind: 'layer', id: l.id }), h = e ? hitOf(e) : []; if (h.length) clash.push({ kind: 'layer', id: l.id, c: '板', h }); });
@@ -7629,7 +7629,7 @@ function frameBuild(o, draft = null) {
   if (o.dup !== 'add') try { const _uo = uFbOver(item, made); if (_uo) say.push(_uo); const _ul = typeof fbLoneSay === 'function' ? fbLoneSay(o._lone, _uo) : ''; if (_ul) say.push(_ul); } catch (err) { console.warn(err); }
   if (say.length) setTimeout(() => showToast(say.join(''), 'warning'), 2600);
   const twoTip = !spTwo && pl.two === undefined && !pl.at && Math.abs(nUp.y) < 0.3 && made.some(p => p.spOff && Math.abs(new THREE.Vector3(...p.spOff).normalize().dot(nUp)) > 0.7) ? '；如果兩面都要封板，按 Ctrl+Z 後把基準面改成「兩面」再產生' : '', dupSay = delN ? `；已取代舊的那套（刪掉 ${delN.w} 支料${delN.l ? `、${delN.l} 片板` : ''}${delN.h ? `、${delN.h} 組吊筋` : ''}）${delN.h ? '；新的主骨要吊的話，點主骨再按「加吊筋」' : ''}` : '';
-  showToast((st ? `已依面材排好骨架：主料 ${rails.length} 支、${scols.length} 排面材，接縫都有角材支撐` : `已產生骨架：主料 ${rails.length} 支，橫撐依模數 ${mods.join('、')}mm 排好，已帶連動`) + more + twoTip + dupSay + (typeof fpSay === 'function' ? fpSay(o) : ''));
+  showToast((st ? `已依面材排好骨架：主料 ${rails.length} 支、${scols.length} 排面材，接縫都有角材支撐` : `已產生骨架：主料 ${rails.length} 支，橫撐依模數 ${mods.join('、')}mm 排好，已帶連動`) + more + twoTip + dupSay + (typeof fpSay === 'function' ? fpSay(o) : '') + (typeof colSayOf === 'function' ? colSayOf(item, rules) : ''));
 }
 function fgOpen() {
   const item = getCurrentItem(); if (!item) return; if (!item.rawMaterials.length) return showToast('先到步驟 1 加一種角材原料，才能產生骨架', 'warning'); if (!item.assemblySteps.length) return showToast('先新增一個子步驟，產生的料要放進去', 'warning');
@@ -7674,6 +7674,7 @@ function mrWantGrid(D, t, r, grids = [r.grid], subs) {
 function mrSheets(item, r, A, dir, D) {
   const g = r.grid, sh = r.sheet, gap = g.gap || 0, pitch = g.P + gap, r1 = v => Math.round(v * 10) / 10, Lf = D + g.g0 + (r.g1 || 0), st = [0]; for (let k = 0; k < 400; k++) { const u = (g.shift || 0) + k * pitch; if (u >= Lf - 1) break; if (u > gap + 1) st.push(u); }
   const pcs = st.map((u0, i) => [u0, Math.min(i + 1 < st.length ? st[i + 1] - gap : Lf, Lf)]).filter(([u0, u1]) => u1 - u0 >= 1), off = Array.isArray(sh.off) ? sh.off : Number.isFinite(sh.x) ? [sh.x - A.pos[0], (Number(sh.y) || 0) - A.pos[1], 0] : [0, 0, 0];
+  if (r.col && typeof colSheetGone === 'function') { const keep = pcs.filter(q => !colSheetGone(item, A, dir, sh, off, g, q)); pcs.length = 0; pcs.push(...keep); } /* 120H */
   const sig = pcs.map(q => q.map(r1).join('-')).join(',') + '@' + [0, 1, 2].map(k => r1(A.pos[k])).join('/'), have = new Set(item.extraLayers.map(l => l.id)); if (r.sig === sig && (r.layerIds || []).length === pcs.length && r.layerIds.every(id => have.has(id))) return;
   const dead = new Set(r.layerIds || []); item.extraLayers = item.extraLayers.filter(l => !dead.has(l.id)); const stepId = item.assemblySteps.some(x => x.id === sh.stepId) ? sh.stepId : A.stepId;
   r.layerIds = pcs.map(([u0, u1], i) => { const id = uid('layer'), m = (u0 + u1) / 2 - g.g0, pos = [0, 1, 2].map(k => r1(A.pos[k] + off[k] + dir.getComponent(k) * m)); item.extraLayers.push({ id, stepId, name: `${sh.name} #${i + 1}`, w: r1(sh.w), h: sh.h, d: r1(u1 - u0), pos, rot: Array.isArray(sh.rot) ? [...sh.rot] : [0, 0, 0], color: sh.color, opacity: sh.opacity, ...(sh.stockId ? { stockId: sh.stockId } : {}) }); return id; }); r.sig = sig;
@@ -12630,6 +12631,117 @@ document.addEventListener('change', (e) => { if (e.target && e.target.id === 'm-
 /* 低 19 */
 document.head.insertAdjacentHTML('beforeend', '<style>.dw-head select{padding-right:24px!important;text-overflow:ellipsis}</style>');
 /* ── 120G end ── */
+/* 120H：骨架避開柱子 */
+const COL_R1 = v => Math.round(v * 10) / 10, COL_MIN = 30, COL_LMIN = 10;
+function colBoxes(item) { return (item.site || []).filter(x => x && !x.hide && /柱/.test(String(x.name || '')) && Array.isArray(x.pos) && Array.isArray(x.size)).map(x => ({ n: String(x.name).replace(/^房間・/, ''), min: x.pos.map((v, k) => v - x.size[k] / 2), max: x.pos.map((v, k) => v + x.size[k] / 2) })); }
+function colQ(rot) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2])); }
+/* 物件三個本地軸各對到哪個世界軸；有斜的就不處理（回 null） */
+function colAx(rot) { const q = colQ(rot), out = []; for (const v of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) { const w = new THREE.Vector3(...v).applyQuaternion(q); let a = 0; for (let k = 1; k < 3; k++) if (Math.abs(w.getComponent(k)) > Math.abs(w.getComponent(a))) a = k; if (Math.abs(w.getComponent(a)) < 0.999) return null; out.push({ a, s: Math.sign(w.getComponent(a)) }); } return out; }
+const colL2W = (rot, o) => { const v = new THREE.Vector3(...o).applyQuaternion(colQ(rot)); return [v.x, v.y, v.z]; }, colW2L = (rot, o) => { const v = new THREE.Vector3(...o).applyQuaternion(colQ(rot).invert()); return [v.x, v.y, v.z]; };
+const colOv = (b, c, k) => Math.min(b.max[k], c.max[k]) - Math.max(b.min[k], c.min[k]) > 0.5;
+const colBoxW = (p, pos = p.pos) => { const e = [0, 1, 2].map(k => mrExt(p, k) / 2); return { min: pos.map((v, k) => v - e[k]), max: pos.map((v, k) => v + e[k]) }; };
+/* 整支都在柱子裡（長度方向整段被柱子包住） */
+function colInside(C, p, pos) { const ax = colAx(p.rot); if (!ax) return null; const la = ax[0].a, b = colBoxW(p, pos); return C.find(c => [0, 1, 2].every(k => colOv(b, c, k)) && b.min[la] >= c.min[la] - 0.5 && b.max[la] <= c.max[la] + 0.5) || null; }
+function colDirAx(dir) { let d = 0; for (let k = 1; k < 3; k++) if (Math.abs(dir.getComponent(k)) > Math.abs(dir.getComponent(d))) d = k; return Math.abs(dir.getComponent(d)) < 0.999 ? -1 : d; }
+/* 頭尾橫撐整支在柱子裡 → 順著方向移到柱面外（頭往尾、尾往頭）。回傳新的位置（沿 dir 從 A 量起）；放不下就照舊 */
+function colEnds(C, A, dir, D, t) {
+  const d = colDirAx(dir); if (d < 0 || !colAx(A.rot)) return { f: 0, l: D }; const sd = Math.sign(dir.getComponent(d)), at = x => A.pos.map((v, k) => v + dir.getComponent(k) * x);
+  let f = 0, l = D; for (let i = 0; i < 4; i++) { const c = colInside(C, A, at(f)); if (!c) break; f = sd > 0 ? c.max[d] - A.pos[d] + t / 2 : A.pos[d] - c.min[d] + t / 2; }
+  for (let i = 0; i < 4; i++) { const c = colInside(C, A, at(l)); if (!c) break; l = sd > 0 ? c.min[d] - A.pos[d] - t / 2 : A.pos[d] - c.max[d] - t / 2; }
+  if (f > D - t + 0.05) f = 0; if (l < t - 0.05 || l < f + t - 0.05) l = D; return { f: COL_R1(f), l: COL_R1(l) };
+}
+function colSheetGone(item, A, dir, sh, off, g, [u0, u1]) {
+  const C = colBoxes(item), ax = colAx(Array.isArray(sh.rot) ? sh.rot : [0, 0, 0]); if (!C.length || !ax) return false; const m = (u0 + u1) / 2 - g.g0, pos = [0, 1, 2].map(k => A.pos[k] + off[k] + dir.getComponent(k) * m), dm = [sh.w, sh.h, u1 - u0], e = [0, 1, 2].map(k => dm.reduce((t, v, i) => t + (ax[i].a === k ? v / 2 : 0), 0)), b = { min: pos.map((v, k) => v - e[k]), max: pos.map((v, k) => v + e[k]) };
+  return C.some(c => [0, 1, 2].every(k => colOv(b, c, k)) && [ax[0].a, ax[2].a].every(k => b.min[k] >= c.min[k] - 0.5 && b.max[k] <= c.max[k] + 0.5));
+}
+function colSkip(item, A, dir, D, t, x) {
+  const C = colBoxes(item); if (!C.length || !colAx(A.rot)) return false;
+  if (colInside(C, A, A.pos.map((v, k) => v + dir.getComponent(k) * x))) return true;
+  const E = colEnds(C, A, dir, D, t); return x < E.f + t - 0.05 || x > E.l - t + 0.05;
+}
+const colMem = r => [r.first, r.last, ...(r.rails || []), ...(r.mids || []), ...(r.blockIds || [])];
+function colSig(item) { return JSON.stringify([item.assemblyItems.filter(p => p.col || p.colOf).map(p => [p.instanceId, p.length, p.pos, p.cutReqId]), item.extraLayers.filter(l => l.col || l.colOf).map(l => [l.id, l.w, l.d, l.pos]), (item.fasteners || []).filter(f => f.col).map(f => [f.id, f.pos])]); }
+/* 還原：拿掉衍生料／板，截短或移過的料回到原本的長度與位置（重排用原本的樣子算） */
+function colRestore(item) {
+  const S = { kidsW: new Map(), kidsL: new Map(), sig0: colSig(item), cuts: new Set(), hint: new Map() }, R = (item.modRules || []).filter(r => r && r.col), mw = new Set(R.flatMap(colMem)), ml = new Set(R.flatMap(r => r.layerIds || []));
+  const take = (arr, K, keep) => arr.filter(q => { if (!q.colOf) return true; if (!keep(q.colOf)) { delete q.colOf; return true; } if (!K.has(q.colOf)) K.set(q.colOf, []); K.get(q.colOf).push(q); if (q.cutReqId) S.cuts.add(q.cutReqId); return false; });
+  item.assemblyItems = take(item.assemblyItems, S.kidsW, id => mw.has(id)); item.extraLayers = take(item.extraLayers, S.kidsL, id => ml.has(id));
+  (item.fasteners || []).forEach(f => { if (!f.col) return; const o = f.col.o || [0, 0, 0]; delete f.col; f.pos = f.pos.map((v, k) => COL_R1(v - o[k])); });
+  const fxById = new Map((item.fasteners || []).map(f => [f.id, f]));
+  item.assemblyItems.forEach(p => { const c = p.col; if (!c) return; delete p.col; if (!mw.has(p.instanceId) || (c.tl !== undefined && Math.abs(p.length - c.tl) > 0.05)) return; /* 不再連動、或使用者自己改過長度：當成一般的料 */
+    const o = colL2W(p.rot, c.o || [0, 0, 0]), fo = colL2W(p.rot, c.fo || [0, 0, 0]); p.pos = p.pos.map((v, k) => COL_R1(v - o[k])); (c.fx || []).forEach(id => { const f = fxById.get(id); if (f) f.pos = f.pos.map((v, k) => COL_R1(v - fo[k])); });
+    S.cuts.add(p.cutReqId); p.length = c.len; if (c.name !== undefined) p.name = c.name; S.hint.set(p.instanceId, c);
+    let cu = item.cutRequests.find(x => x.id === c.cut); if (!cu && typeof cutFor === 'function') { cu = cutFor(item, c.raw, c.len, { name: c.cname || '' }).c; } if (cu) { p.cutReqId = cu.id; S.cuts.add(cu.id); } });
+  item.extraLayers.forEach(l => { const c = l.col; if (!c) return; delete l.col; if (!ml.has(l.id) || (c.tw !== undefined && (Math.abs(l.w - c.tw) > 0.05 || Math.abs(l.d - c.td) > 0.05))) return;
+    const o = colL2W(l.rot || [0, 0, 0], c.o || [0, 0, 0]); l.pos = l.pos.map((v, k) => COL_R1(v - o[k])); l.w = c.w; l.d = c.d; });
+  return S;
+}
+function colInitW(item, p, S) { if (p.col) return p.col; const h = S && S.hint.get(p.instanceId), cu = item.cutRequests.find(x => x.id === p.cutReqId); p.col = { len: p.length, o: [0, 0, 0], fo: [0, 0, 0], fx: [], cut: h ? h.cut : p.cutReqId, raw: h ? h.raw : cu && cu.rawId, cname: h ? h.cname : cu ? cu.name || '' : '', name: p.name }; if (S) S.cuts.add(p.col.cut); return p.col; }
+function colAdd(a, b) { return a.map((v, k) => COL_R1(v + b[k])); }
+/* 沿長度截掉柱子裡的那段 */
+function colTrim(item, p, C, S) {
+  const ax = colAx(p.rot); if (!ax) return 0; const la = ax[0].a, b = colBoxW(p), blk = C.filter(c => [0, 1, 2].every(k => colOv(b, c, k))).map(c => [c.min[la], c.max[la]]); if (!blk.length) return 0;
+  let seg = [[b.min[la], b.max[la]]]; blk.forEach(([u, v]) => { seg = seg.flatMap(([a0, a1]) => (v <= a0 || u >= a1 ? [[a0, a1]] : [[a0, Math.min(u, a1)], [Math.max(v, a0), a1]])).filter(([a0, a1]) => a1 - a0 >= COL_MIN); });
+  if (!seg.length) return 0; seg.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]));
+  const c0 = colInitW(item, p, S), len0 = c0.len, raw = c0.raw, cname = c0.cname, base = JSON.parse(JSON.stringify(p)); delete base.col;
+  const cutOf = L => { const cu = item.cutRequests.find(x => x.id === c0.cut); if (cu && Math.abs(cu.targetLength - L) < 0.05) return cu.id; if (!raw || typeof cutFor !== 'function') return p.cutReqId; const r = cutFor(item, raw, L, { name: cname }); if (r.made) r.c.colMade = 1; S.cuts.add(r.c.id); return r.c.id; };
+  const nm = L => String(c0.name || '').replace(new RegExp(`${String(len0).replace('.', '\\.')}mm`), `${L}mm`);
+  const put = (q, [a0, a1]) => { const L = COL_R1(a1 - a0), m = COL_R1((a0 + a1) / 2), dv = m - q.pos[la]; q.pos = q.pos.map((v, k) => (k === la ? m : v)); q.length = L; q.cutReqId = cutOf(L); q.name = nm(L); return dv; };
+  const dv = put(p, seg[0]); c0.o = colAdd(c0.o, colW2L(p.rot, [0, 1, 2].map(k => (k === la ? dv : 0)))); c0.tl = p.length;
+  const K = S.kidsW.get(p.instanceId) || []; seg.slice(1).forEach(sg => { const old = K.shift(), q = JSON.parse(JSON.stringify(base)); q.instanceId = old ? old.instanceId : uid('inst'); q.colOf = p.instanceId; q.pos = [...base.pos]; put(q, sg); item.assemblyItems.push(q); });
+  return 1;
+}
+/* 板挖掉柱位：拆成長方形，最大那塊留在原本那片 */
+function colSplitL(item, l, C, S) {
+  const ax = colAx(l.rot || [0, 0, 0]); if (!ax) return 0; const aw = ax[0].a, ah = ax[1].a, ad = ax[2].a, e = [0, 1, 2].map(k => [l.w, l.h, l.d].reduce((t, v, i) => t + (ax[i].a === k ? v / 2 : 0), 0)), b = { min: l.pos.map((v, k) => v - e[k]), max: l.pos.map((v, k) => v + e[k]) };
+  const hs = C.filter(c => [0, 1, 2].every(k => colOv(b, c, k))); if (!hs.length) return 0;
+  const cut = (rs, h, alongW) => rs.flatMap(r => { const [[x0, x1], [z0, z1]] = r, hx0 = Math.max(x0, h.min[aw]), hx1 = Math.min(x1, h.max[aw]), hz0 = Math.max(z0, h.min[ad]), hz1 = Math.min(z1, h.max[ad]); if (hx1 - hx0 <= 0.5 || hz1 - hz0 <= 0.5) return [r];
+    return (alongW ? [[[x0, x1], [z0, hz0]], [[x0, x1], [hz1, z1]], [[x0, hx0], [hz0, hz1]], [[hx1, x1], [hz0, hz1]]] : [[[x0, hx0], [z0, z1]], [[hx1, x1], [z0, z1]], [[hx0, hx1], [z0, hz0]], [[hx0, hx1], [hz1, z1]]]).filter(([[a0, a1], [c0, c1]]) => a1 - a0 >= COL_LMIN && c1 - c0 >= COL_LMIN); });
+  const ar = r => (r[0][1] - r[0][0]) * (r[1][1] - r[1][0]), big = L => (L.length ? Math.max(...L.map(ar)) : 0), r0 = [[[b.min[aw], b.max[aw]], [b.min[ad], b.max[ad]]]], A1 = hs.reduce((L, h) => cut(L, h, true), r0), A2 = hs.reduce((L, h) => cut(L, h, false), r0), pcs = (big(A1) >= big(A2) ? A1 : A2).sort((x, y) => ar(y) - ar(x)); if (!pcs.length) return 0;
+  const nom = { w: l.w, d: l.d, pos: [...l.pos] }, base = JSON.parse(JSON.stringify(l)); delete base.col;
+  const put = (q, [[x0, x1], [z0, z1]]) => { const dW = COL_R1(x1 - x0), dD = COL_R1(z1 - z0), pos = [...nom.pos]; pos[aw] = COL_R1((x0 + x1) / 2); pos[ad] = COL_R1((z0 + z1) / 2); q.pos = pos; q.w = dW; q.d = dD; };
+  put(l, pcs[0]); l.col = { w: nom.w, d: nom.d, o: colW2L(l.rot || [0, 0, 0], l.pos.map((v, k) => v - nom.pos[k])), tw: l.w, td: l.d };
+  const K = S.kidsL.get(l.id) || []; pcs.slice(1).forEach(pc => { const old = K.shift(), q = JSON.parse(JSON.stringify(base)); q.id = old ? old.id : uid('layer'); q.colOf = l.id; put(q, pc); item.extraLayers.push(q); });
+  return 1;
+}
+/* 重排後：頭尾橫撐移到柱邊、料截短、板挖柱位；有變動時把加工件數量對齊實際支數 */
+function colApply(item, S) {
+  const C = colBoxes(item), R = (item.modRules || []).filter(r => r && r.col);
+  if (C.length && R.length) {
+    const byId = new Map(item.assemblyItems.map(p => [p.instanceId, p])), fxById = new Map((item.fasteners || []).map(f => [f.id, f])), seen = new Set();
+    R.forEach(r => { const A = byId.get(r.first), B = byId.get(r.last), k = r.first + '|' + r.last; if (!A || !B || seen.has(k)) return; seen.add(k); const { dir, D } = mrDir(A, B), t = mrExtV(A, dir), E = colEnds(C, A, dir, D, t);
+      const fxOf = p => [...new Set(R.filter(q => q.first === r.first && q.last === r.last).flatMap(q => (q.fx && q.fx[p.instanceId]) || []))];
+      [[A, E.f], [B, E.l - D]].forEach(([p, dx]) => { if (Math.abs(dx) < 0.05) return; const v = [0, 1, 2].map(k => dir.getComponent(k) * dx), c = colInitW(item, p, S), lv = colW2L(p.rot, v); p.pos = colAdd(p.pos, v); c.o = colAdd(c.o, lv); c.fo = colAdd(c.fo, lv); c.fx = fxOf(p); c.fx.forEach(id => { const f = fxById.get(id); if (f) f.pos = colAdd(f.pos, v); }); c.tl = p.length; }); });
+    const ids = new Set(R.flatMap(colMem)); [...ids].map(id => byId.get(id)).filter(p => p && !p.spOff).forEach(p => colTrim(item, p, C, S));
+    /* 截掉那段上的固定點（在柱子裡）→ 移到料現在的端點（柱面）；還原時移回去 */
+    const by2 = new Map(item.assemblyItems.map(p => [p.instanceId, p])), FX = new Map(); R.forEach(r => Object.entries(r.fx || {}).forEach(([pid, a]) => (Array.isArray(a) ? a : []).forEach(fid => FX.set(fid, pid))));
+    FX.forEach((pid, fid) => { const f = fxById.get(fid), p = by2.get(pid), ax = p && colAx(p.rot); if (!f || !ax || !C.some(c => [0, 1, 2].every(k => f.pos[k] > c.min[k] + 0.5 && f.pos[k] < c.max[k] - 0.5))) return; const la = ax[0].a; let best = null;
+      [p, ...item.assemblyItems.filter(q => q.colOf === pid)].forEach(q => { const b = colBoxW(q), v = Math.min(Math.max(f.pos[la], b.min[la]), b.max[la]), d = Math.abs(v - f.pos[la]); if (!best || d < best.d) best = { d, v }; });
+      const np = f.pos.map((v, k) => (k === la ? COL_R1(best.v) : v)); f.col = { o: np.map((v, k) => COL_R1(v - f.pos[k])) }; f.pos = np; });
+    const LI = new Map(item.extraLayers.map(l => [l.id, l])); [...new Set(R.flatMap(r => r.layerIds || []))].map(id => LI.get(id)).filter(Boolean).forEach(l => colSplitL(item, l, C, S));
+  }
+  if (colSig(item) === S.sig0) return;
+  item.assemblyItems.forEach(p => { if (p.col || p.colOf) S.cuts.add(p.cutReqId); });
+  S.cuts.forEach(id => { const c = item.cutRequests.find(x => x.id === id); if (c) c.qty = cutPlaced(item, id); });
+  item.cutRequests = item.cutRequests.filter(c => !(c.colMade && S.cuts.has(c.id) && c.qty <= 0));
+}
+{ const _amr = applyModRules; applyModRules = function (item, msgs, detached) {
+    if (!item || !Array.isArray(item.assemblyItems) || !Array.isArray(item.extraLayers)) return _amr.apply(this, arguments);
+    const has = (item.modRules || []).some(r => r && r.col) || item.assemblyItems.some(p => p.col || p.colOf) || item.extraLayers.some(l => l.col || l.colOf); if (!has) return _amr.apply(this, arguments);
+    const S = colRestore(item); try { return _amr.apply(this, arguments); } finally { try { colApply(item, S); } catch (e) { console.warn(e); } } }; }
+/* 用料張數：挖過柱位的板照原本整片算，拆出來的小塊不另外算 */
+{ const _su = stockUsed; stockUsed = function (item, id) { if (!item || !(item.extraLayers || []).some(l => l.col || l.colOf)) return _su.apply(this, arguments); return _su({ ...item, extraLayers: item.extraLayers.filter(l => !l.colOf).map(l => (l.col ? { ...l, w: l.col.w, d: l.col.d } : l)) }, id); }; }
+/* 選整組：截出來的另一段、挖柱位拆出來的板也算同一組 */
+{ const _g = grpOfPart; grpOfPart = function (item, ref) { const L = _g.apply(this, arguments); if (!item || !L.length) return L; const k = new Set(L.map(r => r.kind + '|' + r.id)), more = [];
+    item.assemblyItems.forEach(q => { if (q.colOf && k.has('wood|' + q.colOf) && !k.has('wood|' + q.instanceId)) more.push({ kind: 'wood', id: q.instanceId }); }); item.extraLayers.forEach(q => { if (q.colOf && k.has('layer|' + q.colOf) && !k.has('layer|' + q.id)) more.push({ kind: 'layer', id: q.id }); });
+    if (!more.length) return L; const last = L[L.length - 1]; return [...L.slice(0, -1), ...more, last]; }; }
+function colSayOf(item, rules) {
+  const R = new Set((rules || []).filter(r => r.col)), W = new Set([...R].flatMap(colMem)), Ly = new Set([...R].flatMap(r => r.layerIds || [])); if (!R.size) return '';
+  const nw = item.assemblyItems.filter(p => p.col && W.has(p.instanceId)).length, nl = item.extraLayers.filter(l => l.col && Ly.has(l.id)).length; if (!nw && !nl) return '';
+  const nm = [...new Set(colBoxes(item).map(c => c.n))].map(n => `「${n}」`).join('、');
+  return `；遇到${nm}已自動避開：${nw ? `${nw} 支料截到柱邊` : ''}${nw && nl ? '、' : ''}${nl ? `${nl} 片板挖掉柱位` : ''}`;
+}
+/* ── 120H end ── */
 /* ---------- 121A 🔒 懸浮角色 Claude 娘＋AI 對話面板（不擋 3D） ----------
    狀態圖：idle 待機、blink 眨眼、hover 滑鼠靠近、listen 面板開著、think 思考中、reply 回覆中、done 完成、error 出錯、drag 拖曳、rest 休息。
    位置記在 work_item_editor_aim_pos：記的是使用者放的位置；視窗縮小時先收進畫面，放大後會回到原位。 */
