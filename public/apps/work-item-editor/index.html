@@ -2127,7 +2127,7 @@ function setEditCameraView(preset) {
   const b = preset === 'top' || preset === 'front' || preset === 'side' ? viewBounds() : computeGroupBounds(editContentGroup), c = b ? b.center : new THREE.Vector3(0, 0, 0), maxDim = b ? Math.max(b.size.x, b.size.y, b.size.z, 900) : 1400;
   if (preset === 'top' || preset === 'front' || preset === 'side') {
     editOrthoHalfH = maxDim * 0.78; editOrthoCamera.zoom = 1; orthoBaseDir = null;
-    switchEditCamera(true, preset === 'top' ? '正交・上視圖' : preset === 'front' ? '正交・前視圖' : '正交・側視圖'); updateEditCameraAspect();
+    switchEditCamera(true, preset === 'top' ? '正交・上視圖' : preset === 'front' ? '正交・前視圖' : '正交・右側視圖'); updateEditCameraAspect();
     if (preset === 'top') editOrthoCamera.position.set(c.x, c.y + 4000, c.z + 0.01);
     else if (preset === 'front') editOrthoCamera.position.set(c.x, c.y, c.z + 4000);
     else editOrthoCamera.position.set(c.x + 4000, c.y, c.z);
@@ -2827,12 +2827,14 @@ document.getElementById('sidebar').addEventListener('click', (e) => {
   const t = e.target.closest('button,[data-action]'); if (!t) return; const item = getCurrentItem();
   if (t.id === 'btn-add-raw') {
     const name = document.getElementById('inp-raw-name').value.trim() || '角材', w = parseAndClamp(document.getElementById('inp-raw-w').value, { min: 5, max: 2000, fallback: 33, label: '原料寬度' }).value, h = parseAndClamp(document.getElementById('inp-raw-h').value, { min: 5, max: 2000, fallback: 27, label: '原料厚度' }).value, length = parseAndClamp(document.getElementById('inp-raw-len').value, { min: 50, max: 12000, fallback: 2424, label: '原料長度' }).value, qty = parseAndClamp(document.getElementById('inp-raw-qty').value, { min: 1, max: 999, integer: true, fallback: 1, label: '原料支數' }).value;
+    if (fmFixed([['inp-raw-w', w, '寬度'], ['inp-raw-h', h, '厚度'], ['inp-raw-len', length, '長度'], ['inp-raw-qty', qty, '支數']], '加入原料清單')) return;
     appState.lastRawForm = { name, w, h, length, qty }; pushUndoSnapshot(`新增原料「${name}」`); item.rawMaterials.push({ id: uid('raw'), name, w, h, length, qty, color: '#d4a373' }); saveLibraryToStorage(); renderAll(false); return;
   }
   if (t.id === 'btn-add-cut') {
     const rawId = document.getElementById('sel-cut-raw')?.value; if (!rawId) return showToast('請先在步驟 1 新增原料', 'error');
     const name = document.getElementById('inp-cut-name').value.trim(), targetLength = parseAndClamp(document.getElementById('inp-cut-len').value, { min: 10, max: 12000, fallback: 500, label: '裁切長度' }).value, qty = parseAndClamp(document.getElementById('inp-cut-qty').value, { min: 1, max: 999, integer: true, fallback: 1, label: '裁切支數' }).value;
     { const rw = item.rawMaterials.find(r => r.id === rawId); if (rw && targetLength > rw.length) return showToast(`目標長度 ${targetLength}mm 超過原料「${rw.name}」的長度 ${rw.length}mm，切不出來`, 'error'); }
+    if (fmFixed([['inp-cut-len', targetLength, '長度'], ['inp-cut-qty', qty, '支數']], '加入裁切')) return;
     appState.lastCutForm = { name, targetLength, qty }; pushUndoSnapshot(`新增加工件裁切 ${targetLength}mm`); item.cutRequests.push({ id: uid('cut'), rawId, name, targetLength, qty, color: PALETTE[item.cutRequests.length % PALETTE.length] }); saveLibraryToStorage(); renderAll(false); return;
   }
   const { action, id } = t.dataset;
@@ -4041,7 +4043,7 @@ document.addEventListener('contextmenu', (e) => {
       appState.selectedObjs.length ? { label: '取消選取', kbd: 'Esc', run: () => { appState.selectedObjs = []; refreshStep3SelectionUI(); } } : null,
       { label: '選取這一步的全部物件', kbd: 'Ctrl A', run: selectAllInStep }, { label: '回到講解視角（沒記過就顯示全部）', kbd: 'F', run: () => buildEditScene(true) },
       appState.hiddenObjKeys.size ? { label: `顯示 ${appState.hiddenObjKeys.size} 個隱藏物件`, run: showAllHidden } : null,
-      '-', { label: '上視圖', run: () => setEditCameraView('top') }, { label: '前視圖', run: () => setEditCameraView('front') }, { label: '側視圖', run: () => setEditCameraView('side') }, { label: '透視視角', kbd: 'Home', run: () => setEditCameraView('iso') },
+      '-', { label: '上視圖', run: () => setEditCameraView('top') }, { label: '前視圖', run: () => setEditCameraView('front') }, { label: '右側視圖', run: () => setEditCameraView('side') }, { label: '透視視角', kbd: 'Home', run: () => setEditCameraView('iso') },
       '-', { label: '尺寸標註模式', kbd: 'M', checked: appState.assemblyTool === 'dim', run: () => setTool(appState.assemblyTool === 'dim' ? 'translate' : 'dim') }, { label: '結構健檢', checked: checkOn, run: toggleCheck }, { label: '固定點放置模式', kbd: 'P', checked: appState.assemblyTool === 'fastener', run: () => setTool(appState.assemblyTool === 'fastener' ? 'translate' : 'fastener') }, { label: '備忘放置模式', kbd: 'N', checked: appState.assemblyTool === 'note', run: () => setNoteTool(appState.assemblyTool !== 'note') }
     ]);
   }
@@ -4192,7 +4194,7 @@ document.getElementById('fx-cut').addEventListener('input', (e) => setFx({ cut: 
 document.getElementById('fx-axis').addEventListener('click', (e) => { const b = e.target.closest('[data-axis]'); if (b) setFx({ axis: b.dataset.axis, cut: viewFx.cut || 0.5 }); });
 document.getElementById('fx-xray').onclick = () => setFx({ xray: !viewFx.xray });
 document.getElementById('fx-diff').onclick = () => { toggleStepDiff(); syncFxPanel(); };
-document.getElementById('fx-reset').onclick = () => setFx({ explode: 0, cut: 0, xray: false });
+document.getElementById('fx-reset').onclick = () => fxResetAll();
 ['pointerdown', 'wheel', 'dblclick', 'contextmenu'].forEach(t => fxPanel.addEventListener(t, (e) => e.stopPropagation()));
 syncFxPanel();
 
@@ -4307,7 +4309,7 @@ function dimClickAt(e) {
   const h = surfaceHit(e); if (!h) { showToast('請點在模型表面上', 'warning'); return true; }
   if (!dimFirst) { dimFirst = h; const m = new THREE.Mesh(new THREE.SphereGeometry(9, 12, 12), new THREE.MeshBasicMaterial({ color: 0xe5590f, depthTest: false })); m.position.copy(h.p); m.renderOrder = 22; editContentGroup.add(m); showToast('再點第二個面'); return true; }
   const b = dimEnd(dimFirst, h), a = dimFirst.p, len = a.distanceTo(b); dimFirst = null; clearTip();
-  if (len < 1) { showToast('兩點太近，沒有建立尺寸', 'warning'); buildEditScene(false); return true; }
+  if (len < 1) { showToast(a.distanceTo(h.p) >= 1 ? '兩個面互相平行、在同一個平面上，面和面的距離是 0，沒有建立尺寸。要量兩支料之間的距離，請點它們相對的側面' : '兩點太近，沒有建立尺寸', 'warning'); buildEditScene(false); return true; }
   const item = getCurrentItem(), r = (v) => [v.x, v.y, v.z].map(n => Math.round(n * 10) / 10); pushUndoSnapshot('新增尺寸標線'); item.dims = item.dims || [];
   item.dims.push({ id: uid('dim'), stepId: appState.activeSubStepId, a: r(a), b: r(b) }); saveLibraryToStorage(); renderAll(false); showToast(`已標註 ${Math.round(len)} mm`);
   return true;
@@ -4950,10 +4952,10 @@ function stockTotal(item) { return (item.stock || []).reduce((n, x) => n + x.qty
 function reconcileSupply(item, detached = false) {
   const msgs = []; if (!item || !Array.isArray(item.rawMaterials)) return msgs; if (!Array.isArray(item.stock)) item.stock = [];
   repairRefs(item.rawMaterials, item.cutRequests, item.assemblyItems, msgs); if (typeof applyModRules === 'function') applyModRules(item, msgs, detached);
-  const cutMap = new Map(item.cutRequests.map(c => [c.id, c])), rawMap = new Map(item.rawMaterials.map(r => [r.id, r])), cutName = (c) => (c.autoSpliceName ? `加工件 ${c.targetLength}mm` : c.name) || `${c.targetLength}mm 加工件`;
+  const cutMap = new Map(item.cutRequests.map(c => [c.id, c])), rawMap = new Map(item.rawMaterials.map(r => [r.id, r])), cutName = (c) => (c.autoSpliceName ? `加工件 ${c.targetLength}mm` : c.name) || `加工件 ${c.targetLength}mm`;
   const n0 = item.assemblyItems.length; item.assemblyItems = item.assemblyItems.filter(p => cutMap.has(p.cutReqId)); if (item.assemblyItems.length < n0) msgs.push(`移除 ${n0 - item.assemblyItems.length} 支找不到加工來源的料`);
   const used = new Map(); item.assemblyItems.forEach(p => { used.set(p.cutReqId, (used.get(p.cutReqId) || 0) + 1); const c = cutMap.get(p.cutReqId), r = rawMap.get(c.rawId); p.length = c.targetLength; if (r) { p.w = r.w; p.h = r.h; } });
-  item.cutRequests.forEach(c => { const u = used.get(c.id) || 0; if (u > c.qty) { supOwn(c); c.qty = u; msgs.push(`加工件「${cutName(c)}」調整為 ${u} 支（施工步驟已用 ${u} 支）`); } supFollow(c, u, 0); });
+  item.cutRequests.forEach(c => { const u = used.get(c.id) || 0; if (u > c.qty) { supOwn(c); c.qty = u; msgs.push(`${/^加工件/.test(cutName(c)) ? '' : '加工件'}「${cutName(c)}」調整為 ${u} 支（施工步驟已用 ${u} 支）`); } supFollow(c, u, 0); });
   item.cutRequests = item.cutRequests.filter(c => c.qty > 0);
   syncSticks(item);
   computeCuttingPlan(item).results.forEach(({ raw, bins }) => { if (bins.length > raw.qty) { supOwn(raw); raw.qty = bins.length; msgs.push(`原料「${raw.name}」備料調整為 ${bins.length} 支（裁切計畫需要 ${bins.length} 支）`); } const q0 = raw.qty; if (supFollow(raw, bins.length, 1)) msgs.push(`步驟 1 備料已跟著減少：「${raw.name}」${q0} → ${raw.qty} 支`); });
@@ -5502,7 +5504,7 @@ function modeNow() {
   if (cp) return cp.stage === 'pick' ? ['rel', '複製', '點要複製的料（點的位置就是抓取點）'] : cp.stage === 'move' ? ['rel', cp.moveOnly ? '移動中' : '複製中', `點一下放下，或打距離按 Enter · 按 Ctrl 改成${cp.moveOnly ? '複製' : '只移動'}`] : ['rel', '已複製', '打 *3 連排 3 支 · 打數字改距離 · 再點一支料繼續複製'];
   if (ghost) return ['place', '放置中', '移動游標定位，點一下放下'];
   if (bodyDrag?.on) return ['select', bodyDrag.copy ? '複製中' : '移動中', `放開就定位 · 打數字按 Enter＝照拖的方向移這段距離 · 按一下 Ctrl ${bodyDrag.copy ? '改回移動' : '變成複製'} · R 轉 90° · 按住 Alt：不擋牆、不吸牆和參考線`];
-  if (relMode) return relMode.type === 'attach' ? ['rel', '貼齊', '點另一支料的面'] : ['rel', '兩面間補一支', !relMode.a ? '點第一個面' : '點第二個面'];
+  if (relMode) return relMode.type === 'attach' ? ['rel', '貼齊', '點另一支料的面'] : ['rel', '兩面間補一支', !relMode.a ? '點第一個面' : !relMode.b ? '點第二個面' : '再點這兩支可繼續補'];
   if (palFlyOpen) return ['place', '放一支角材', '選長度'];
   const t = appState.assemblyTool; if (t === 'fastener') return ['tool', '固定點', '點在料的表面放置']; if (t === 'note') return ['tool', '備忘', '點在料上留言']; if (t === 'dim') return ['tool', '尺寸', dimMode === 'h' ? '點一下量離地高度' : '依序點兩個面量距離']; if (t === 'paint') return ['tool', '順序畫筆', '依序點料排順序']; if (t === 'rotate') return ['select', '旋轉', '點料選取，拖圓環旋轉'];
   const ns = appState.selectedObjs.length; return ['select', '選取／移動', ns > 1 ? `已選 ${ns} 件 · 拖曳一起移動 · Ctrl+C 複製、Ctrl+V 貼上` : '點料選取 · Shift＋點＝多選 · Shift＋拖＝框選 · Ctrl+C／V 複製貼上'];
@@ -6238,7 +6240,7 @@ function splitRender() {
       return `<div class="sp-row" data-id="${s.id}"><button type="button" class="sp-sw" data-sp="pick" title="選取這個步驟全部的料" style="background:${SPLIT_COL[i % SPLIT_COL.length]}">${i + 1}</button><input type="text" value="${esc2(s.title)}" data-sp-title aria-label="步驟名稱"><span class="sp-n">${n} 件</span><button type="button" data-sp="up" title="往前移" ${up ? '' : 'disabled'}>↑</button><button type="button" data-sp="dn" title="往後移" ${dn ? '' : 'disabled'}>↓</button><button type="button" class="sp-in" data-sp="move" ${sel ? '' : 'disabled'} title="把選取的料移到這個步驟">移入</button></div>`; }).join('') +
     `<button type="button" class="sp-new" data-sp="new" ${sel ? '' : 'disabled'}>${sel ? `＋ 把選取的 ${sel} 件拆成新步驟` : '先選料，再拆成新步驟'}</button>`;
 }
-function splitMove(sid, label) { const item = getCurrentItem(); let n = 0; const mvd = []; appState.selectedObjs.forEach(r => { const d = getObjectData(item, r); if (d && d.stepId !== sid) { d.stepId = sid; n++; mvd.push(r); } }); appState.selectedObjs = []; saveLibraryToStorage(); renderAll(false); splitRender(); showToast(n ? `已把 ${uSelSay(item, mvd)} 移到「${label}」` : '這些料本來就在這個步驟'); }
+function splitMove(sid, label) { const item = getCurrentItem(); let n = 0; const mvd = []; appState.selectedObjs.forEach(r => { const d = getObjectData(item, r); if (d && d.stepId !== sid) { d.stepId = sid; n++; mvd.push(r); } }); appState.selectedObjs = []; saveLibraryToStorage(); renderAll(false); splitRender(); showToast(n ? `已把 ${uSelSay(item, mvd)}移到「${label}」` : '這些料本來就在這個步驟'); }
 splitPanel.addEventListener('click', (e) => {
   const b = e.target.closest('[data-sp]'); if (!b) return; const item = getCurrentItem(), row = b.closest('.sp-row'), sid = row?.dataset.id, i = item.assemblySteps.findIndex(s => s.id === sid), act = b.dataset.sp;
   if (act === 'close') return splitSet(false);
@@ -6387,14 +6389,14 @@ function skDraw() {
   for (let x = Math.floor(w0[0] / step) * step; x <= w1[0]; x += step) { const sx = skS([x, 0])[0]; g.strokeStyle = x % (step * 5) === 0 ? '#d9dce1' : '#e9ebee'; g.beginPath(); g.moveTo(sx, 0); g.lineTo(sx, sk.ch); g.stroke(); }
   for (let y = Math.floor(w0[1] / step) * step; y <= w1[1]; y += step) { const sy = skS([0, y])[1]; g.strokeStyle = y % (step * 5) === 0 ? '#d9dce1' : '#e9ebee'; g.beginPath(); g.moveTo(0, sy); g.lineTo(sk.cw, sy); g.stroke(); }
   const o0 = skS([0, 0]), plan = sk.opts.plane === 'plan'; g.lineWidth = 1.5; g.strokeStyle = '#e5484d'; g.beginPath(); g.moveTo(o0[0], o0[1]); g.lineTo(o0[0] + 46, o0[1]); g.stroke(); g.strokeStyle = plan ? '#3b82f6' : '#30a46c'; g.beginPath(); g.moveTo(o0[0], o0[1]); g.lineTo(o0[0], o0[1] - 46); g.stroke(); g.font = '600 10.5px system-ui'; g.fillStyle = '#e5484d'; g.fillText('X 右', o0[0] + 50, o0[1] + 4); g.fillStyle = plan ? '#3b82f6' : '#30a46c'; g.fillText(plan ? 'Z 後' : 'Y 上', o0[0] - 12, o0[1] - 52); g.fillStyle = '#6b7280'; g.fillText('原點', o0[0] + 5, o0[1] + 14);
-  skSite().forEach(r => { const a = skS([r.x0, r.y1]), b = skS([r.x1, r.y0]); if (!r.face) { g.fillStyle = 'rgba(120,126,136,.3)'; g.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); } g.strokeStyle = r.face ? 'rgba(120,126,136,.45)' : '#7b818b'; g.lineWidth = 1; g.setLineDash(r.face ? [5, 4] : []); g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.setLineDash([]); if (!r.face && b[0] - a[0] > 60 && b[1] - a[1] > 9) { g.font = '10.5px system-ui'; g.fillStyle = '#5b616b'; g.fillText(r.name, a[0] + 5, a[1] + Math.min(13, b[1] - a[1] - 1)); } });
+  skSite().forEach(r => { const a = skS([r.x0, r.y1]), b = skS([r.x1, r.y0]); if (!r.face) { g.fillStyle = 'rgba(120,126,136,.3)'; g.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); } g.strokeStyle = r.face ? 'rgba(120,126,136,.45)' : '#7b818b'; g.lineWidth = 1; g.setLineDash(r.face ? [5, 4] : []); g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.setLineDash([]); if (!r.face && b[0] - a[0] > 36 && b[1] - a[1] > 9) { g.font = '10.5px system-ui'; g.fillStyle = '#5b616b'; const nm = String(r.name || '').replace(/^房間・/, ''), w = g.measureText(nm).width; if (w < b[0] - a[0] - 4) { g.textAlign = 'center'; g.fillText(nm, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 4); g.textAlign = 'start'; } } });
   const mem = skMembers(), isB = !!skStock(), pcs = skPieces(mem); pcs.forEach(m => { const p = skS([m.cx, m.cy]); g.save(); g.translate(p[0], p[1]); g.rotate(-m.ang); const bad = m.len < 10; g.fillStyle = bad ? 'rgba(229,72,77,.35)' : m.sp ? 'rgba(170,60,60,.6)' : isB ? 'rgba(180,140,95,.6)' : 'rgba(224,159,62,.5)'; g.strokeStyle = bad ? '#e5484d' : m.sp ? '#8f2d2d' : isB ? '#7c5a36' : '#b7791f'; g.lineWidth = 1; g.fillRect(-m.len / 2 * v.s, -m.hw * v.s, m.len * v.s, m.hw * 2 * v.s); g.strokeRect(-m.len / 2 * v.s, -m.hw * v.s, m.len * v.s, m.hw * 2 * v.s); g.restore(); });
   const LB = []; sk.segs.forEach((s, i) => { const a = skS(s.a), b = skS(s.b), sel = sk.sel.has(i); g.strokeStyle = sel ? '#2563eb' : '#1f2937'; g.lineWidth = sel ? 3 : 1.6; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.fillStyle = sel ? '#2563eb' : '#1f2937'; for (const p of [a, b]) { g.beginPath(); g.arc(p[0], p[1], 3, 0, 7); g.fill(); }
     const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), m = mem.find(x => x.i === i), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, nSeg = pcs.filter(x => x.i === i && !x.sp).length, txt = `${Math.round(L)}` + (nSeg > 1 ? m?.cut ? ` → 夾成 ${nSeg} 段` : ` → 續接 ${nSeg} 段` : m && Math.abs(m.len - L) > 0.5 ? ` → 料 ${Math.round(m.len * 10) / 10}` : ''); g.font = '600 11px system-ui'; const tw = g.measureText(txt).width, tx = mx + nx / nl * 16 - tw / 2, ty = my + ny / nl * 16 + 4; const rc = [tx - 3, ty - 11, tx + tw + 3, ty + 4]; if (!sel && LB.some(q => rc[0] < q[2] && rc[2] > q[0] && rc[1] < q[3] && rc[3] > q[1])) return; LB.push(rc); g.fillStyle = 'rgba(246,247,249,.9)'; g.fillRect(tx - 3, ty - 11, tw + 6, 15); g.fillStyle = sel ? '#2563eb' : '#374151'; g.fillText(txt, tx, ty); });
   const sn = sk.snap, st = skWin.querySelector('#sk-status'); let stat = '';
   if (sn && sk.tool !== 'select') { const p = skS(sn.p); g.setLineDash([4, 4]); g.strokeStyle = '#16a34a'; g.lineWidth = 1; if (sn.gx) { const e = skS(sn.gx); g.beginPath(); g.moveTo(e[0], e[1]); g.lineTo(p[0], p[1]); g.stroke(); } if (sn.gy) { const e = skS(sn.gy); g.beginPath(); g.moveTo(e[0], e[1]); g.lineTo(p[0], p[1]); g.stroke(); } g.setLineDash([]);
     if (sk.chain) { const a = skS(sk.chain); g.strokeStyle = sn.lock ? (sn.lock === 'h' ? '#e5484d' : (plan ? '#3b82f6' : '#30a46c')) : '#2563eb'; g.lineWidth = 2; if (sk.tool === 'rect') { g.setLineDash([6, 4]); g.strokeRect(Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1])); g.setLineDash([]); stat = `矩形 ${Math.round(Math.abs(sn.p[0] - sk.chain[0]))} × ${Math.round(Math.abs(sn.p[1] - sk.chain[1]))} mm`; } else { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(p[0], p[1]); g.stroke(); stat = `長度 ${Math.round(Math.hypot(sn.p[0] - sk.chain[0], sn.p[1] - sk.chain[1]))} mm`; } }
-    g.fillStyle = sn.kind === '端點' || sn.kind === '線上' ? '#16a34a' : '#2563eb'; g.beginPath(); g.arc(p[0], p[1], sn.kind === '端點' ? 6 : 4, 0, 7); g.fill(); if (sn.kind) stat += (stat ? ' · ' : '') + sn.kind; stat += `　(${Math.round(sn.p[0])}, ${Math.round(sn.p[1])})`; }
+    g.fillStyle = sn.kind === '端點' || sn.kind === '線上' ? '#16a34a' : '#2563eb'; g.beginPath(); g.arc(p[0], p[1], sn.kind === '端點' ? 6 : 4, 0, 7); g.fill(); if (sn.kind) stat += (stat ? ' · ' : '') + sn.kind; stat += plan ? `　(X ${Math.round(sn.p[0])}, Z ${Math.round(-sn.p[1]) || 0})` : `　(X ${Math.round(sn.p[0])}, Y ${Math.round(sn.p[1])})`; }
   stat = skGhostDraw(g, stat);
   if (sk.typed) stat = `輸入：${sk.typed}　按 Enter 確認` + (stat ? '　｜ ' + stat : '');
   if (st) st.textContent = stat;
@@ -6491,7 +6493,7 @@ palette.querySelector('[data-pal="site"]').insertAdjacentHTML('afterend', `<butt
 function siteFrame() {
   const list = (getCurrentItem()?.site || []).filter(x => !x.hide); if (!list.length) return; const box = new THREE.Box3(); list.forEach(x => box.expandByPoint(new THREE.Vector3(x.pos[0] - x.size[0] / 2, x.pos[1] - x.size[1] / 2, x.pos[2] - x.size[2] / 2)).expandByPoint(new THREE.Vector3(x.pos[0] + x.size[0] / 2, x.pos[1] + x.size[1] / 2, x.pos[2] + x.size[2] / 2)));
   const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2, has = (k) => list.some(x => (x.name || '').includes(k)), dir = new THREE.Vector3(has('右牆') && !has('左牆') ? -0.8 : 0.8, 0.5, has('前牆') && !has('後牆') ? -1 : 1).normalize(), cam = editCamera;
-  if (cam.isPerspectiveCamera) { const d = r / Math.sin(THREE.MathUtils.degToRad(cam.fov) / 2) * 0.82; cam.position.copy(c).addScaledVector(dir, d); if (cam.far < d * 3) { cam.far = d * 4; cam.updateProjectionMatrix(); } }
+  if (cam.isPerspectiveCamera) { const hv = THREE.MathUtils.degToRad(cam.fov) / 2, d = r / Math.sin(Math.min(hv, Math.atan(Math.tan(hv) * (cam.aspect || 1)))) * 0.82; /* 120G 直式手機：照水平視角拉遠 */ cam.position.copy(c).addScaledVector(dir, d); if (cam.far < d * 3) { cam.far = d * 4; cam.updateProjectionMatrix(); } }
   else { cam.position.copy(c).addScaledVector(dir, Math.max(4000, r * 3)); cam.zoom = Math.min((cam.right - cam.left) / (2.1 * r), (cam.top - cam.bottom) / (2.1 * r)); cam.updateProjectionMatrix(); }
   editOrbit.target.copy(c); editOrbit.update();
 }
@@ -6568,7 +6570,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && wl.typed) { stop(); wlLastH = wl.h; wl.typed = ''; return re(); }
   if ((e.key || '').toLowerCase() === 'v' && wl.typed) { wlLastH = wl.h; wl.typed = ''; }
   if (e.key === 'Tab') { stop(); wl.nth = (wl.nth || 0) + 1; return re(); }
-  if (e.key.toLowerCase() === 'h') { stop(); wl.h = wlLastH = null; wl.typed = ''; return re(); }
+  if (e.key.toLowerCase() === 'h') { stop(); const had = wl.h != null || wlLastH != null; wl.h = wlLastH = null; wl.typed = ''; showToast(had ? '已解鎖高度：游標指到哪裡就放在那個高度' : '高度本來就沒有鎖定'); return re(); }
   if (e.key.toLowerCase() === 'r') { stop(); wl.flip = !wl.flip; return re(); }
 }, true);
 
@@ -7477,7 +7479,7 @@ function mrCreate() {
   let lo = parts[0], hi = parts[0], best = -1; parts.forEach(p => parts.forEach(q => { const d = Math.hypot(...[0, 1, 2].map(i => p.pos[i] - q.pos[i])); if (d > best) { best = d; lo = p; hi = q; } }));
   const dd = mrDir(lo, hi), D = dd.D, sorted = [...parts].sort((x, y) => mrDot(x, dd.dir) - mrDot(y, dd.dir)), gap = sorted.length > 2 ? Math.round(Math.abs(mrDot(sorted[1], dd.dir) - mrDot(sorted[0], dd.dir))) : 450, t = mrExtV(lo, dd.dir), axI = [dd.dir.x, dd.dir.y, dd.dir.z].findIndex(v => Math.abs(v) > 0.999), axN = axI < 0 ? '斜向' : ['X（左右）', 'Y（上下）', 'Z（前後）'][axI];
   openModal({ title: `設成模數橫撐（已選 ${parts.length} 支）`, confirmText: '建立連動',
-    bodyHtml: `<p style="margin:0 0 10px;line-height:1.6;">沿 ${axN} 方向排列，頭尾相距 ${Math.round(D)}mm。之後用「拉伸」把主料拉長或縮短，中間的橫撐會照模數自動增減；最後一格放不下整個模數時，會貼著尾端那支並排。</p><div class="form-grid-3"><div class="field"><label for="m-mr-mod">模數 (mm)</label><input class="input num" id="m-mr-mod" type="number" min="${Math.ceil(t + 1)}" value="${gap}" /></div><div class="field"><label for="m-mr-first">固定不動的那一端</label><select class="input" id="m-mr-first"><option value="lo">${esc(sorted[0].name)}</option><option value="hi">${esc(sorted[sorted.length - 1].name)}</option></select></div></div><p class="row-sub" style="margin-top:8px;">另一端那支會當作「尾端橫撐」，永遠留在最後。橫撐上的固定點會跟著增減。</p>`,
+    bodyHtml: `<p style="margin:0 0 10px;line-height:1.6;">${axI < 0 ? '<b style="color:#b45309">選的料不在同一排（頭尾兩支是斜的），橫撐會沿斜線排。通常是選錯料，請確認後再建立。</b><br>' : ''}沿 ${axN} 方向排列，頭尾相距 ${Math.round(D)}mm。之後用「拉伸」把主料拉長或縮短，中間的橫撐會照模數自動增減；最後一格放不下整個模數時，會貼著尾端那支並排。</p><div class="form-grid-3"><div class="field"><label for="m-mr-mod">模數 (mm)</label><input class="input num" id="m-mr-mod" type="number" min="${Math.ceil(t + 1)}" value="${gap}" /></div><div class="field"><label for="m-mr-first">固定不動的那一端</label><select class="input" id="m-mr-first"><option value="lo">${esc(sorted[0].name)}</option><option value="hi">${esc(sorted[sorted.length - 1].name)}</option></select></div></div><p class="row-sub" style="margin-top:8px;">另一端那支會當作「尾端橫撐」，永遠留在最後。橫撐上的固定點會跟著增減。</p>`,
     onConfirm: () => {
       const M = Number(document.getElementById('m-mr-mod').value); if (!isFinite(M) || M < t + 1) { showToast(`模數至少要 ${Math.ceil(t + 1)}mm（要比橫撐本身寬）`, 'error'); return false; }
       const flip = document.getElementById('m-mr-first').value === 'hi', ord = flip ? [...sorted].reverse() : sorted, first = ord[0], last = ord[ord.length - 1];
@@ -8251,7 +8253,7 @@ function ghostClick(e) {
 }
 window.addEventListener('keydown', (e) => {
   if (!ghost?.fresh) return; const t = e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return; if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(), eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-  if (e.key === 'Escape') { eat(); if (ghost.typed) { ghost.typed = ''; return fgBarDraw(); } return fgEnd(); }
+  if (e.key === 'Escape') { eat(); if (ghost.typed && ghost.len0) fgLast.len = ghost.len0; ghost.typed = ''; return fgEnd(); } /* 120G 打了長度也一次結束；沒放下的長度不記 */
   if (/^[0-9.]$/.test(e.key) || e.key === 'Backspace') { eat(); if (!ghost.typed) ghost.len0 = fgLast.len; ghost.typed = e.key === 'Backspace' ? ghost.typed.slice(0, -1) : (ghost.typed + e.key).slice(0, 6); const v = Math.round(Number(ghost.typed) * 10) / 10; if (!ghost.typed && ghost.len0) { fgLast.len = ghost.len0; fgMesh(); } else if (v >= 10 && v <= 20000) { fgLast.len = v; fgLast.up = false; fgMesh(); } return fgBarDraw(); }
   if (e.key === 'Enter') { eat(); ghost.typed = ''; return fgBarDraw(); }
   if (k === 'r') { eat(); if (fgLast.rot) fgLast.rot = null; else fgLast.dir = (fgLast.dir + 1) % 3; fgMesh(); return fgBarDraw(); }
@@ -9038,7 +9040,7 @@ document.getElementById('file-import').onchange = (e) => {
     let parsed; try { parsed = JSON.parse(r.result); } catch { return showToast('匯入失敗：不是合法的 JSON 檔案格式', 'error'); }
     const res = validateWorkItem(parsed); if (!res.ok) return showToast(`匯入被拒：${res.reason}`, 'error');
     const files = parsed && typeof parsed === 'object' ? parsed.drawingFiles : null;
-    const go = async () => { const imp = res.item; imp.id = uid('item'); let dw = { ok: 0, bad: 0, fail: 0 }; try { dw = await dwgUnpack109(imp, files); } catch (err) { console.error(err); }
+    const go = async () => { const imp = res.item; imp.id = uid('item'); { const nm = String(imp.name || ''); if (nm && appState.library.some(x => x.name === nm)) { let k = 1, n2; do { n2 = k === 1 ? `${nm}（匯入）` : `${nm}（匯入 ${k}）`; k++; } while (appState.library.some(x => x.name === n2)); imp.name = n2; } } /* 120G */ let dw = { ok: 0, bad: 0, fail: 0 }; try { dw = await dwgUnpack109(imp, files); } catch (err) { console.error(err); }
       const pA = appState.activeItemId, pS = appState.activeSubStepId, pM = appState.viewMode;
       appState.library.unshift(imp); appState.activeItemId = imp.id; appState.activeSubStepId = imp.assemblySteps[0].id; appState.viewMode = 'overview'; appState.userManualView = false;
       const dwTxt = dw.ok ? `，含 ${dw.ok} 張圖面` : '', dwWarn = dw.bad || dw.fail ? `；有 ${dw.bad + dw.fail} 張圖面${dw.fail ? '存不進這台裝置' : '格式不對'}，沒有帶進來` : '';
@@ -9289,7 +9291,7 @@ openArrayCopyModal = function () {
     bodyHtml: `<div class="form-grid-3"><div class="field"><label for="m-arr-how">排法</label><select class="input" id="m-arr-how"><option value="fill">平均排滿</option><option value="fix">固定間距</option></select></div><div class="field"><label for="m-arr-axis">方向</label><select class="input" id="m-arr-axis"><option value="0">X 軸（左右）</option><option value="1">Y 軸（上下）</option><option value="2" selected>Z 軸（前後）</option></select></div><div class="field"><label for="m-arr-dir">往哪邊</label><select class="input" id="m-arr-dir"><option value="1">往前</option><option value="-1">往後</option></select></div></div>`
       + `<div class="form-grid-3" id="m-arr-fill"><div class="field"><label for="m-arr-reach">範圍 (mm)</label><input class="input num" id="m-arr-reach" type="number" min="0" step="1" /></div><div class="field"><label for="m-arr-max">間距不超過 (mm)</label><input class="input num" id="m-arr-max" type="number" min="1" step="1" value="455" /></div><div class="field"><label>會加</label><div class="row-sub" id="m-arr-res" style="font-weight:600;color:var(--text);padding-top:6px;"></div></div></div>`
       + `<div id="m-arr-fixbox" style="display:none;"><div class="form-grid-3"><div class="field"><label for="m-arr-cnt">加幾組</label><input class="input num" id="m-arr-cnt" type="number" min="1" max="50" value="3" /></div><div class="field"><label for="m-arr-gap">間距 (mm)</label><input class="input num" id="m-arr-gap" type="number" min="0" value="450" /></div><div class="field"><label for="m-arr-mode">間距算法</label><select class="input" id="m-arr-mode"><option value="cen" selected>中心到中心</option><option value="gap">料與料之間的空隙</option></select></div></div></div>`
-      + `<div class="row-sub" id="m-arr-note" style="color:#2f7df6;font-weight:600;margin-top:8px;"></div><div class="row-sub">範圍會自動找這個方向最近的料或牆面，可以自己改。步驟 2 的裁切和步驟 1 的備料會自動補上。</div>`,
+      + `<div class="row-sub" id="m-arr-note" style="color:#2f7df6;font-weight:600;margin-top:8px;"></div><div class="row-sub"><span id="m-arr-reachtip">範圍會自動找這個方向最近的料或牆面，可以自己改。</span>步驟 2 的裁切和步驟 1 的備料會自動補上。</div>`,
     onConfirm: () => {
       const item = getCurrentItem(), axis = Number(arEl('m-arr-axis').value), offs = arOffsets(), refs = arSel();
       if (!refs.length) { showToast('選的料已經不在了', 'warning'); return; } if (!offs.length) { showToast(arEl('m-arr-how')?.value === 'fill' ? '沒有要加的。把範圍改大，或把間距改小' : '間距要大於 0', 'warning'); return false; }
@@ -10249,7 +10251,7 @@ function dtModeNow(dt) {
   if (dt.sub === 'face') return ['rel', '基準面', '點一個面（料、板、牆都可以）'];
   if (dt.sub === 'off') return ['rel', '基準面', '往外偏移幾 mm？Enter 確定（負數＝往裡面）'];
   if (dt.sub === 'laser') return ['rel', '雷射', '點一下放雷射的位置'];
-  if (dt.sub === 'new' && dt.draft) return ['rel', dt.edit ? '修改基準面' : dt.draft.ax === 'y' ? '新增水平面' : dt.draft.ax === 'n' ? '新增基準面' : '新增直立面', `打${dtFieldOf(dt.draft)[0]}，Enter 確定${dt.draft.laser ? ' · 點畫面放雷射' : ''}`];
+  if (dt.sub === 'new' && dt.draft) return ['rel', dt.edit ? '修改基準面' : dt.draft.ax === 'y' ? '新增水平面' : dt.draft.ax === 'n' ? '新增基準面' : '新增直立面', `打${/^[A-Za-z]/.test(dtFieldOf(dt.draft)[0]) ? ' ' : ''}${dtFieldOf(dt.draft)[0]}，Enter 確定${dt.draft.laser ? ' · 點畫面放雷射' : ''}`];
   return ['rel', '基準面／雷射', '點線一下就彈墨線'];
 }
 /* 螢幕上點到線：點到線段的距離與參數 t */
@@ -11675,7 +11677,7 @@ function gdEdgeGo(ax, side, off) {
   const v = gdR1((sd > 0 ? x.max[a] : x.min[a]) + sd * o), word = ax === 'x' ? (sd > 0 ? '右邊' : '左邊') : ax === 'z' ? (sd > 0 ? '前邊' : '後邊') : (sd > 0 ? '頂面' : '底面');
   const name = `「${String(x.d.name || '料').slice(0, 12)}」${word}${o ? `往外 ${gdN(o)}` : ''}`;
   let id = ''; guideChanged(ax === 'y' ? '新增高度參考線' : '新增參考線', () => guideList(item).push({ id: id = uid('gd'), axis: ax, v, name }));
-  gdAfterAdd(id); showToast(`已加參考線「${name}」`); return true;
+  gdAfterAdd(id); showToast(`已加參考線：${name}`); return true;
 }
 /* 貼線（靠線）：模數連動的料（頭尾橫撐、中間橫撐）一律不動、也不觸發模數重排（實測：頭尾橫撐被直接改位置 → 重排後骨架歪、多一支）；
    跳 mrStuckMsg 的說明（頭尾→拉伸改主料長度、中間→先解除連動）；全部都不能動＝不留復原紀錄；多選混合 → 能動的照動，說哪幾支沒動 */
@@ -12598,6 +12600,36 @@ function ipGizmoAxes() { /* 把手 X／Y／Z 三軸 picker 沿軸取 7 點的螢
     return Object.keys(out).length ? out : null; } catch (err) { return null; } }
 /* ── 120E end ── */
 /* ── 120F end ── */
+/* 低 1：欄位的數字不能用 → 填回修正後的數字、這次不加 */
+function fmFixed(list, btn) {
+  const bad = []; list.forEach(([id, v, nm]) => { const el = document.getElementById(id); if (!el) return; const t = String(el.value).trim(); if (t === '' || !Number.isFinite(Number(t)) || Number(t) !== v) { bad.push(`${nm}改成 ${v}`); el.value = v; } });
+  if (!bad.length) return false; showToast(`${bad.join('、')}（原本填的不能用），還沒加入。看過沒問題再按一次「${btn}」`, 'warning'); return true;
+}
+/* 低 3：重設全部 */
+function fxResetAll() {
+  setFx({ explode: 0, cut: 0, xray: false });
+  if (appState.stepDiff) { appState.stepDiff = false; try { localStorage.setItem(STEP_DIFF_KEY, '0'); } catch {} syncStepDiffBtn(); if (appState.viewMode === 'overview') buildBigCanvasFlowchart(false); }
+  if (leftVisible) setLeft(false); if (!annoVisible) setAnno(true, true); syncFxPanel(); showToast('已重設：爆炸、剖面、X 光、本步高亮、餘料清單都關掉，標註恢復顯示');
+}
+/* 低 24：打數字時，紅字說明照打的數字算（不留游標位置那時候的） */
+{ const _tp = stTipShow; stTipShow = function () {
+  if (st && st.stage === 'drag' && st.a >= 0 && st.typed && st.plan) { const abs = st.typed[0] === '=', tn = Number(abs ? st.typed.slice(1) : st.typed), rf = st.ref, dv = abs ? (rf ? tn - (rf.kind === 'wood' ? rf.d.length : rf.d[rf.key]) : NaN) : tn;
+    const keep = { delta: st.delta, woodCut: st.woodCut, snapTo: st.snapTo, snapD: st.snapD, spN: st.spN, spLim: st.spLim };
+    if (isFinite(dv) && st.typed !== '-') { try { stClamp(Math.round(dv)); } catch {} } else st.note = ''; Object.assign(st, keep); }
+  return _tp.apply(this, arguments); }; }
+/* 低 5 */
+document.head.insertAdjacentHTML('beforeend', '<style>.empty-guide.tool-on{display:none!important}</style>');
+{ const _ms = modeSync; modeSync = function (...a) { const r = _ms.apply(this, a); try { const g = document.getElementById('empty-guide'), s3 = appState.viewMode === 'edit' && appState.editStep === 3; g && g.classList.toggle('tool-on', s3 && modeNow()[0] !== 'select'); } catch {} return r; }; }
+/* 低 6 */
+{ const _sh = showToast; showToast = function (m, l) { const r = _sh.apply(this, arguments); try { const el = document.getElementById('toast'), tb = document.getElementById('substep-timeline'), B = document.body.classList;
+  if (!B.contains('phone-ui') && !B.contains('viewer-mode') && tb && tb.classList.contains('visible') && tb.getClientRects().length) { const R = tb.getBoundingClientRect(); el.style.bottom = R.top < innerHeight ? Math.max(26, Math.round(innerHeight - R.top + 8)) + 'px' : ''; } else el.style.bottom = ''; } catch {} return r; }; }
+/* 低 11 */
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'm-arr-how') { const t = document.getElementById('m-arr-reachtip'); if (t) t.style.display = e.target.value === 'fix' ? 'none' : ''; } }, true);
+/* 低 18 */
+{ let sid0 = null; const _be = buildEditScene; buildEditScene = function (...a) { if (appState.activeSubStepId !== sid0) { sid0 = appState.activeSubStepId; try { clearTip(); } catch {} } return _be.apply(this, a); }; }
+/* 低 19 */
+document.head.insertAdjacentHTML('beforeend', '<style>.dw-head select{padding-right:24px!important;text-overflow:ellipsis}</style>');
+/* ── 120G end ── */
 /* ---------- 121A 🔒 懸浮角色 Claude 娘＋AI 對話面板（不擋 3D） ----------
    狀態圖：idle 待機、blink 眨眼、hover 滑鼠靠近、listen 面板開著、think 思考中、reply 回覆中、done 完成、error 出錯、drag 拖曳、rest 休息。
    位置記在 work_item_editor_aim_pos：記的是使用者放的位置；視窗縮小時先收進畫面，放大後會回到原位。 */
