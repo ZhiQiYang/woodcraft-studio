@@ -8496,11 +8496,12 @@ function ownCatch(item) {
 }
 function ownFollow() {
   const c = ownCap; if (!c) return 0; if (typeof gzCopy !== 'undefined' && gzCopy?.on) return 0; ownCap = null; const item = getCurrentItem(); if (item !== c.item) return 0; let n = 0; const mv = [];
-  const look = (k, id, d) => { const o = c.P.get(k + id); if (!o || !ownSame(o.dm, ownDims(k, d)) || (ownSame(o.pos, d.pos) && ownSame(o.rot, d.rot || [0, 0, 0]))) return; mv.push({ on: ownBox(k, d, o), T: poseT(o, d) }); };
+  const SI = (sid) => (item.assemblySteps || []).findIndex(s => s.id === sid), may = (x, sid) => { const a = SI(sid); return a < 0 || x.si < 0 || x.si <= a; }; /* 120F 只跟同一步或更早步驟的料 */
+  const look = (k, id, d) => { const o = c.P.get(k + id); if (!o || !ownSame(o.dm, ownDims(k, d)) || (ownSame(o.pos, d.pos) && ownSame(o.rot, d.rot || [0, 0, 0]))) return; mv.push({ on: ownBox(k, d, o), T: poseT(o, d), si: SI(d.stepId) }); };
   item.assemblyItems.forEach(d => look('wood', d.instanceId, d)); item.extraLayers.forEach(d => look('layer', d.id, d)); if (!mv.length) return 0;
-  item.fasteners.forEach(f => { const o = c.F.get(f.id); if (!o || !ownSame(o, f.pos)) return; const m = mv.find(x => x.on(o)); if (!m) return; f.pos = m.T(o); if (Array.isArray(f.n)) f.n = m.T.dir(f.n); n++; });
-  (item.notes || []).forEach(t => { const o = c.N.get(t.id); if (!o || !ownSame(o, t.pos)) return; const m = mv.find(x => x.on(o)); if (m) { t.pos = m.T(o); n++; } });
-  (item.dims || []).forEach(d => { const o = c.D.get(d.id); if (!o) return; ['a', 'b'].forEach((k, i) => { if (d.h === 1 && k === 'a') return; if (!ownSame(o[i], d[k])) return; const m = mv.find(x => x.on(o[i])); if (m) { d[k] = m.T(o[i]); n++; } }); if (d.h === 1) d.a = [d.b[0], 0, d.b[2]]; });
+  item.fasteners.forEach(f => { const o = c.F.get(f.id); if (!o || !ownSame(o, f.pos)) return; const m = mv.find(x => may(x, f.stepId) && x.on(o)); if (!m) return; f.pos = m.T(o); if (Array.isArray(f.n)) f.n = m.T.dir(f.n); n++; });
+  (item.notes || []).forEach(t => { const o = c.N.get(t.id); if (!o || !ownSame(o, t.pos)) return; const m = mv.find(x => may(x, t.stepId) && x.on(o)); if (m) { t.pos = m.T(o); n++; } });
+  (item.dims || []).forEach(d => { const o = c.D.get(d.id); if (!o) return; ['a', 'b'].forEach((k, i) => { if (d.h === 1 && k === 'a') return; if (!ownSame(o[i], d[k])) return; const m = mv.find(x => may(x, d.stepId) && x.on(o[i])); if (m) { d[k] = m.T(o[i]); n++; } }); if (d.h === 1) d.a = [d.b[0], 0, d.b[2]]; });
   return n;
 }
 { const _p = pushUndoSnapshot; pushUndoSnapshot = function (l) { _p(l); try { ownCap = ownCatch(getCurrentItem()); } catch { ownCap = null; } };
@@ -9147,7 +9148,7 @@ function stSnapSite(item, rows, a, sgn, delta) {
 { const _mv = stMove;
   stMove = function (e) {
     _mv(e); if (!st || st.stage !== 'drag') return; st.snapTo = ''; st.snapD = null; if (st.a < 0 || e.altKey || !st.plan) return;
-    const s = stSnapSite(getCurrentItem(), st.plan.rows, st.a, st.sgn, st.delta); if (!s) return; const d0 = st.delta, v = stClamp(s.d);
+    const s = stSnapSite(getCurrentItem(), st.plan.rows, st.a, st.sgn, st.delta); if (!s) return; const d0 = st.delta, cut = st.woodCut, v = stClamp(s.d); st.woodCut = cut; /* 120F 吸到牆時保留「拉過頭被擋住」 */
     if (Math.abs(v - s.d) > 0.5) { st.delta = stClamp(d0); return; } /* 吸過去會超過上限：維持原本的長度，不偷偷改 */
     st.delta = v; st.snapTo = s.n; st.snapD = s.d; stDraw(); stTipShow();
   };
@@ -11490,12 +11491,12 @@ editRenderer.domElement.addEventListener('pointerleave', () => { if (dimHPrev?.v
 /* 純計算：plan＝拉伸計畫（rows 裡的料一起動／變長，不算障礙）、a／sgn＝方向。回傳最近的 { d（還能拉多少）, name } 或 null */
 function stWoodStop(item, plan, a, sgn) {
   if (!item || !plan?.rows?.length) return null; const mine = new Set(plan.rows.map(r => r.d)), later = p110Later(item);
-  const obs = (item.assemblyItems || []).map(d => ({ kind: 'wood', d })).concat((item.extraLayers || []).map(d => ({ kind: 'layer', d }))).filter(x => !mine.has(x.d) && !later.has(x.d.stepId) && Array.isArray(x.d.pos)).map(x => ({ x, b: p110Box(x.kind, x.d) }));
+  const obs = (item.assemblyItems || []).map(d => ({ kind: 'wood', d })).concat((item.extraLayers || []).map(d => ({ kind: 'layer', d }))).filter(x => !mine.has(x.d) && !later.has(x.d.stepId) && Array.isArray(x.d.pos)).map(x => ({ x, b: p110Box(x.kind, x.d) })).concat(stSiteObs(item)); /* 120F 現場的牆、樓板、樑、柱也擋 */
   const lat = [0, 1, 2].filter(k => k !== a), out = (b) => sgn > 0 ? b.max[a] : -b.min[a], u = new THREE.Vector3(); u.setComponent(a, sgn); let best = null;
   plan.rows.forEach(r => { const b = p110Box(r.kind, r.d), o = out(b), cap = r.act === 'grow' ? r.cap : Infinity, A = stObb(r.kind, r.d);
     obs.forEach(({ x, b: q }) => { if (!lat.every(k => q.max[k] > b.min[k] && q.min[k] < b.max[k])) return; if ((sgn > 0 ? q.max[a] : -q.min[a]) < o - b.max[a] + b.min[a] - 0.5) return; /* 外框粗篩：側向碰不到、整支在後面 */
-      const t = stSweep(A, stObb(x.kind, x.d), u); if (!t || t[1] <= 0.5 || t[0] < -0.5) return; /* 碰不到／在後面／已經重疊：不卡 */
-      const d = Math.max(0, t[0]); if (d > cap + 0.05) return; /* 到規格上限前碰不到 */ if (!best || d < best.d) best = { d: Math.floor(d + 0.05), name: x.d.name || '' }; /* 取整數 mm：完成時長度會四捨五入成整數，不可以多出來 */ }); });
+      const t = stSweep(A, x.kind === 'site' ? stSiteObb(x.d) : stObb(x.kind, x.d), u); if (!t || t[1] <= 0.5 || t[0] < -0.5) return; /* 碰不到／在後面／已經重疊：不卡 */
+      const d = Math.max(0, t[0]); if (d > cap + 0.05) return; /* 到規格上限前碰不到 */ if (!best || d < best.d) best = { d: Math.floor(d + 0.05), name: x.kind === 'site' ? p110SiteName(x.d, a, sgn) : (x.d.name || ''), site: x.kind === 'site' }; /* 取整數 mm：完成時長度會四捨五入成整數，不可以多出來 */ }); });
   return best;
 }
 /* 料 A（stObb）沿 u 平移 t 時和 B 相交的 t 範圍 [t0, t1]（分離軸）；碰不到回傳 null。斜放的料也照實際的方塊算，不用外框
@@ -11509,27 +11510,31 @@ function stSweep(A, B, u) {
   return [t0, t1];
 }
 const ST_WOOD = '旁邊的料';
+/* 120F 現場物件當拉伸的障礙：沒隱藏、有尺寸的方塊（現場物件不旋轉） */
+function stSiteObs(item) { return (item?.site || []).filter(x => !x.hide && Array.isArray(x.size) && Array.isArray(x.pos)).map(d => ({ x: { kind: 'site', d }, b: { min: d.pos.map((v, k) => v - d.size[k] / 2), max: d.pos.map((v, k) => v + d.size[k] / 2) } })); }
+function stSiteObb(d) { return makeObb(d.pos, [0, 0, 0], d.size[0] / 2, d.size[1] / 2, d.size[2] / 2); }
+const stStopNm = (w) => w && w.site ? w.name : ST_WOOD;
 function stWoodOf() { const p = st?.plan; if (!p || st.a < 0) return null; if (!('ws' in p)) p.ws = stWoodStop(getCurrentItem(), p, st.a, st.sgn); return p.ws; }
 /* 按住 Alt 不擋：拖曳時記在 st.alt，放開 Alt（keyup）或打字的按鍵事件會把 wAlt 改回 false → 放開 Alt 再打數字、按 Enter 照樣會擋 */
 const stAltNow = () => !!st?.alt && wAlt;
 { const _cl = stClamp;
   stClamp = function (v) {
     const req = v; v = _cl(v); st.woodCut = false; if (stAltNow() || !(v > 0)) return v; const w = stWoodOf(); if (!w || v <= w.d + 0.5) return v;
-    const r = _cl(w.d); /* 用夾住後的長度重算「會自動續接」、上限的說法 */ st.woodCut = req > w.d + 0.5; st.snapTo = ST_WOOD; st.snapD = w.d; return r;
+    const r = _cl(w.d); /* 用夾住後的長度重算「會自動續接」、上限的說法 */ st.woodCut = req > w.d + 0.5; st.snapTo = stStopNm(w); st.snapD = w.d; return r;
   };
   const _mv = stMove;
   stMove = function (e) {
     if (st) st.alt = wAlt = !!e.altKey && e.pointerType !== 'touch'; _mv(e); if (!st || st.stage !== 'drag' || st.a < 0 || e.altKey || !st.plan) return; const w = stWoodOf(); if (!w) return;
     if (st.snapTo && st.snapTo !== ST_WOOD && st.snapD != null && Math.abs(st.delta - st.snapD) < 0.6) return; /* 已經吸到更近的牆、柱、樑 */
     if (!(st.delta > 0) || st.delta < w.d - 25) return; /* 只有往外拉才吸；往內縮短、還沒動都不吸 */ const cut = st.woodCut, v = stClamp(w.d); if (Math.abs(v - w.d) > 0.5) return; /* 頂到的位置超過規格上限：照原本的 */
-    st.delta = v; st.woodCut = cut; st.snapTo = ST_WOOD; st.snapD = w.d; stDraw(); stTipShow();
+    st.delta = v; st.woodCut = cut; st.snapTo = stStopNm(w); st.snapD = w.d; stDraw(); stTipShow();
   };
   const _tip = stTipShow;
   stTipShow = function () { if (st?.typed) st.alt = false; /* 打得進數字＝沒按著 Alt（拉伸的按鍵監聽遇到 Alt 不收） */ _tip(); if (!st || st.stage !== 'drag' || st.a < 0 || !st.typed || stAltNow()) return; const w = stWoodOf(); if (!w) return;
     const abs = st.typed[0] === '=', tn = Number(abs ? st.typed.slice(1) : st.typed), rf = st.ref, dv = abs ? (rf ? tn - (rf.kind === 'wood' ? rf.d.length : rf.d[rf.key]) : NaN) : tn;
-    if (isFinite(dv) && dv > w.d + 0.5) stTip.innerHTML += `<br><b style="color:#ffcf7a">會撞到${ST_WOOD}：按 Enter 會停在頂到的位置（+${Math.round(w.d)} mm）</b>`; };
+    if (isFinite(dv) && dv > w.d + 0.5) stTip.innerHTML += `<br><b style="color:#ffcf7a">會撞到${stStopNm(w)}：按 Enter 會停在頂到的位置（+${Math.round(w.d)} mm）</b>`; };
   const _cm = stCommit;
-  stCommit = function () { if (st && st.a >= 0 && st.woodCut && !st.note) st.note = '前面有料擋住，停在頂到的位置'; return _cm(); };
+  stCommit = function () { if (st && st.a >= 0 && st.woodCut && !st.note) st.note = `前面有${stWoodOf()?.site ? stWoodOf().name : '料'}擋住，停在頂到的位置`; return _cm(); };
 }
 /* 第二輪：拉伸打數字超過頂到旁邊的料的位置時，游標旁的長度、件數、續接說法都照「按 Enter 之後真正的結果」（夾在頂到的位置） */
 function stTipDv(v) { if (!st?.typed || !isFinite(v)) return v; const p = st.plan; v = Math.round(v); /* 和按 Enter 一樣：四捨五入、夾在規格上下限（縮短到不能再短 → 下限） */ if (p) { if (v > p.max) v = p.max; if (v < p.min) v = p.min; }
@@ -11703,7 +11708,8 @@ function gdSnapGo(gd, m) {
    沒有主料的規則：頭尾可以動（照舊重排中間）；中間那幾支本來就會被排回原位 → 靠線時一樣先排除。 */
 function mrRailsLock(it, id) { return !!(it && (it.modRules || []).some(r => r && (r.rails || []).length && (r.first === id || r.last === id || (r.mids || []).includes(id)))); }
 function mrFixed(it, id) { return mrRailsLock(it, id) || (it.modRules || []).some(r => r && (r.mids || []).includes(id)); }
-function mrLockSplit(refs) { const it = getCurrentItem(), L = (refs || []).filter(Boolean); if (!it) return { go: L, lock: [] }; const lock = L.filter(r => r.kind === 'wood' && mrRailsLock(it, r.id)); return { go: L.filter(r => !lock.includes(r)), lock }; }
+function mrLockSplit(refs) { const it = getCurrentItem(), L = (refs || []).filter(Boolean); if (!it) return { go: L, lock: [] }; const S = new Set(L.filter(r => r.kind === 'wood').map(r => r.id)), whole = (id) => (it.modRules || []).filter(r => r && (r.rails || []).length && (r.first === id || r.last === id || (r.mids || []).includes(id))).every(r => [r.first, r.last, ...r.rails, ...(r.mids || [])].filter(Boolean).every(x => S.has(x) || !getObjectData(it, { kind: 'wood', id: x }))); /* 120F 整組都選了：一起動 */
+  const lock = L.filter(r => r.kind === 'wood' && mrRailsLock(it, r.id) && !whole(r.id)); return { go: L.filter(r => !lock.includes(r)), lock }; }
 function mrLockTell(lock, pre) { const rec = mrStuckRec(lock); if (!rec.length) return; mrStuckN++; mrStuckTxt = (pre || '') + mrStuckMsg(rec); showToast(mrStuckTxt, 'warning'); }
 /* 方向鍵：只動可以動的；全部不能動 → 不動、不記復原（同一串按鍵只說一次：放開方向鍵或微調存檔後才會再說） */
 var mrKeyTold = 0;
@@ -11724,7 +11730,7 @@ window.addEventListener('keyup', (e) => { if (/^Arrow/.test(e.key || '')) mrKeyT
 /* 直接拖料：開始拖的那一刻（bd.on 剛打開）把連動的料拿出拖曳群組；全部都是 → 取消這次拖曳 */
 window.addEventListener('pointermove', () => {
   const bd = bodyDrag; if (!bd || !bd.on || bd.mrChk || !bd.group) return; bd.mrChk = 1; if (bd.copy) return;
-  const it = getCurrentItem(), lk = bd.group.filter(x => x.r.kind === 'wood' && mrRailsLock(it, x.r.id)); if (!lk.length) return;
+  const it = getCurrentItem(), LK = new Set(mrLockSplit(bd.group.map(x => x.r)).lock.map(r => r.id)), lk = bd.group.filter(x => x.r.kind === 'wood' && LK.has(x.r.id)); if (!lk.length) return; /* 120F 整組都在拖：一起動 */
   lk.forEach(x => { try { x.m.position.copy(x.p00 || x.p0); } catch {} });
   const keep = bd.group.map((x, i) => [x, bd.boxes ? bd.boxes[i] : null]).filter(([x]) => !lk.includes(x));
   if (!keep.length) { bodyDragEnd(false); mrLockTell(lk.map(x => x.r)); return; }
@@ -11733,13 +11739,13 @@ window.addEventListener('pointermove', () => {
   bd.mb = bd.group.indexOf(bd.main); bd.mrLk = lk.map(x => x.r);
 });
 { const _be = bodyDragEnd; bodyDragEnd = function (commit, ...a) { const bd = bodyDrag; let lk = [];
-  if (bd && bd.on && !bd.copy && bd.group) { const it = getCurrentItem(); lk = bd.group.filter(x => x.r.kind === 'wood' && mrRailsLock(it, x.r.id)); lk.forEach(x => { try { x.m.position.copy(x.p00 || x.p0); } catch {} }); }
+  if (bd && bd.on && !bd.copy && bd.group) { const LK = new Set(mrLockSplit(bd.group.map(x => x.r)).lock.map(r => r.id)); lk = bd.group.filter(x => x.r.kind === 'wood' && LK.has(x.r.id)); lk.forEach(x => { try { x.m.position.copy(x.p00 || x.p0); } catch {} }); }
   const all = lk.length && lk.length === bd.group.length, r = _be.call(this, commit, ...a), L = [...(bd && bd.mrLk || []), ...lk.map(x => x.r)];
   if (bd && commit && L.length) mrLockTell(L, all ? '' : '其他的料已移動。'); return r; }; }
 /* gizmo：連動的料每一格都放回原位（gizmo 自己從起點算位移，不會累積）；其他選取的料照樣跟著動 */
 var mrGz = null;
 transformControls.addEventListener('dragging-changed', (ev) => {
-  if (ev.value) { mrGz = null; if (transformControls.mode !== 'translate') return; const it = getCurrentItem(), lock = appState.selectedObjs.filter(r => r.kind === 'wood' && mrRailsLock(it, r.id)); if (!lock.length) return;
+  if (ev.value) { mrGz = null; if (transformControls.mode !== 'translate') return; const it = getCurrentItem(), lock = mrLockSplit(appState.selectedObjs).lock; if (!lock.length) return; /* 120F 整組都選了：gizmo 一起動 */
     mrGz = { n0: mrStuckN, L: lock.map(r => { const d = getObjectData(it, r), m = editContentGroup.children.find(c => c.userData?.kind === r.kind && c.userData?.id === r.id); return d && m ? { r, d, m, p: [...d.pos], mp: m.position.clone() } : null; }).filter(Boolean), moved: false }; return; }
   const g = mrGz; mrGz = null; if (g && g.moved && mrStuckN === g.n0) mrLockTell(g.L.map(x => x.r)); });
 transformControls.addEventListener('objectChange', () => { const g = mrGz; if (!g || !transformControls.dragging) return; g.L.forEach(x => { if (x.m.position.distanceToSquared(x.mp) > 1e-6) g.moved = true; x.m.position.copy(x.mp); x.d.pos = [...x.p]; }); });
@@ -12591,6 +12597,7 @@ function ipGizmoAxes() { /* 把手 X／Y／Z 三軸 picker 沿軸取 7 點的螢
       if (ps.length) out[A] = ps; }
     return Object.keys(out).length ? out : null; } catch (err) { return null; } }
 /* ── 120E end ── */
+/* ── 120F end ── */
 /* ---------- 121A 🔒 懸浮角色 Claude 娘＋AI 對話面板（不擋 3D） ----------
    狀態圖：idle 待機、blink 眨眼、hover 滑鼠靠近、listen 面板開著、think 思考中、reply 回覆中、done 完成、error 出錯、drag 拖曳、rest 休息。
    位置記在 work_item_editor_aim_pos：記的是使用者放的位置；視窗縮小時先收進畫面，放大後會回到原位。 */
