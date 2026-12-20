@@ -235,7 +235,8 @@ sc('14) 回歸：拉伸吸牆／柱／樑（沒有料擋的時候）', () => {
   // 牆比料近：吸牆，不會被料蓋掉
   R = rail(-1000, 0, 1000); const S2 = stud(1416.5, 0, 2400); setupSt({ parts: [R, S2], site: [colAt(1200, 1300)] }); grab(R.instanceId, '-5, 1000, 0', 0, 1);
   r = drag(1190); ok(r.delta === 1200 && r.snapTo === '柱', '柱子在料前面：吸柱子', r);
-  r = drag(1800); ok(r.delta === 1400 && r.snapTo === '旁邊的料', '拉過柱子（Alt 以外）：柱子照舊可以穿過去，停在後面那支料', r); endSt();
+  r = drag(1800); ok(r.delta === 1200 && r.snapTo === '柱', '拉過柱子（Alt 以外）：120F 起柱子也擋，停在柱子（原本穿過去停在後面那支料）', r);
+  r = drag(1800, true); ok(r.delta === 1800 && !r.snapTo, '按住 Alt：照舊穿過去', r); endSt();
 });
 
 // ── 對抗審查後補 ──
@@ -304,7 +305,7 @@ sc('20) 拉伸：斜放的料照實際方塊算（不用外框）', () => {
   const Rz = { instanceId: 'rz', stepId: 's1', name: 'Z 料', w: 27, h: 33, length: 900, pos: [300, 1100, -550], rot: [0, Math.PI / 2, 0], color: '#e09f3e' };
   const B2 = { instanceId: 'br2', stepId: 's1', name: '斜撐', w: 27, h: 33, length: 1400, pos: [700, 700, 0], rot: [0, 0, Math.PI / 4], color: '#e09f3e' };
   setupSt({ parts: [Rz, B2], site: [] }); ok(grab('rz', '300, 1100, -105', 2, 1), '沿 Z 拉的料');
-  ok(ev('stWoodOf()') === null, '斜撐的外框擋在前面，但實際碰不到：不算障礙', ev('stWoodOf()'));
+  { const w = ev('stWoodOf()'); ok(w === null || (w.site && w.name !== '斜撐'), '斜撐的外框擋在前面，但實際碰不到：不算障礙（120F 起只剩房間的牆）', w); }
   r = drag(500); ok(r.delta === 500 && !r.snapTo, '拉 500：照游標', r); endSt();
   // 軸向的料：分離軸算出來和原本一樣（剛好接著＝0、錯開 0.4mm 不算重疊）
   R = rail(-1000, 0, 1000); const T0 = stud(16.5, 0, 2400); setupSt({ parts: [R, T0, stud(816.5, 0, 2400)] }); grab(R.instanceId, '-5, 1000, 0', 0, 1);
