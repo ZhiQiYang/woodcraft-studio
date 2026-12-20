@@ -31,8 +31,8 @@ Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 
 編輯器是單一 HTML（約 1.6 MB，`<script type="module">` 裡是全部程式）。不直接改 HTML，而是寫修補腳本：
 
 - `base118.html` ＋ 依檔名順序套 `post118*.py`、`post119*.py`、`post12*.py` → `build2/work-item-editor.html`，並抽出 `mod87.mjs`（給測試用）。
-- 下一個修補檔命名 `post120I.py`、`post120J.py`…（檔名排序就是套用順序）。
-- 修補檔格式照 `post119X.py`：`R(old, new)` 取代，`old` 必須在檔案中剛好出現一次（否則印出 anchor count 並中止）；新增的一大段 JS 接在上一段的結束標記後面（現在最後一段是 `/* ── 120H end ── */`，新段落用 `/* ── 120I end ── */` 收尾）。開頭註解寫清楚修什麼、為什麼。注意 post120* 套在 post121* 之前：錨點要用 121 系列改之前的原文（例：frameBuild 收尾那段之後會被 121B 抽成 `finishFrame()`，120H 改接在 `item.modRules.push(...rules);` 後面），而且不能改到 121 系列要找的錨點。
+- 下一個修補檔命名 `post120J.py`、`post120K.py`…（檔名排序就是套用順序）。
+- 修補檔格式照 `post119X.py`：`R(old, new)` 取代，`old` 必須在檔案中剛好出現一次（否則印出 anchor count 並中止）；新增的一大段 JS 接在上一段的結束標記後面（現在最後一段是 `/* ── 120I end ── */`，新段落用 `/* ── 120J end ── */` 收尾）。開頭註解寫清楚修什麼、為什麼。注意 post120* 套在 post121* 之前：錨點要用 121 系列改之前的原文（例：frameBuild 收尾那段之後會被 121B 抽成 `finishFrame()`，120H 改接在 `item.modRules.push(...rules);` 後面），而且不能改到 121 系列要找的錨點。
 - 每個修補配一支測試：`rv120/A/t120A.mjs`（照 `rv119/X/tX.mjs` 的寫法，用 `rv119/T/hT.mjs` 這類 harness：整個模組＋真的 three 0.186＋假 DOM）。另外留一份修改前的模組（例如 `rv120/A/preA.mjs`），確認新測試在修改前會失敗、修改後全過。
 - `runall.sh` 掃 `rv119/*/t119*.mjs`、`rv12*/*/t12*.mjs` 和幾支指定測試；新一輪測試照 `rv120/A/t120A.mjs` 命名就會自動跑到（測試最後要 `process.exit(0)`，否則 harness 不會結束）。
 - 注意：瀏覽器版用 three **0.160**（CDN），測試用 0.186，TransformControls 內部欄位可能不同，碰到把手（gizmo）相關要特別小心。
