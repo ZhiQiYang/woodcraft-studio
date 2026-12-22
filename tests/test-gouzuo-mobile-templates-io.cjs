@@ -29,7 +29,7 @@ function fixture() {
   const ctx = vm.createContext({
     console, seed: { plan: planData(), sec: scene() }, storage, writes, messages, mtRoomBounds: false,
     localStorage: {
-      getItem: key => storage.get(key) ?? null,
+      getItem: key => storage.get(key) ?? null, removeItem: key => storage.delete(key),
       setItem(key, value) { if (failures.has(key)) { const error = Error('full'); error.name = 'QuotaExceededError'; throw error; } storage.set(key, value); writes.push({ key, value }); },
     },
     lsGet: key => storage.get(key) ?? null,
@@ -37,6 +37,7 @@ function fixture() {
     pjson: value => { try { return JSON.parse(value); } catch (_) { return null; } },
     pnum: value => typeof value === 'number' && Number.isFinite(value), pinR: (value, cap) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= cap,
     matOf: k => k === 'cal' || k === 'studH' ? { name: k } : null, SPECS: {},
+    window: {}, addEventListener() {}, IC: {}, fmt: n => String(Math.round(n)),
     navigator: { userAgent: 'test Line/1' }, HTMLAnchorElement: function () {}, Blob,
     setTimeout: () => 1, clearTimeout() {},
     ptext(txt, name) { ctx.exported = { txt, name }; }, toast: text => messages.push(text), toastOff() {},
@@ -63,6 +64,7 @@ function fixture() {
     ${namedSection('我的範本：存檔合併')}
     ${declarations.map(constant).join('\n')}
     ${functions.map(shipped).join('\n')}
+    ${section('/* GZ-MOBILE:START elevation', '/* GZ-MOBILE:END elevation')}
   `, ctx);
   const run = code => vm.runInContext(code, ctx), get = code => plain(run(code));
   const click = label => { const action = ctx.confirmation && ctx.confirmation.actions.find(a => a[0] === label); assert(action, 'visible action: ' + label); action[1](); };
@@ -273,7 +275,7 @@ test('an old backup without templates restores normally without touching the lib
 
 test('the save drawer exposes backup template count and its restore action includes the library', () => {
   const f = fixture(), saved = entry('backup-only', '備份範本'); f.storage.set('gz-plan-prev', JSON.stringify({ savedAt: 500, plan: planData(3), sec: scene(77), templates: bundle(saved) }));
-  f.run('openSaveSheet()'); assert.match(f.ctx.sheet.markup, /平面、剖面和我的範本一起存/); assert.match(f.ctx.sheet.markup, /我的範本 1 個/);
+  f.run('openSaveSheet()'); assert.match(f.ctx.sheet.markup, /平面、剖面、立面圖和我的範本一起存/); assert.match(f.ctx.sheet.markup, /我的範本 1 個/);
   f.ctx.sheet.onclick({ target: { closest: () => ({ dataset: { rs: '0' } }) } });
   assert.deepEqual(f.readLibrary().entries, [saved]); assert.equal(f.run('plan.rooms[0].id'), 3);
 });
@@ -334,4 +336,44 @@ test('剪貼簿回覆較慢時保留使用者剛輸入的內容，複製成功�
   f.run('ptext("內容", "圖.json")'); await click('cp'); assert.match(note.textContent, /拷貝/);
   f.ctx.navigator.clipboard.writeText = async () => {};
   await click('cp'); assert.match(note.textContent, /複製好了/); assert.deepEqual(f.messages, []);
+});
+
+const elev = (w = 2400) => ({ v: 1, segs: [[0, 0, w, 0], [0, 600, w, 600]], o: { w: 27, stock: 2400, edge: 'outer', joint: 'long' } });
+const drawn = f => JSON.parse(f.storage.get('gz-elev'));
+
+test('立面圖跟著平面「存成檔案」帶走，換一支手機讀進來就有；沒畫過立面圖的檔案格式不變', () => {
+  const a = fixture(); a.run('pexport()'); assert.equal('elev' in JSON.parse(a.ctx.exported.txt), false);
+  const from = fixture(); from.storage.set('gz-elev', JSON.stringify(elev())); from.run('pexport()');
+  const sent = JSON.parse(from.ctx.exported.txt); assert.deepEqual(sent.elev, elev());
+  const to = fixture(); to.importFile(sent); assert.doesNotMatch(to.ctx.confirmation.text, /立面圖/); to.click('平面和剖面都換');
+  assert.deepEqual(drawn(to), elev()); assert.match(to.messages.at(-1), /含立面圖/);
+});
+
+test('這支手機已經有立面圖：先問、可以只換平面，換掉的那張留在「找回上一張圖」', () => {
+  const data = { ...file(), elev: elev(3600) };
+  for (const label of ['平面、剖面、立面都換', '只換平面', '取消']) {
+    const f = fixture(); f.storage.set('gz-elev', JSON.stringify(elev())); f.importFile(data);
+    assert.match(f.ctx.confirmation.text, /立面圖 2 條線/); f.click(label);
+    const all = label[2] === '、';
+    assert.deepEqual(drawn(f), all ? elev(3600) : elev(), label);
+    assert.deepEqual(f.storage.has('gz-elev-prev') ? JSON.parse(f.storage.get('gz-elev-prev')) : null, all ? elev() : null);
+  }
+  const same = fixture(); same.storage.set('gz-elev', JSON.stringify(elev(3600))); same.importFile(data);
+  same.click('平面和剖面都換'); assert.equal(same.storage.has('gz-elev-prev'), false, '一樣的圖不問、不洗掉備份');
+});
+
+test('立面圖寫不進去或檔案裡的立面圖壞掉：平面照讀，立面圖不動，並講出來', () => {
+  const full = fixture(); full.storage.set('gz-elev', JSON.stringify(elev())); full.failures.add('gz-elev');
+  full.importFile({ ...file(), elev: elev(3600) }); full.click('平面、剖面、立面都換');
+  assert.deepEqual(drawn(full), elev()); assert.equal(full.storage.has('gz-elev-prev'), false); assert.match(full.messages.at(-1), /立面圖沒有換.*儲存失敗/);
+  const bad = fixture(); bad.storage.set('gz-elev', JSON.stringify(elev()));
+  bad.importFile({ ...file(), elev: { v: 1, segs: [[0, 0, 5, 9]] } }); bad.click('平面和剖面都換');
+  assert.deepEqual(drawn(bad), elev()); assert.match(bad.messages.at(-1), /立面圖沒有讀進來/); assert.equal(bad.run('plan.rooms[0].id'), 2);
+});
+
+test('把立面圖的檔案拿到平面讀：不動圖，指到立面圖「設定」', () => {
+  for (const data of [elev(), { app: 'gouzuo', kind: 'elev', v: 1, elev: elev() }]) {
+    const f = fixture(), before = f.state(); f.importFile(data);
+    assert.match(f.messages.at(-1), /立面圖「設定」/); assert.deepEqual(f.state(), before); assert.equal(f.ctx.confirmation, undefined);
+  }
 });
