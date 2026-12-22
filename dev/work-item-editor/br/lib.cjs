@@ -16,7 +16,7 @@ exports.boot = async (o = {}) => {
     const m = u.match(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\/(.*)$/); if (m) return r.fulfill({ body: fs.readFileSync(T160 + m[1]), contentType: 'application/javascript' });
     return r.abort(); });
   await page.addInitScript({ path: KIT + '/tut/cap.js' });
-  await page.goto('https://wie.test/apps/work-item-editor/'); await page.waitForFunction(() => window.__booted, null, { timeout: 30000 });
+  await page.goto('https://wie.test/apps/work-item-editor/' + (o.q || '')); await page.waitForFunction(() => window.__booted, null, { timeout: 30000 });
   const ev = (s) => page.evaluate(s => window.__ev(s), s); page.ev = ev; return { b, page, ev };
 };
 /* 新工項 → 工項編輯 → 第 3 步 → 現場環境建房間 → 放三支料（[-500,13.5,-800]、[200,13.5,0]、[0,13.5,900]） */

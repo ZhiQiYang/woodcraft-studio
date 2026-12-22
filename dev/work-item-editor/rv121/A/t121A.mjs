@@ -16,8 +16,8 @@ const lastU = (f) => f.calls.at(-1).messages.at(-1).content;
 
 newItem({ name: '測試工項' }); save();
 
-await sc('1) 🔒 只用 Sonnet 5.5', async () => {
-  ok(ev('AI_MODEL') === 'claude-sonnet-5-5' && Object.keys(ev('AI_MODELS')).join() === 'claude-sonnet-5-5', '只有一個模型可用');
+await sc('1) 平常用 Sonnet 5.5（121F 起可手動試 5.6）', async () => {
+  ok(ev('AI_MODEL') === 'claude-sonnet-5-5' && Object.keys(ev('AI_MODELS')).join() === 'claude-sonnet-5-5,claude-sonnet-5-6', '只有 5.5 和試用的 5.6');
   ev("aiCfgSave({ model: 'claude-opus-5-5' })"); ok(ev('aiCfg().model') === 'claude-sonnet-5-5', '以前存的 Opus 設定不再生效', ev('aiCfg()'));
   const p = ev("aiParams(AI_MODEL, [{ role: 'user', content: 'x' }])"); ok(!('fallbacks' in p) && !('betas' in p), '不自動換別的模型'); ok(p.output_config.effort === 'medium', 'effort medium');
   ok(/也不要輸出 JSON/.test(p.system[0].text) && /不要用 Markdown/.test(p.system[0].text), '聊天時用純文字回答');
