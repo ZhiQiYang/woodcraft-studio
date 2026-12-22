@@ -1155,6 +1155,28 @@ body.phone-ui #datum-panel .btn,body.phone-ui #datum-panel .dt-seg button,body.p
   #edit-pills.pl-r>.pl-fade.r,#edit-pills.pl-l>.pl-fade.l{display:flex}
   #edit-pills{scroll-padding-inline:36px} /* 鍵盤／VoiceOver 聚焦時按鈕不停在淡出片底下 */
 }
+/* 120L */
+.btn.toggled:hover:not(:disabled){background:var(--text);color:#fff}
+body:not(.phone-ui) #edit-canvas-wrap:has(.mode-banner.visible) #mode-chip{display:none!important}
+#lib-scrim,#s12-open{display:none}
+#lib-scrim{position:absolute;inset:0;z-index:65;background:rgba(40,38,34,.28)}
+@media (max-width:760px){body:not(.viewer-mode):has(#library-drawer:not(.collapsed)) #lib-scrim{display:block}}
+body.phone-ui:not(.viewer-mode):has(#library-drawer:not(.collapsed)) #lib-scrim{display:block}
+body.phone-ui #s12-open.on{display:block;position:absolute;left:50%;bottom:72px;transform:translateX(-50%);z-index:12;height:46px;padding:0 22px;border:none;border-radius:99px;background:var(--text);color:#fff;font:inherit;font-size:14px;font-weight:650;box-shadow:var(--sh-2)}
+body.phone-ui:not(.land-ui) #stage-bar{flex-wrap:wrap;row-gap:8px}
+body.phone-ui:not(.land-ui) #stage-track{order:-1;flex:1 0 calc(100% - 24px);margin:0 12px}
+body.phone-ui:not(.land-ui) #stage-close{margin-left:auto}
+body.phone-ui:not(.land-ui) #stage-bar .btn{min-height:40px}
+.rf-row.rf-ask{outline:2px solid var(--accent);outline-offset:6px;border-radius:8px}
+#modal-dialog:not(.as-sheet):has(#m-fg-l,#m-sf-l){max-width:920px}
+#modal-dialog:has(#m-fg-l,#m-sf-l) .form-grid-3:has(select){grid-template-columns:1.25fr 1fr 1.15fr;align-items:end}
+@media (max-width:940px){#modal-dialog:has(#m-fg-l,#m-sf-l) .form-grid-3:has(select){grid-template-columns:1fr 1fr}}
+@media (max-width:600px){#modal-dialog:has(#m-fg-l,#m-sf-l) .form-grid-3 .field:has(select){grid-column:1/-1}}
+body.phone-ui.touch-ui header :is(.mode-btn,#btn-undo,#btn-redo,#btn-file-menu,#btn-toggle-lib,.cmdk-trigger){min-height:40px}
+body.phone-ui.touch-ui header :is(#btn-undo,#btn-redo,#btn-file-menu,#btn-toggle-lib){min-width:40px}
+body.phone-ui.touch-ui .sub-toolbar :is(button,select){min-height:38px}
+body.phone-ui.touch-ui .dropdown-menu button{min-height:44px}
+body.phone-ui.touch-ui .item-meta-inline :is(input,select){min-height:38px}
 /* 121A 懸浮角色與 AI 對話面板 */
 .aim-fab{position:fixed;left:0;top:0;width:120px;height:120px;padding:0;border:0;background:none;border-radius:50% 50% 30% 30%;cursor:grab;z-index:150;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .aim-fab[hidden],#aim-panel[hidden],#aim-set[hidden]{display:none!important}
@@ -1470,7 +1492,7 @@ modalDialog.addEventListener('keydown', (e) => {
   else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
 });
 function openModal({ title, bodyHtml, confirmText = '確認', confirmClass = 'btn-primary', onConfirm }) {
-  lastFocusedBeforeModal = document.activeElement;
+  lastFocusedBeforeModal = document.activeElement; if (typeof toastDrop === 'function') toastDrop();
   modalDialog.innerHTML = `<div class="modal-header"><span id="modal-title-text">${esc(title)}</span><button class="btn btn-sm btn-ghost" id="modal-close-x" aria-label="關閉對話框">${ic('close')}</button></div><div class="modal-body">${bodyHtml}</div><div class="modal-footer"><button class="btn" id="modal-cancel">取消</button><button class="btn ${esc(confirmClass)}" id="modal-ok">${esc(confirmText)}</button></div>`;
   modalBackdrop.classList.add('open');
   document.getElementById('modal-close-x').onclick = closeModal; document.getElementById('modal-cancel').onclick = closeModal;
@@ -1905,7 +1927,7 @@ const appState = {
 };
 const selKey = (k, id) => `${k}:${id}`, isSelected = (k, id) => appState.selectedObjs.some(s => s.kind === k && s.id === id);
 const historyMap = new Map(), getHistory = (id) => { if (!historyMap.has(id)) historyMap.set(id, { undo: [], redo: [] }); return historyMap.get(id); };
-function pushUndoSnapshot(label = '修改工項') { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id), snap = JSON.stringify(item), top = h.undo[h.undo.length - 1]; if (top && top.data === snap) { top.label = label; if (h.redo.length) top.prevRedo = h.redo; } else { h.undo.push({ label, data: snap, prevRedo: h.redo }); if (h.undo.length > 50) h.undo.shift(); } h.redo = []; updateUndoButtons(); }
+function pushUndoSnapshot(label = '修改工項') { const item = getCurrentItem(); if (!item) return; if (typeof delStack !== 'undefined' && delStack) delStack.length = 0; libDirty.add(item.id); const h = getHistory(item.id), snap = JSON.stringify(item), top = h.undo[h.undo.length - 1]; if (top && top.data === snap) { top.label = label; if (h.redo.length) top.prevRedo = h.redo; } else { h.undo.push({ label, data: snap, prevRedo: h.redo }); if (h.undo.length > 50) h.undo.shift(); } h.redo = []; updateUndoButtons(); }
 function dropNoopUndo(h, item) { const cur = JSON.stringify(item); while (h.undo.length && h.undo[h.undo.length - 1].data === cur) { const e = h.undo.pop(); if (!h.redo.length && e.prevRedo && e.prevRedo.length) h.redo = e.prevRedo; } }
 function keepSelection() { const it = getCurrentItem(), at = it ? it.assemblySteps.findIndex(x => x.id === appState.activeSubStepId) : -1; appState.selectedObjs = it ? appState.selectedObjs.filter(r => { const d = getObjectData(it, r), i = d ? it.assemblySteps.findIndex(x => x.id === d.stepId) : -1; return !!d && (i < 0 || at < 0 || i <= at); }) : []; }
 function performUndo() { const item = getCurrentItem(); if (!item) return; libDirty.add(item.id); const h = getHistory(item.id); dropNoopUndo(h, item); updateUndoButtons(); if (!h.undo.length) return showToast('沒有可以復原的動作', 'warning'); const e = h.undo.pop(); h.redo.push({ label: e.label, data: JSON.stringify(item) }); appState.library[appState.library.findIndex(x => x.id === item.id)] = JSON.parse(e.data); keepSelection(); saveLibraryToStorage(); updateUndoButtons(); showToast(`已復原：${e.label}`); renderAll(false); }
@@ -2238,7 +2260,7 @@ function buildEditScene(reframe = false, fitAll = false) {
   const isFixMode = appState.viewMode === 'edit' && appState.editStep === 3 && appState.assemblyTool === 'fastener';
   editCanvasWrap.classList.toggle('fastener-cursor', isFixMode || (appState.viewMode === 'edit' && appState.editStep === 3 && appState.assemblyTool === 'note')); document.getElementById('note-banner')?.classList.toggle('visible', appState.viewMode === 'edit' && appState.editStep === 3 && appState.assemblyTool === 'note'); syncEditOverlays(); document.getElementById('fastener-banner').classList.toggle('visible', isFixMode);
   const guide = document.getElementById('empty-guide'), gTxt = document.getElementById('empty-guide-text');
-  if (!editContentGroup.children.length) { guide.classList.add('visible'); gTxt.textContent = appState.editStep === 1 ? '目前尚無原料。請在左側輸入規格與支數後點擊「加入原料清單」。' : appState.editStep === 2 ? '目前尚無裁切計畫。請在左側選擇原料並設定加工件目標長度與支數。' : '這一步還沒有東西。按工具列的「放角材」放第一支料，或從左側欄的「板材與構件」放入板材。'; }
+  if (!editContentGroup.children.length) { guide.classList.add('visible'); gTxt.textContent = appState.editStep === 1 ? `目前尚無原料。請${document.body.classList.contains('phone-ui') ? '按「加原料」' : '在左側'}輸入規格與支數後點擊「加入原料清單」。` : appState.editStep === 2 ? `目前尚無裁切計畫。請${document.body.classList.contains('phone-ui') ? '按「加裁切」' : '在左側'}選擇原料並設定加工件目標長度與支數。` : '這一步還沒有東西。按工具列的「放角材」放第一支料，或從左側欄的「板材與構件」放入板材。'; }
   else guide.classList.remove('visible');
   document.getElementById('edit-dims-hud').textContent = formatBoundsText(editContentGroup, appState.editStep === 1 ? '原料區尺寸' : appState.editStep === 2 ? '加工展開尺寸' : '目前階段總尺寸');
 }
@@ -2828,7 +2850,7 @@ document.getElementById('sidebar').addEventListener('click', (e) => {
   if (t.id === 'btn-add-raw') {
     const name = document.getElementById('inp-raw-name').value.trim() || '角材', w = parseAndClamp(document.getElementById('inp-raw-w').value, { min: 5, max: 2000, fallback: 33, label: '原料寬度' }).value, h = parseAndClamp(document.getElementById('inp-raw-h').value, { min: 5, max: 2000, fallback: 27, label: '原料厚度' }).value, length = parseAndClamp(document.getElementById('inp-raw-len').value, { min: 50, max: 12000, fallback: 2424, label: '原料長度' }).value, qty = parseAndClamp(document.getElementById('inp-raw-qty').value, { min: 1, max: 999, integer: true, fallback: 1, label: '原料支數' }).value;
     if (fmFixed([['inp-raw-w', w, '寬度'], ['inp-raw-h', h, '厚度'], ['inp-raw-len', length, '長度'], ['inp-raw-qty', qty, '支數']], '加入原料清單')) return;
-    appState.lastRawForm = { name, w, h, length, qty }; pushUndoSnapshot(`新增原料「${name}」`); item.rawMaterials.push({ id: uid('raw'), name, w, h, length, qty, color: '#d4a373' }); saveLibraryToStorage(); renderAll(false); return;
+    appState.lastRawForm = { name, w, h, length, qty }; pushUndoSnapshot(`新增原料「${name}」`); const same = typeof rawMerge === 'function' ? rawMerge(item, { name, w, h, length, qty }) : ''; if (!same) item.rawMaterials.push({ id: uid('raw'), name, w, h, length, qty, color: '#d4a373' }); saveLibraryToStorage(); renderAll(false); if (same) showToast(same); return;
   }
   if (t.id === 'btn-add-cut') {
     const rawId = document.getElementById('sel-cut-raw')?.value; if (!rawId) return showToast('請先在步驟 1 新增原料', 'error');
@@ -3140,7 +3162,7 @@ function duplicateWorkItem(id) { const s = appState.library.find(x => x.id === i
 function deleteWorkItem(id) {
   if (appState.library.length <= 1) return showToast('工項庫至少需保留一個工項', 'warning');
   const t = appState.library.find(x => x.id === id);
-  openConfirmModal('刪除工項', `確定要從工項庫刪除「${t?.name}」嗎？該工項包含 ${t?.rawMaterials.length || 0} 種原料、${t?.assemblySteps.length || 0} 個施工子步驟，刪除後無法復原。`, () => { appState.library = appState.library.filter(x => x.id !== id); if (appState.activeItemId === id) appState.activeItemId = appState.library[0].id; appState.userManualView = false; saveLibraryToStorage(); showToast('已刪除工項'); renderAll(true); });
+  openConfirmModal('刪除工項', `確定要從工項庫刪除「${t?.name}」嗎？該工項包含 ${t?.rawMaterials.length || 0} 種原料、${t?.assemblySteps.length || 0} 個施工子步驟。刪錯了馬上按「復原」可以拿回來，做了其他修改就不行了。`, () => { if (typeof delKeep === 'function') delKeep(t); appState.library = appState.library.filter(x => x.id !== id); if (appState.activeItemId === id) appState.activeItemId = appState.library[0].id; appState.userManualView = false; saveLibraryToStorage(); renderAll(true); showToast(`已刪除工項「${t?.name}」`); });
 }
 function moveSubStep(subId, delta) {
   const item = getCurrentItem(), idx = item.assemblySteps.findIndex(s => s.id === subId), next = idx + delta;
@@ -3522,7 +3544,7 @@ document.addEventListener('focusin', (e) => {
   const el = e.target; if (!(el.tagName === 'INPUT' && el.type === 'number')) return;
   el.dataset.numField = '1'; el.type = 'text'; el.inputMode = 'decimal'; el.autocomplete = 'off';
   if (!el.title) el.title = '可直接輸入算式，例如 2424/3 或 1830-33*2';
-  requestAnimationFrame(() => { if (document.activeElement === el) el.select(); });
+  const v0 = el.value; el.select(); requestAnimationFrame(() => { if (document.activeElement === el && el.value === v0) el.select(); });
 });
 function evalNumField(el) {
   const hv = halfNum(el.value).trim().replace(/^(-?\d{1,3}(?:,\d{3})+)(\.\d+)?$/, (m, a, b) => a.replace(/,/g, '') + (b || '')); if (hv !== el.value) el.value = hv; // 全形轉半形；1,200 這種千分位也認得
@@ -7521,11 +7543,11 @@ function frameBuild(o, draft = null) {
   const item = draft || getCurrentItem(), ra = item.rawMaterials.find(r => r.id === o.ra), rb = item.rawMaterials.find(r => r.id === o.rb), st = o.st ? (item.stock || []).find(x => x.id === o.st) || frameNewStock(o.st) : null, bad = m => { if (draft) throw new Error(m); showToast(m, 'error'); return false; }; if (!ra || !rb || (o.st && !st)) return bad('找不到選的原料或面材');
   const pl = o.plane || { tilt: 0, yaw: 0, spin: 0, roll: false }, roll = !!pl.roll, L = Math.round(o.L), W = Math.round(o.W), r1 = v => Math.round(v * 10) / 10, H = Math.PI / 2, rad = d => d * Math.PI / 180;
   const eA = roll ? ra.h : ra.w, nA = roll ? ra.w : ra.h, tB = roll ? rb.h : rb.w, nB = roll ? rb.w : rb.h, top = Math.max(nA, nB), gap = st ? o.gap : 0;
-  if (!isFinite(pl.tilt) || pl.tilt < 0 || pl.tilt > 180) return bad('傾斜角請填 0 到 180 度'); if (!isFinite(L) || L < 2 * tB + 10) return bad(`總長太短，至少要 ${2 * tB + 10}mm`); if (!isFinite(W) || W < 2 * eA + 10) return bad('總寬太小，放不下兩支主料和橫撐');
+  if (!isFinite(pl.tilt) || pl.tilt < 0 || pl.tilt > 180) return bad('傾斜角請填 0 到 180 度'); if (!isFinite(L) || L < 2 * tB + 10) return bad(`總長太短，至少要 ${2 * tB + 10}mm`); if (!isFinite(W) || W < 2 * eA + 10) return bad('總寬太小，放不下兩支主料和橫撐'); if (Math.max(L, W) > 30000) return bad(`${L > 30000 ? '總長' : '總寬'} ${Math.max(L, W)}mm 太大了，最多 30000mm（30 公尺），請確認單位是 mm`);
   let P = 0, sw = W, mods = []; if (st) { const big = Math.max(st.w, st.d), small = Math.min(st.w, st.d); P = o.dir === 'long' ? big : small; sw = o.dir === 'long' ? small : big; if (!isFinite(gap) || gap < 0 || gap > 50) return bad('縫隙請填 0 到 50mm'); if (o.sub && (o.sub < tB + 1 || o.sub >= P)) return bad(`面材內的模數要介於 ${Math.ceil(tB + 1)} 和 ${P}mm 之間`); }
   else { mods = [...new Set(String(o.mods).split(/[,，、\s]+/).filter(Boolean).map(Number))]; if (!mods.length || mods.some(m => !isFinite(m) || m < tB + 1)) return bad(`模數要是數字，而且至少 ${Math.ceil(tB + 1)}mm（要比橫撐本身寬）`); if (mods.length > 4) return bad('模數最多填 4 組'); if (o.sub && (o.sub < tB + 1 || o.sub >= mods[0])) return bad(`格內模數要介於 ${Math.ceil(tB + 1)} 和 ${mods[0]}mm 之間（要比一格小）`); }
   const blockMode = !!st && o.joint === 'block', jx = []; if (st) for (let k = 1; k * (sw + gap) - gap / 2 + eA / 2 <= W - eA - 10 && k < 40; k++) jx.push(-W / 2 + k * (sw + gap) - gap / 2); const rs = railSplit([-W / 2 + eA / 2, ...(blockMode ? [] : jx), W / 2 - eA / 2], eA, rb.length, blockMode ? jx : []), xs = rs.xs, scols = jx.concat([0]).map((_, c) => ({ sx0: -W / 2 + c * (sw + gap), sx1: Math.min(W / 2, -W / 2 + c * (sw + gap) + sw) }));
-  const cols = xs.slice(1).map((x1, c) => ({ x0: xs[c], x1, rl: r1(x1 - xs[c] - eA), si: Math.max(0, scols.findIndex(k => (xs[c] + x1) / 2 <= k.sx1 + gap)) })); cols.forEach(c => { const k = scols[c.si] || scols[0]; c.sx0 = k.sx0; c.sx1 = k.sx1; }); if (cols.some(c => c.rl < 10)) return bad('有一格太窄，放不下橫撐，請調整總寬');
+  const cols = xs.slice(1).map((x1, c) => ({ x0: xs[c], x1, rl: r1(x1 - xs[c] - eA), si: Math.max(0, scols.findIndex(k => (xs[c] + x1) / 2 <= k.sx1 + gap)) })); cols.forEach(c => { const k = scols[c.si] || scols[0]; c.sx0 = k.sx0; c.sx1 = k.sx1; }); if (cols.some(c => c.rl < 10)) return bad('有一格太窄，放不下橫撐，請調整總寬'); { const mod = o.sub || (st ? P : Math.min(...mods)), est = Math.round(xs.length * Math.ceil(L / ra.length) + cols.length * L / mod); if (est > 1200) return bad(`這樣大約會有 ${est} 支料，太多了會卡住，請分成幾區做，或把模數改大`); }
   // 面的方向：先定主料走向，再傾斜，最後水平轉向。面上的座標：x＝橫跨主料、y＝面的法線、z＝順著主料
   const Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rad(pl.yaw), 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(pl.tilt), 0, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rad(pl.spin), 0)));
   const toW = p => { const v = new THREE.Vector3(p[0], p[1], p[2]).applyQuaternion(Q); return [v.x, v.y, v.z]; }, rotOf = (ey, rl) => { const q = Q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ey, 0))); if (rl) q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(H, 0, 0))); const e = new THREE.Euler().setFromQuaternion(q, 'XYZ'); return [e.x, e.y, e.z]; };
@@ -7637,7 +7659,7 @@ function fgOpen() {
   const opts = item.rawMaterials.map(r => `<option value="${esc(r.id)}">${esc(r.name)}（${r.h}×${r.w}，長 ${r.length}）</option>`).join('');
   openModal({ title: '用參數產生骨架', confirmText: '產生',
     bodyHtml: `${roomFillHtml('m-fg')}<div class="form-grid-3"><div class="field"><label for="m-fg-l">總長 (mm)</label><input class="input num" id="m-fg-l" type="number" min="100" value="1830" /></div><div class="field"><label for="m-fg-w">總寬 (mm)</label><input class="input num" id="m-fg-w" type="number" min="60" value="915" /></div><div class="field"><label for="m-fg-m">模數 (mm)</label><input class="input" id="m-fg-m" value="450" title="可填多組，用逗號分開，例如 450,600" /></div></div><div class="form-grid-3" style="margin-top:10px;"><div class="field"><label for="m-fg-ra">主料原料</label><select class="input" id="m-fg-ra">${opts}</select></div><div class="field"><label for="m-fg-rb">橫撐原料</label><select class="input" id="m-fg-rb">${opts}</select></div><div class="field"><label for="m-fg-fx">接點固定點</label><select class="input" id="m-fg-fx"><option value="1">每個接點打一個</option><option value="0">不打</option></select></div></div><div class="field" style="margin-top:10px;"><label for="m-fg-sub">每一格內再分 (mm，可不填)</label><input class="input num" id="m-fg-sub" type="number" min="0" placeholder="例如模數填 1830、這裡填 360：每 1830 一格，格內每 360 一支" /></div>${PL_HTML('m-fg')}<p class="row-sub" style="margin-top:10px;line-height:1.6;">總長是順著主料的方向，總寬是橫跨主料的方向；立面時總寬就是牆高。模數可填多組（例如 450,600）。產生後帶著模數連動。</p>`,
-    onConfirm: () => frameBuild({ L: Number(document.getElementById('m-fg-l').value), W: Number(document.getElementById('m-fg-w').value), mods: document.getElementById('m-fg-m').value, ra: document.getElementById('m-fg-ra').value, rb: document.getElementById('m-fg-rb').value, fx: document.getElementById('m-fg-fx').value === '1', sub: Number(document.getElementById('m-fg-sub').value) || 0, plane: plRead('m-fg') }) });
+    onConfirm: () => rfAsk('m-fg') ? false : frameBuild({ L: Number(document.getElementById('m-fg-l').value), W: Number(document.getElementById('m-fg-w').value), mods: document.getElementById('m-fg-m').value, ra: document.getElementById('m-fg-ra').value, rb: document.getElementById('m-fg-rb').value, fx: document.getElementById('m-fg-fx').value === '1', sub: Number(document.getElementById('m-fg-sub').value) || 0, plane: plRead('m-fg') }) });
   plBind('m-fg');
 }
 function sfOpen() {
@@ -7646,7 +7668,7 @@ function sfOpen() {
   const opts = item.rawMaterials.map(r => `<option value="${esc(r.id)}">${esc(r.name)}（${r.h}×${r.w}，長 ${r.length}）</option>`).join(''), sopts = [...stock].sort((p, q) => q.w * q.d - p.w * p.d).map(x => `<option value="${esc(x.id)}" data-big="${Math.max(x.w, x.d)}" data-small="${Math.min(x.w, x.d)}" data-h="${x.h}">${esc(x.name)}（${Math.min(x.w, x.d)}×${Math.max(x.w, x.d)}×${x.h}）</option>`).join('');
   openModal({ title: '依面材排骨架', confirmText: '產生',
     bodyHtml: `<p style="margin:0 0 10px;line-height:1.6;">先定邊界，面材鋪滿，再讓每片面材的四邊都落在角材上。水平面、立面、斜面都適用。</p>${roomFillHtml('m-sf')}<div class="form-grid-3"><div class="field"><label for="m-sf-l">邊界總長 (mm)</label><input class="input num" id="m-sf-l" type="number" min="100" value="2400" /></div><div class="field"><label for="m-sf-w">邊界總寬 (mm)</label><input class="input num" id="m-sf-w" type="number" min="60" value="1830" /></div><div class="field"><label for="m-sf-sub">每片面材內再分 (mm)</label><input class="input num" id="m-sf-sub" type="number" min="0" placeholder="可不填，例如 360" /></div></div><div class="form-grid-3" style="margin-top:10px;"><div class="field"><label for="m-sf-st">面材</label><select class="input" id="m-sf-st">${sopts}</select></div><div class="field"><label for="m-sf-dir">面材方向</label><select class="input" id="m-sf-dir"><option value="long">長邊順著主料（總長方向）</option><option value="cross">長邊橫跨主料</option></select></div><div class="field"><label for="m-sf-lay">相鄰兩排的接縫</label><select class="input" id="m-sf-lay"><option value="0">對齊</option><option value="1">錯開半片</option></select></div></div><div class="form-grid-3" style="margin-top:10px;"><div class="field"><label for="m-sf-gap">面材之間的縫隙 (mm)</label><input class="input num" id="m-sf-gap" type="number" min="0" step="0.5" value="2" title="要批土油漆的面材通常留縫。填 0 就是密接" /></div><div class="field"><label for="m-sf-ra">主料原料</label><select class="input" id="m-sf-ra">${opts}</select></div><div class="field"><label for="m-sf-rb">橫撐原料</label><select class="input" id="m-sf-rb">${opts}</select></div></div><div class="field" style="margin-top:10px;"><label for="m-sf-joint">寬度方向的接縫怎麼支撐</label><select class="input" id="m-sf-joint"><option value="rail">加一支通長主料，橫撐在兩側斷開</option><option value="block">橫撐通長，接縫下方補短料（立面：立柱通長、補短橫料）</option></select></div><div class="field" style="margin-top:10px;"><label for="m-sf-fx">接點固定點</label><select class="input" id="m-sf-fx"><option value="1">每個接點打一個</option><option value="0">不打</option></select></div>${PL_HTML('m-sf')}<p class="row-sub" style="margin-top:10px;line-height:1.6;">總長是順著主料的方向，總寬是橫跨主料的方向；立面時總寬就是牆高。寬度超過一片面材時，接縫的支撐方式可以在上面選。</p>`,
-    onConfirm: () => frameBuild({ L: Number(document.getElementById('m-sf-l').value), W: Number(document.getElementById('m-sf-w').value), sub: Number(document.getElementById('m-sf-sub').value) || 0, gap: Number(document.getElementById('m-sf-gap').value), st: document.getElementById('m-sf-st').value, joint: document.getElementById('m-sf-joint').value, dir: document.getElementById('m-sf-dir').value, stag: document.getElementById('m-sf-lay').value === '1', ra: document.getElementById('m-sf-ra').value, rb: document.getElementById('m-sf-rb').value, fx: document.getElementById('m-sf-fx').value === '1', plane: plRead('m-sf') }) });
+    onConfirm: () => rfAsk('m-sf') ? false : frameBuild({ L: Number(document.getElementById('m-sf-l').value), W: Number(document.getElementById('m-sf-w').value), sub: Number(document.getElementById('m-sf-sub').value) || 0, gap: Number(document.getElementById('m-sf-gap').value), st: document.getElementById('m-sf-st').value, joint: document.getElementById('m-sf-joint').value, dir: document.getElementById('m-sf-dir').value, stag: document.getElementById('m-sf-lay').value === '1', ra: document.getElementById('m-sf-ra').value, rb: document.getElementById('m-sf-rb').value, fx: document.getElementById('m-sf-fx').value === '1', plane: plRead('m-sf') }) });
   plBind('m-sf');
 }
 { const sb = document.querySelector('[data-pal="stretch"]'); if (sb) sb.insertAdjacentHTML('afterend', `<button type="button" data-pal="frame" data-tip="用參數產生骨架：填總長、總寬、模數，一次產生主料、橫撐和固定點，並帶著模數連動" aria-label="用參數產生骨架">${palIc('<path d="M5 4v16M19 4v16M5 6h14M5 12h14M5 18h14"/>')}</button>`);
@@ -7865,8 +7887,8 @@ document.addEventListener('click', (e) => { const b = e.target.closest?.('#add-p
 { const el = document.getElementById('toast'), b = document.createElement('button'); b.type = 'button'; b.id = 'toast-undo'; b.textContent = '復原'; b.hidden = true; el.append(b); let mark = null;
   const topOf = (h) => h.undo[h.undo.length - 1], _pu = pushUndoSnapshot, _st = showToast;
   pushUndoSnapshot = function (...a) { _pu(...a); const it = getCurrentItem(); if (it) mark = { t: performance.now(), id: it.id, n: topOf(getHistory(it.id)) }; };
-  const live = () => !!mark && !!mark.n && getCurrentItem()?.id === mark.id && topOf(getHistory(mark.id)) === mark.n && JSON.stringify(getCurrentItem()) !== mark.n.data;
-  showToast = function (m, l) { _st(m, l); const on = touchUI && (!l || l === 'success') && !/^(已選取|已選這組|已框選|框內沒有可選取|這一步還沒有物件)/.test(String(m)) && !!mark && performance.now() - mark.t < 1200 && live(); b.hidden = !on; if (on) { clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 6000); } };
+  const live = () => !!mark && !!mark.n && getCurrentItem()?.id === mark.id && topOf(getHistory(mark.id)) === mark.n && JSON.stringify(getCurrentItem()) !== mark.n.data; toastUndoLive = live;
+  showToast = function (m, l) { _st(m, l); const on = touchUI && (!l || l === 'success') && !/^(已選取|已選這組|已框選|框內沒有可選取|這一步還沒有物件)/.test(String(m)) && !!mark && performance.now() - mark.t < 1200 && live(); b.hidden = !on; if (on) { clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4500); } };
   b.addEventListener('click', (e) => { e.stopPropagation(); const ok = live(); mark = null; b.hidden = true; el.classList.remove('show'); if (ok) performUndo(); });
   let from = null; transformControls.addEventListener('dragging-changed', (ev) => { const o = transformControls.object; if (!byTouch()) return; if (ev.value) { from = o ? { p: o.position.clone(), r: [o.rotation.x, o.rotation.y, o.rotation.z], m: transformControls.mode } : null; return; }
     if (!o || !from) return; const f = from, d = o.position.distanceTo(f.p), rot = [o.rotation.x, o.rotation.y, o.rotation.z].some((v, i) => Math.abs(v - f.r[i]) > 0.002); from = null; if (mark) mark.t = performance.now(); if (f.m === 'rotate' ? rot : d >= 0.5) showToast(f.m === 'rotate' ? '已旋轉' : mvSay(o.position.clone().sub(f.p))); });
@@ -12124,7 +12146,7 @@ function uFbOver(item, made) {
   const old = item.assemblyItems.filter(q => !M.has(q)), hit = [];
   nw.forEach(p => { const a = objExtent(item, { kind: 'wood', id: p.instanceId }); if (!a) return; const A = uObbOf('wood', p);
     old.forEach(q => { if (q.stepId !== p.stepId || hit.includes(q)) return; const b = objExtent(item, { kind: 'wood', id: q.instanceId }); if (!b) return; const v = [0, 1, 2].reduce((t, k) => t * Math.max(0, Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k])), 1); if (v > 1 && obbOverlap(A, uObbOf('wood', q), -0.05)) hit.push(q); }); });
-  return hit.length ? `和「${hit[0].name || '料'}」${hit.length > 1 ? `等 ${hit.length} 支料` : ''}重疊，要移開嗎？可以按 Ctrl+Z 復原。` : '';
+  return hit.length ? `和「${hit[0].name || '料'}」${hit.length > 1 ? `等 ${hit.length} 支料` : ''}重疊。不要的話按「復原」，或把其中一套移開。` : '';
 }
 /* ── 119U end ── */
 /* ── 119V：拖已選取的料（移動把手）也能直接打距離 ── */
@@ -12845,6 +12867,66 @@ function undoQuiet() { const t = showToast; showToast = () => {}; try { performU
     cpTip.style.whiteSpace = 'nowrap'; cpTip.style.maxWidth = ''; cpTip.style.left = '0px'; let w = cpTip.offsetWidth || 0; if (w > wr.width - 16) { cpTip.style.whiteSpace = 'normal'; cpTip.style.maxWidth = `${Math.max(120, wr.width - 16)}px`; w = cpTip.offsetWidth; }
     cpTip.style.left = `${Math.max(8, Math.min(wr.width - w - 8, cp.mx - wr.left + 18))}px`; const h = cpTip.offsetHeight || 0; cpTip.style.top = `${Math.max(8, Math.min(wr.height - h - 8, cp.my - wr.top + 20))}px`; }; }
 /* ── 120K end ── */
+
+/* ── 120L. 操作介面總審查的 12 項 ── */
+var toastUndoLive, delStack = [];
+/* 1 同名同尺寸的原料合併成一筆。跟著用量走的那筆不算使用者備的，填幾支就是備幾支；自己填過的就相加 */
+function rawMerge(item, r) {
+  const key = (n) => String(n || '').replace(/\s/g, ''), x = item.rawMaterials.find(q => key(q.name) === key(r.name) && q.w === r.w && q.h === r.h && q.length === r.length); if (!x) return '';
+  const need = (computeCuttingPlan(item).results.find(q => q.raw.id === x.id)?.bins || []).length, had = x.fol !== undefined && x.qty === x.fol ? (x.own || 0) : x.qty, want = Math.min(999, had + r.qty);
+  delete x.own; delete x.fol; x.qty = Math.max(need, want); if (want < need) { x.own = want; x.fol = x.qty; }
+  return `清單裡已經有「${x.name}」，合併成一筆，共 ${x.qty} 支${want < need ? `（裁切要用 ${need} 支）` : ''}`;
+}
+/* 2 刪除工項的復原：下一個修改之前都能拿回來 */
+function delKeep(t) { if (!t) return; delStack.push({ item: t, i: appState.library.indexOf(t), act: appState.activeItemId === t.id, sub: appState.activeSubStepId }); if (delStack.length > 10) delStack.shift(); }
+function delBack() {
+  const d = delStack.pop(); if (!d) return false; if (appState.library.some(x => x.id === d.item.id)) return delBack();
+  appState.library.splice(Math.max(0, Math.min(d.i, appState.library.length)), 0, d.item); libDirty.add(d.item.id);
+  if (d.act) { stopTour(); appState.activeItemId = d.item.id; appState.activeSubStepId = d.sub; appState.selectedObjs = []; appState.userManualView = false; }
+  saveLibraryToStorage(); renderAll(true); showToast(`已拿回工項「${d.item.name}」`); return true;
+}
+{ const _u = performUndo; performUndo = function (...a) { if (delStack.length && delBack()) return; return _u.apply(this, a); };
+  const _ub = updateUndoButtons; updateUndoButtons = function (...a) { const v = _ub.apply(this, a), d = delStack[delStack.length - 1], u = document.getElementById('btn-undo'); if (d && u) { u.disabled = false; u.title = `復原：刪除工項「${d.item.name}」 (Ctrl+Z)`; } return v; }; }
+/* 6、10、11 提示的位置、復原鈕、手機文字 */
+function toastDrop() { const el = document.getElementById('toast'); if (el && !el.matches('.warning,.error')) el.classList.remove('show'); }
+function touchKeys(t) { return typeof touchUI !== 'undefined' && touchUI && typeof t === 'string' ? t.replace(/\s?Ctrl\+Z(?: 復原)?/g, '「復原」') : t; }
+function toastSeat() {
+  const el = document.getElementById('toast'); if (!el || !el.offsetHeight) return; const c = document.body.classList, box = (q) => [...document.querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+  el.style.top = el.style.bottom = ''; if (c.contains('viewer-mode') || c.contains('kb-open')) return;
+  const foot = modalBackdrop.classList.contains('open') ? box('#modal-dialog .modal-footer')[0] : null, phone = c.contains('phone-ui');
+  if (foot) { el.style.top = 'auto'; el.style.bottom = Math.max(8, Math.round(innerHeight - foot.top + 8)) + 'px'; return; }
+  if (phone) { if (c.contains('land-ui')) return; const low = Math.max(0, ...box('header,#edit-workspace>.sub-toolbar,#big-canvas-workspace>.sub-toolbar,.mode-banner.visible').map(r => r.bottom)); el.style.top = Math.round(low + 6) + 'px'; return; }
+  const w = el.offsetWidth, h = el.offsetHeight, x0 = innerWidth / 2 - w / 2, obs = box('.mode-banner.visible,#mode-chip,#fg-bar.show,#sp-flip.show,#stage-bar,#edit-hint-wrap .hud-hint-text,#big-hint-wrap .hud-hint-text,#touch-bar,.cp-tipbox.show,#substep-timeline'); let b = parseFloat(getComputedStyle(el).bottom) || 26; const b0 = b;
+  for (let k = 0; k < 8; k++) { const t = innerHeight - b - h, o = obs.find(r => r.left < x0 + w + 8 && r.right > x0 - 8 && r.top < t + h + 6 && r.bottom > t - 6); if (!o) break; b = innerHeight - o.top + 8; }
+  if (b !== b0 && b < innerHeight - h - 60) el.style.bottom = Math.round(b) + 'px';
+}
+{ let tm = 0; const _st = showToast; showToast = function (m, l, ...a) {
+    const v = _st.call(this, touchKeys(m), l, ...a), el = document.getElementById('toast'), b = document.getElementById('toast-undo'), s = String(m), del = delStack.length > 0 && /^已刪除工項/.test(s);
+    if (b && (del || (/按(?:「復原」| ?Ctrl\+Z)/.test(s) && typeof toastUndoLive === 'function' && toastUndoLive()))) { b.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), del ? 6000 : 8000); }
+    try { toastSeat(); clearInterval(tm); tm = setInterval(() => { if (!el.classList.contains('show')) return clearInterval(tm); toastSeat(); }, 200); } catch (e) { console.warn(e); } return v; };
+  document.getElementById('toast-undo')?.addEventListener('click', (e) => { if (!delStack.length || !/^已刪除工項/.test(document.getElementById('toast-msg').textContent)) return; e.stopImmediatePropagation(); document.getElementById('toast').classList.remove('show'); delBack(); }, true);
+  const _om = openModal; openModal = function (o, ...a) { return _om.call(this, o && o.bodyHtml ? { ...o, bodyHtml: touchKeys(o.bodyHtml) } : o, ...a); }; }
+/* 3 工項庫蓋在畫面上時：新增後收起、點旁邊收起 */
+{ const lib = document.getElementById('library-drawer'), sc = document.createElement('div'); sc.id = 'lib-scrim'; lib.parentElement?.append(sc); sc.addEventListener('click', () => lib.classList.add('collapsed'));
+  document.getElementById('btn-new-item').addEventListener('click', () => { if (innerWidth <= 760 || PHONE_MQ.matches) lib.classList.add('collapsed'); }); }
+/* 4 手機步驟 1、2：切過去就打開表單；收起來後畫布上留一顆大按鈕 */
+{ const sb = document.getElementById('sidebar'), bt = document.createElement('button'); bt.type = 'button'; bt.id = 's12-open'; editCanvasWrap.appendChild(bt); let last = '', mine = false;
+  const st = () => appState.viewMode === 'edit' ? Number(appState.editStep) : 0, paint = () => { const n = st(); bt.textContent = n === 1 ? '＋ 加原料' : '＋ 加裁切'; bt.classList.toggle('on', PHONE_MQ.matches && (n === 1 || n === 2) && sb.classList.contains('collapsed')); };
+  ['pointerdown', 'pointerup', 'dblclick', 'wheel'].forEach(t => bt.addEventListener(t, (e) => e.stopPropagation())); bt.addEventListener('click', (e) => { e.stopPropagation(); mine = true; sb.classList.remove('collapsed'); });
+  const _ra = renderAll; renderAll = function (...a) { const v = _ra.apply(this, a); try { const n = st(), k = n + '|' + (n ? appState.activeItemId : ''); if (PHONE_MQ.matches && k !== last) { if (n === 1 || n === 2) { mine = true; sb.classList.remove('collapsed'); } else if (n === 3 && mine) { mine = false; sb.classList.add('collapsed'); } } last = k; paint(); } catch (e) { console.warn(e); } return v; };
+  if (sb) new MutationObserver(paint).observe(sb, { attributes: true, attributeFilter: ['class'] }); PHONE_MQ.addEventListener('change', paint); }
+/* 8 搜尋框找得到步驟 3 的工具 */
+{ const TOOLS = [['放一支角材', '[data-pal="free"]', '放角材 放料 木條 立柱 橫料'], ['貼牆放角材', '[data-pal="wall"]', '貼牆 牆 靠牆'], ['中間補一支', '[data-rel="between"]', '中間補 兩支之間 橫撐'], ['畫線建骨架', '[data-pal="sketch"]', '畫骨架 草圖 線段'], ['自動骨架：用參數產生', '[data-pal="frame"]', '骨架 天花板 隔間 平釘 模數'], ['自動骨架：依面材排', '[data-pal="sheetframe"]', '骨架 天花板 隔間 封板 矽酸鈣板'], ['現場環境', '[data-pal="site"]', '現場 房間 牆 柱 樑 門 窗 地板'], ['圖面', '#btn-dwg', '圖面 平面圖 立面圖 PDF 描圖'], ['複製', '[data-pal="copy"]', '複製 拷貝 連排'], ['等距陣列', '[data-pal="array"]', '陣列 等距 排列 重複'], ['拉伸', '[data-pal="stretch"]', '拉伸 加長 縮短 改長度'], ['貼齊', '[data-rel="attach"]', '貼齊 對齊 靠齊'], ['旋轉', '[data-ptool="rotate"]', '旋轉 轉向 角度'], ['鋪滿板材', '[data-pal="tile"]', '鋪滿 板材 封板 夾板'], ['參考線', '[data-pal="guide"]', '參考線 輔助線'], ['拆步驟', '[data-pal="split"]', '拆步驟 分步'], ['順序畫筆', '[data-ptool="paint"]', '順序 畫筆 歸到步驟'], ['固定點', '[data-ptool="fastener"]', '固定點 釘子 螺絲 鎖'], ['尺寸標註', '[data-ptool="dim"]', '尺寸 標註 量 測量 高度'], ['備忘', '[data-ptool="note"]', '備忘 備註 筆記']];
+  const go = (q) => () => { if (appState.viewMode !== 'edit' || appState.editStep !== 3) { stopTour(); appState.viewMode = 'edit'; appState.editStep = 3; renderAll(true); } toSelectTool(); if (q === '#btn-dwg' && dwgOpen) return; document.querySelector(q)?.click(); };
+  const _bc = buildCmdkItems; buildCmdkItems = function (...a) { const L = _bc.apply(this, a); TOOLS.forEach(([label, q, kw]) => { if (document.querySelector(q)) L.push({ g: '工具', icon: 'target', label, sub: '步驟 3', kw, run: go(q) }); }); return cmdkGroup(L); }; }
+/* 9 有房間卻沒選哪一面、也沒改過大小：先問；再按一次就照預設大小放地板 */
+function rfAsk(px) {
+  const at = document.getElementById(px + '-at'); if (!at || at.value || at.dataset.own || at.dataset.asked) return false; at.dataset.asked = '1'; const row = at.closest('.rf-row'); row?.classList.add('rf-ask'); row?.scrollIntoView?.({ block: 'center' });
+  showToast(`先選要做在房間的哪一面。不指定的話再按一次「產生」，會照 ${document.getElementById(px + '-l').value}×${document.getElementById(px + '-w').value} 放在地板上`, 'warning'); return true;
+}
+['input', 'change'].forEach(t => document.addEventListener(t, (e) => { const m = /^(m-(?:fg|sf))-(?:l|w|pl|tilt|yaw)$/.exec(e.target.id || ''), h = m && e.isTrusted !== false && document.getElementById(m[1] + '-at'); if (h) h.dataset.own = '1'; }));
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-rf]'); if (b) b.closest('.rf-row')?.classList.remove('rf-ask'); });
+/* ── 120L end ── */
 /* ---------- 121A 🔒 懸浮角色 Claude 娘＋AI 對話面板（不擋 3D） ----------
    狀態圖：idle 待機、blink 眨眼、hover 滑鼠靠近、listen 面板開著、think 思考中、reply 回覆中、done 完成、error 出錯、drag 拖曳、rest 休息。
    位置記在 work_item_editor_aim_pos：記的是使用者放的位置；視窗縮小時先收進畫面，放大後會回到原位。 */
