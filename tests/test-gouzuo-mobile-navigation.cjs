@@ -26,7 +26,7 @@ function boot(hash, saved) {
     vPage: { dataset: {}, addEventListener: noop }, menu: { addEventListener: listen },
     page: 'sec', el: null, hint: { style: {} }, bar: { style: {} }, toastEl: { style: {} },
     ball: { focus: noop }, elDom: () => ({ querySelector: () => ({ focus: noop }) }),
-    elLoad: () => ({ segs: [] }), elDraw: noop, syncInert: noop, ic: () => '',
+    elLoad: () => ({ segs: [] }), elSync: noop, elSettle: noop, elDraw: noop, syncInert: noop, ic: () => '',
     openSheet() { sheet.style.display = 'flex'; }, closeSheet() { sheet.style.display = 'none'; },
     toastT: 0, anim: 0, panim: 0, pts: new Map(), ppts: new Map(), mode: null, ptrace: null, pseen: true,
     sHome: false, bootQ: [], isLine: false, env: {},

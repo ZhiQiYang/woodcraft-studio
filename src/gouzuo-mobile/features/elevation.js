@@ -156,8 +156,24 @@ function elProblem(segs) {
   if (segs.length > EL_MAX) return `立面圖最多 ${fmt(EL_MAX)} 條線。`;
   return segs.every(elValidLine) ? '' : '線段無效或超出作圖範圍（±100,000 mm）。';
 }
-const EL_PREV = EL_KEY + '-prev', EL_CHANGED = '另一頁已變更立面圖。';
+const EL_PREV = EL_KEY + '-prev', EL_CHANGED = '另一個分頁也改過立面圖。';
 let elBase = null;
+/* 存檔、備份和讀進來的檔案都過這一關。有 issue 時，segs 只是救得回來的部分。 */
+function elCheck(d) {
+  const st = { segs: [], o: { ...EL_DEF } }, bad = issue => ({ ...st, issue });
+  if (!Array.isArray(d?.segs) || (d.v != null && d.v !== 1)) return bad('無法辨識立面圖，');
+  if (d.segs.length > EL_MAX) return bad(elProblem(d.segs));
+  const o = d.o || {};
+  if (typeof o.w === 'number' && o.w >= 5 && o.w <= 300) st.o.w = o.w;
+  if (typeof o.stock === 'number' && o.stock >= 900 && o.stock <= 6000) st.o.stock = o.stock;
+  if (elHas(EL_EDGE, o.edge)) st.o.edge = o.edge; if (elHas(EL_JOINT, o.joint)) st.o.joint = o.joint;
+  if (!d.segs.every(elValidLine)) {
+    for (const s of d.segs) if (elCoords(s)) st.segs = elAdd(st.segs, s) || st.segs;
+    return bad('部分線段異常，');
+  }
+  st.segs = d.segs;
+  return Object.keys(st.o).every(k => o[k] == null || o[k] === st.o[k]) ? st : bad('設定異常，');
+}
 function elLoad(key = EL_KEY) {
   const st = { segs: [], o: { ...EL_DEF } }; let raw, d;
   const protect = issue => ({ ...st, original: raw, issue });
@@ -165,18 +181,8 @@ function elLoad(key = EL_KEY) {
   if (key === EL_KEY) elBase = raw;
   if (raw === null) return st;
   try { d = JSON.parse(raw); } catch { return protect('存檔損壞，已保留原檔。'); }
-  if (!Array.isArray(d?.segs) || (d.v != null && d.v !== 1)) return protect('無法辨識立面圖，已保留原檔。');
-  if (d.segs.length > EL_MAX) return protect(elProblem(d.segs) + '已保留原檔。');
-  const o = d.o || {};
-  if (typeof o.w === 'number' && o.w >= 5 && o.w <= 300) st.o.w = o.w;
-  if (typeof o.stock === 'number' && o.stock >= 900 && o.stock <= 6000) st.o.stock = o.stock;
-  if (elHas(EL_EDGE, o.edge)) st.o.edge = o.edge; if (elHas(EL_JOINT, o.joint)) st.o.joint = o.joint;
-  if (!d.segs.every(elValidLine)) {
-    for (const s of d.segs) if (elCoords(s)) st.segs = elAdd(st.segs, s) || st.segs;
-    return protect('部分線段異常，已保留原檔。');
-  }
-  st.segs = d.segs;
-  return Object.keys(st.o).every(k => o[k] == null || o[k] === st.o[k]) ? st : protect('設定異常，已保留原檔。');
+  const c = elCheck(d);
+  return c.issue ? { ...c, original: raw, issue: c.issue + '已保留原檔。' } : c;
 }
 const elJSON = ({ segs, o } = el) => JSON.stringify({ v: 1, segs, o });
 function elWrite(state) {
@@ -187,11 +193,82 @@ function elWrite(state) {
 function elSave() {
   if ('original' in el) return;
   try {
-    if (localStorage.getItem(EL_KEY) !== elBase) { el.issue = EL_CHANGED; return; }
+    if (elClash()) return;
     elWrite(); delete el.issue;
   }
   catch { el.issue = '本機寫入失敗。'; }
 }
+
+/* ---------- 立面圖：別的分頁 ---------- */
+/* 存檔已經不是這一頁上次讀寫的那份：記下對方那份，讓使用者選。對方那份讀不懂（損壞、新版）就照原檔保護，不能一鍵蓋掉。 */
+function elClash() {
+  const raw = localStorage.getItem(EL_KEY);
+  if (raw === null || raw === elBase) { delete el.clash; return false; }
+  let c; try { c = elCheck(JSON.parse(raw)); } catch { c = { issue: '存檔損壞，' }; }
+  if (c.issue) { delete el.clash; Object.assign(el, { original: raw, issue: c.issue + '已保留原檔。' }); }
+  else Object.assign(el, { clash: raw, issue: EL_CHANGED });
+  return true;
+}
+/* 換成另一份圖：舊的復原是接著舊圖的，留著會把剛換來的圖蓋回去 */
+function elTake({ segs, o }, msg) {
+  Object.assign(el, { segs, o, msg, U: [], R: [], sel: -1, draw: false, repeat: false, g: null, live: null, bill: null, v: null });
+  el.pts.clear(); delete el.issue; delete el.clash; elDraw(true);
+}
+/* 別的分頁存了新的一份。這裡沒有未存的改動就直接換上；正在拖線或開著抽屜時先不動，等存檔時再比對。 */
+function elSync() {
+  if (!el || 'original' in el || el.issue || el.g || (el.on && sheet.style.display === 'flex')) return;
+  let raw; try { raw = localStorage.getItem(EL_KEY); } catch { return; }
+  if (raw === null || raw === elBase) return;
+  const base = elBase, st = elLoad();
+  if (st.issue) { elBase = base; return; }
+  elTake(st, '另一個分頁改過，已更新。');
+  return true;
+}
+/* 兩份都改過：沒選的那份放進「找回上一張圖」。只處理提示當時那一份，對方又存就重新問。 */
+function elSettle(mine) {
+  if (!el.clash) return;
+  const seen = el.clash;
+  try {
+    if (elClash() && el.clash !== seen || 'original' in el) { toast('另一個分頁又存了一次，請再選一次。'); return elDraw(); }
+    if (!el.clash) { elSave(); return elDraw(); }
+    const theirs = elCheck(JSON.parse(seen)), before = localStorage.getItem(EL_PREV);
+    localStorage.setItem(EL_PREV, elJSON(mine ? theirs : el));
+    if (mine) {
+      try { elWrite(); }
+      catch (err) { if (before === null) localStorage.removeItem(EL_PREV); else localStorage.setItem(EL_PREV, before); throw err; }
+      delete el.issue; delete el.clash;
+      el.msg = '用這份蓋過去了。另一份可到「設定」找回。';
+      return elDraw();
+    }
+    elBase = seen;
+    elTake(theirs, '換成另一個分頁那份了。這裡原本的圖可到「設定」找回。');
+  } catch { toast('空間不夠，兩份都沒動。請先到「設定」存成檔案。'); }
+}
+
+/* ---------- 立面圖：存成檔案、讀進來 ---------- */
+const elFile = ({ segs, o } = el) => JSON.stringify({ app: 'gouzuo', kind: 'elev', v: 1, savedAt: Date.now(), elev: { v: 1, segs, o } });
+/* 收得下：立面圖檔、平面「存成檔案」裡附的立面圖、2.16.5 以前匯出的原始資料。整份檢查，壞一條就不讀，免得少了料也不知道。 */
+function elFromFile(d) {
+  if (d && d.app === 'gouzuo') {
+    if (pnum(d.v) && d.v > 1) return { error: '這個檔案是比較新的版本做的，這裡讀不進來。' };
+    if (!d.elev) return { error: d.kind === 'plan' ? '這個檔案裡沒有立面圖。平面圖請到「存檔」讀進來。' : '這個檔案不是立面圖。' };
+    d = d.elev;
+  }
+  if (!Array.isArray(d?.segs)) return { error: '這個檔案不是立面圖。' };
+  const c = elCheck(d);
+  if (c.issue) return { error: '檔案裡的立面圖讀不出來：' + c.issue.replace(/[，。]$/, '') + '。' };
+  return c.segs.length ? c : { error: '檔案裡的立面圖是空的。' };
+}
+function elImport(txt, fail = toast, ready) {
+  const st = elFromFile(pjson(txt));
+  if (st.error) return fail(st.error);
+  if (ready) ready();
+  if (!el || !el.on) elOpen();
+  if (elJSON(st) === elJSON()) return toast('檔案和現在這張立面圖一樣，沒有變更。');
+  elReplace('讀進來', st.segs, `讀進來了：${fmt(st.segs.length)} 條線。`, st.o);
+}
+/* 平面的「存成檔案」把立面圖一起帶走。沒畫過就不放。 */
+function elPack() { elEnsure(); elSync(); return el.segs.length ? { v: 1, segs: el.segs, o: el.o } : null; }
 
 /* ---------- 立面圖：畫面 ---------- */
 let el = null, elRaf = 0;
@@ -200,7 +277,7 @@ function elDom() {
   r = document.createElement('div'); r.id = 'elv'; r.setAttribute('role', 'region'); r.setAttribute('aria-label', '立面圖');
   r.innerHTML = `<div class="el-top"><button type="button" class="btn" data-el="back" aria-label="關掉立面圖，回到構作">‹ 返回</button><button type="button" class="btn el-pg" data-el="page" aria-haspopup="dialog" aria-label="現在是立面圖，點一下選要看剖面、平面還是立面"><b>立面圖</b><small>換圖›</small></button><button type="button" class="btn" data-el="bill"></button></div>
     <div class="el-cvw"><svg id="elcv" aria-label="立面圖畫布"></svg><div class="el-empty"><p>先畫外框，再按「畫線」，從上面那條線拖到下面那條線，就多一支立柱。線畫好，角材自動套上去、算出每一支裁多長。</p><button type="button" class="btn pri" data-el="rect">畫外框</button><button type="button" class="btn" data-el="wrap">帶入冷氣包樑的正面骨架</button></div></div>
-    <div class="el-say"><span role="status"></span><button type="button" class="btn" data-el="repeat" aria-pressed="false">連畫</button></div><div class="el-bar" role="group" aria-label="選到的線"></div>
+    <div class="el-say"><span role="status"></span><button type="button" class="btn" data-el="repeat" aria-pressed="false">連畫</button><button type="button" class="btn" data-el="theirs">載入那份</button><button type="button" class="btn" data-el="mine">用這份蓋過去</button></div><div class="el-bar" role="group" aria-label="選到的線"></div>
     <div class="el-dock" role="group" aria-label="立面圖工具"><button type="button" class="btn ico" data-el="undo" aria-label="復原上一步">${ic('undo')}</button><button type="button" class="btn ico" data-el="redo" aria-label="重做">${ic('redo')}</button><button type="button" class="btn" data-el="draw" aria-pressed="false">畫線</button><button type="button" class="btn" data-el="rect">畫框</button><button type="button" class="btn" data-el="fit">看全部</button><button type="button" class="btn" data-el="opts">設定</button></div>`;
   app.insertBefore(r, sheet);
   r.addEventListener('click', e => { const b = e.target.closest('[data-el]'); if (b && !b.disabled) elDo(b.dataset.el, b); });
@@ -210,10 +287,11 @@ function elDom() {
   return r;
 }
 function elOpen() { switchPage('elev'); }
+function elEnsure() { if (!el) el = { ...elLoad(), sel: -1, draw: false, v: null, U: [], R: [], pts: new Map(), g: null, live: null, msg: '' }; }
 function elShow() {
-  const r = elDom(); if (!el) el = { ...elLoad(), sel: -1, draw: false, v: null, U: [], R: [], pts: new Map(), g: null, live: null, msg: '' };
+  const r = elDom(); elEnsure();
   if (sheet.style.display === 'flex') closeSheet(true); closeMenu(true); hint.style.display = 'none'; toastOff();
-  el.on = true; el.g = el.live = null; el.pts.clear(); app.classList.add('pg-elev'); syncInert(); elDraw(true);
+  el.on = true; el.g = el.live = null; el.pts.clear(); app.classList.add('pg-elev'); syncInert(); elSync(); elDraw(true);
   r.querySelector('[data-el="back"]').focus({ preventScroll: true });
 }
 function elClose() { if (!el || !el.on) return;
@@ -279,8 +357,11 @@ function elDraw(fit) {
   /* 現場是勾著最左邊（最下面）量角材的邊，不是量中心：選到的那支多寫這個數字 */
   const face = m ? m.c - hw - (m.ax ? bb.x0 : bb.y0) : 0;
   const repeat = r.querySelector('[data-el="repeat"]');
-  repeat.hidden = !el.draw; repeat.setAttribute('aria-pressed', String(!!el.repeat));
-  r.querySelector('.el-say span').textContent = el.issue ? el.issue + '目前未儲存，請到「設定」匯出。' :
+  const clash = !!el.clash; r.querySelector('.el-say').classList.toggle('clash', clash);
+  for (const k of ['theirs', 'mine']) r.querySelector(`[data-el="${k}"]`).hidden = !clash;
+  repeat.hidden = !el.draw || clash; repeat.setAttribute('aria-pressed', String(!!el.repeat));
+  r.querySelector('.el-say span').textContent = clash ? EL_CHANGED + '這裡的改動還沒存，要留哪一份？' :
+    el.issue ? el.issue + '目前未儲存，請到「設定」存成檔案。' :
     el.live ? `長 ${elN(Math.abs(el.live.b[0] - el.live.a[0]) + Math.abs(el.live.b[1] - el.live.a[1]))}${
     el.live.kind ? '，' + el.live.kind : ''}` : el.msg || (el.draw ? el.repeat ? '連畫中。按「停畫」回到單指平移。' : '拖出一條線，畫完回到單指平移。' :
     m ? `選到${m.ax ? '直' : '橫'}的線。${mine.length ? `角材裁 ${mine.join('、')}` : '太短，套不上角材'}${face > .05 ? `；角材${m.ax ? '左邊離最左邊' : '下緣離最下面'} ${elN(face)}` : ''}。點數字改位置。` :
@@ -355,7 +436,7 @@ function elSnap(p, from) {
   return { p: ax ? [fix, t] : [t, fix], kind };
 }
 function elDown(e) {
-  if (!el || !el.on || sheet.style.display === 'flex') return; const p = elPt(e); el.pts.set(e.pointerId, p);
+  if (!el || !el.on || sheet.style.display === 'flex' || (!el.pts.size && elSync())) return; const p = elPt(e); el.pts.set(e.pointerId, p);
   try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) {}
   if (el.pts.size === 1) { el.g = { k: el.draw ? 'draw' : 'pan', p0: p, v0: { ...el.v }, moved: false }; if (el.draw) el.g.a = elSnap(p).p; }
   else if (el.pts.size === 2) { const [a, b] = [...el.pts.values()]; el.live = null;
@@ -387,6 +468,8 @@ const elRange = (lo, hi) => v => v < lo ? `最少 ${fmt(lo)}` : v > hi ? `最多
 function elDo(k, b) {
   const segs = el.segs, i = el.sel, m = i >= 0 ? elInfo(segs)[i] : null; el.msg = '';
   if (k === 'back') return switchPage(page);
+  if (k === 'theirs' || k === 'mine') return elSettle(k === 'mine');
+  if (elSync()) return;  /* 抽屜開著時錯過的更新：先換成新圖，讓人看過再動手 */
   if (k === 'page') return pagePick();
   if (k === 'undo') return elHist(el.U, el.R, '復原了');
   if (k === 'redo') return elHist(el.R, el.U, '重做了');
@@ -433,6 +516,7 @@ function elBillOpen() {
 function elReplace(label, segs, msg, o = el.o) {
   const problem = elProblem(segs);
   if (problem) { el.msg = problem + '這次沒有變更。'; return elDraw(); }
+  if (el.clash) return elDraw();
   const apply = saved => {
     el.draw = el.repeat = false; el.g = null; el.pts.clear(); el.v = null; el.R = [];
     elApply(el.U, label, segs, o, -1, msg, saved);
@@ -445,41 +529,59 @@ function elReplace(label, segs, msg, o = el.o) {
   sheet.onclick = e => {
     if (!e.target.closest('[data-el-confirm]')) return;
     const warn = text => { const a = sheet.querySelector('[role="alert"]'); a.hidden = false; a.textContent = text; a.scrollIntoView({ block: 'nearest' }); };
-    if ('original' in el) return warn('原檔受到保護，請先到設定處理存檔。');
-    try {
-      if (localStorage.getItem(EL_KEY) !== elBase) return warn(EL_CHANGED + '請先匯出目前的圖再重新整理。');
-      const previous = localStorage.getItem(EL_PREV);
-      localStorage.setItem(EL_PREV, elJSON());
-      try { elWrite({ segs, o }); }
-      catch (err) {
-        if (previous === null) localStorage.removeItem(EL_PREV); else localStorage.setItem(EL_PREV, previous);
-        throw err;
-      }
-    } catch { return warn('本機儲存失敗，這張圖未變更。請檢查儲存空間。'); }
+    const why = elSwap(segs, o); if (why) return warn(why);
     closeSheet(true); apply(true);
   };
+}
+/* 先留備份再寫新圖，兩步都成功才算數。回傳空字串＝寫好了，否則是原因。 */
+function elSwap(segs, o) {
+  if ('original' in el) return '原檔受到保護，請先到設定處理存檔。';
+  try {
+    if (elClash()) { elDraw(); return EL_CHANGED + '請先回立面圖選要留哪一份。'; }
+    const previous = localStorage.getItem(EL_PREV);
+    if (el.segs.length) localStorage.setItem(EL_PREV, elJSON());
+    try { elWrite({ segs, o }); }
+    catch (err) {
+      if (previous === null) localStorage.removeItem(EL_PREV); else localStorage.setItem(EL_PREV, previous);
+      throw err;
+    }
+  } catch { return '本機儲存失敗，這張圖未變更。請檢查儲存空間。'; }
+  return '';
+}
+/* 平面讀檔時附帶的立面圖：讀檔前已經問過，直接換，不再問一次 */
+function elReceive({ segs, o }) {
+  elEnsure(); elSync();
+  if (elJSON({ segs, o }) === elJSON()) return '';
+  const why = elSwap(segs, o); if (why) return why;
+  el.v = null; el.R = []; elApply(el.U, '讀進來', segs, o, -1, `讀進來了：${fmt(segs.length)} 條線。`, true);
+  return '';
 }
 function elOpts() {
   const o = el.o, num = (k, name, val) => `<button class="btn dim" type="button" data-elo="${k}"><small>${name}</small>${val}</button>`;
   const pick = (k, T) => `<div class="opts">${Object.keys(T).map(n => `<button class="btn opt" type="button" data-elo="${k}" data-v="${n}" aria-pressed="${
     o[k] === n}"><span><b>${T[n][0]}</b><small>${T[n][1]}</small></span></button>`).join('')}</div>`;
+  const file = `<button class="btn wide" type="button" data-elo="export"${el.segs.length ? '' : ' disabled'}>存成檔案</button>`;
   const recovery = el.issue ? `<p>${esc(el.issue)}目前的圖未儲存。</p>
-    <button class="btn wide" type="button" data-elo="export">匯出目前的圖</button>
-    ${el.original != null ? '<button class="btn wide" type="button" data-elo="original">匯出原檔</button><button class="btn dan wide" type="button" data-elo="replace">以目前的圖取代原檔</button>' : ''}` : '';
+    ${el.clash ? '<button class="btn wide" type="button" data-elo="theirs">載入那份</button><button class="btn wide" type="button" data-elo="mine">用這份蓋過去</button>' : ''}${file}
+    ${el.original != null ? '<button class="btn wide" type="button" data-elo="original">原檔存成檔案</button><button class="btn dan wide" type="button" data-elo="replace">以目前的圖取代原檔</button>' : ''}` : '';
   const prev = elLoad(EL_PREV);
   const restore = !prev.issue && prev.segs.length ? `<button class="btn wide" type="button" data-elo="restore">找回上一張圖（${fmt(prev.segs.length)} 條線）</button>` : '';
   openSheet('立面圖設定', `${recovery}${restore}<h3>角材</h3><div class="aw-in">${num('w', '正面看到的寬', elN(o.w))}${num('stock', '角材一支長', fmt(o.stock))}</div>
     <h3>線代表角材的哪裡</h3>${pick('edge', EL_EDGE)}<h3>轉角、交叉，誰通長</h3>${pick('joint', EL_JOINT)}
-    <h3>整張圖</h3><button type="button" class="btn wide" data-elo="wrap">帶入冷氣包樑的正面骨架</button><button type="button" class="btn dan wide" data-elo="clear"${
+    <h3>整張圖</h3>${el.issue ? '' : file}<button type="button" class="btn wide" data-elo="open">從檔案讀進來</button><button type="button" class="btn wide" data-elo="paste">貼上文字讀進來</button><button type="button" class="btn wide" data-elo="wrap">帶入冷氣包樑的正面骨架</button><button type="button" class="btn dan wide" data-elo="clear"${
     el.segs.length ? '' : ' disabled'}>清空這張圖</button>`);
   sheet.classList.add('aw');
   sheet.onclick = e => { const b = e.target.closest('[data-elo]'); if (!b || b.disabled) return; const k = b.dataset.elo;
-    if (k === 'export' || k === 'original') return pexport(k === 'original' ? el.original : elJSON(),
-      k === 'original' ? '立面圖原檔.json' : '立面圖.json', '複製這段立面圖資料留作備份，無法直接匯入平面圖。');
+    if (k === 'export' || k === 'original') return pexport(k === 'original' ? el.original : elFile(),
+      k === 'original' ? '構作-立面圖原檔.json' : pfname(new Date()).replace('平面', '立面'),
+      '按「複製」，貼到 LINE 傳給自己（或記事本）留著。要讀回來時，把這段整段複製，再到立面圖「設定」→「貼上文字讀進來」。');
+    if (k === 'open') { closeSheet(true); return pickFile(elImport); }
+    if (k === 'paste') return ppaste(elImport, '立面圖');
+    if (k === 'theirs' || k === 'mine') { closeSheet(true); return elSettle(k === 'mine'); }
     if (k === 'replace' && el.original != null) {
-      if (!confirm('確定取代原檔？未讀出的資料將無法復原，建議先匯出原檔。')) return;
+      if (!confirm('確定取代原檔？未讀出的資料將無法復原，建議先把原檔存成檔案。')) return;
       try {
-        if (localStorage.getItem(EL_KEY) !== el.original) return toast('原檔已變更，請先匯出目前的圖再重新整理。');
+        if (localStorage.getItem(EL_KEY) !== el.original) return toast('原檔已變更，請先把目前的圖存成檔案，再重新整理。');
         elWrite();
       } catch { return toast('寫入失敗，原檔仍保留。'); }
       delete el.original; el.issue = ''; closeSheet(true); return elDraw();

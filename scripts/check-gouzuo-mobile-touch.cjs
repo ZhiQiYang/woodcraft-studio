@@ -334,6 +334,18 @@ const scenarios = {
     ok('整塊都看得到時微調：長度有變，視角不動', s.last.w < length && s.view[0] === view[0] && s.view[1] === view[1], [view, s.view, length, s.last.w]);
     await phone.tap('#vUndo', undefined, 500); await phone.tap('#vUndo'); s = await state();
     ok('復原兩次：回到 2440', s.last.w === 2440, s.last.w);
+    if (phone.width < phone.height) return;
+    await phone.eval(() => document.querySelector('#klist [data-k]:last-child')?.click()); await pause(500);
+    if (!await phone.has('#menu button', '裁長度')) await phone.tap('#ball');
+    await phone.tap('#menu button', '裁長度', 700);
+    /* 手機橫放又有網址列時，高度只剩 320～340 */
+    for (const height of [390, 340, 320]) {
+      await phone.send('Emulation.setDeviceMetricsOverride', { width: phone.width, height, deviceScaleFactor: 1, mobile: true }); await pause(700);
+      const pad = await phone.eval(() => { const b = q => { const r = q.getBoundingClientRect(); return [r.top, r.bottom, r.height]; }, sheet = document.getElementById('sheet');
+        return { window: b(sheet.querySelector('.readout')), keys: [...sheet.querySelectorAll('.keys .btn,.chips .btn')].map(b), spec: [...sheet.querySelectorAll('.spec .btn')].map(b) }; });
+      ok(`橫放高 ${height}：裁板的數字窗沒有被上下的鍵蓋住，數字鍵都在畫面裡而且夠大`, pad.keys.length === 14 && pad.keys.every(k => k[0] >= pad.window[1] && k[1] <= height && k[2] >= 40) &&
+        pad.spec.every(k => k[1] <= pad.window[0]), pad);
+    }
   },
 
   /* 清空畫布要確認，而且可以復原、重做 */
@@ -488,8 +500,11 @@ const scenarios = {
       await phone.tap('#sheet [data-tile]', undefined, 900); };
     const tapWall = async right => { const s = await state();
       await phone.tapAt(right ? s.wallX + s.roomWidth * s.view[0] - 12 : s.wallX + 12, s.view[2] - 700 * s.view[0], 900); };
-    const deselect = async () => { const spot = await phone.eval(() => { for (let x = innerWidth * 0.55; x > 60; x -= 20) for (let y = 170; y < innerHeight - 120; y += 20) {
-      const e = document.elementFromPoint(x, y); if (e && (e.id === 'cv' || e.closest('#cv')) && !e.closest('.chip,.tag,.pin,#bar,#dock,#menu,#ball,#toast')) return [x, y]; } return null; });
+    /* 離按鍵太近的空白，瀏覽器會把手指算給旁邊的按鍵：四周 26px 都要是空的 */
+    const deselect = async () => { const spot = await phone.eval(() => { const D = [-26, 0, 26], key = '.chip,.tag,.pin,#bar,#dock,#menu,#ball,#toast';
+      for (let x = innerWidth * 0.55; x > 60; x -= 20) for (let y = 170; y < innerHeight - 120; y += 20) {
+        const e = document.elementFromPoint(x, y); if (e && (e.id === 'cv' || e.closest('#cv')) &&
+          !D.some(dx => D.some(dy => document.elementFromPoint(x + dx, y + dy)?.closest(key)))) return [x, y]; } return null; });
       assert(spot, 'No free spot on the canvas to tap'); await phone.tapAt(spot[0], spot[1], 600); };
     const pin = async label => { const s = await state(), i = s.pins.findIndex(c => c.label === label); assert(i >= 0, 'No such position: ' + label);
       const at = await phone.eval(i => { const e = document.querySelectorAll('#ov .pin')[i]; e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
@@ -909,6 +924,43 @@ const scenarios = {
         JSON.stringify(big.segs) === JSON.stringify(segs), big.lines);
       ok('看全部保留四邊', ox > 0 && ox + 20000 * scale < big.cv.w && oy < big.cv.h && oy - 6000 * scale > 0, big.view);
     }
+  },
+
+  /* 立面圖的檔案和兩個分頁：貼上讀進來先問、換掉的找得回來；別的分頁改過就自動更新，兩邊都改才問留哪一份。 */
+  async 'elevation-share'(phone, ok) {
+    const drawing = (w, joint = 'long') => ({ v: 1, segs: [[0, 0, w, 0], [0, 600, w, 600], [0, 0, 0, 600], [w, 0, w, 600]], o: { w: 27, stock: 2400, edge: 'outer', joint } });
+    const state = p => p.eval(() => { const say = document.querySelector('.el-say'), keys = [...say.querySelectorAll('.btn')].filter(k => k.offsetParent), box = say.getBoundingClientRect();
+      return { width: __gzElev.st.segs[0]?.[2], joint: __gzElev.st.o.joint, say: say.querySelector('span').innerText, keys: keys.map(k => k.innerText), saved: JSON.parse(localStorage.getItem('gz-elev') || 'null'),
+        prev: JSON.parse(localStorage.getItem('gz-elev-prev') || 'null'), tidy: keys.every(k => { const r = k.getBoundingClientRect(); return r.height >= 40 && r.left >= box.left && r.right <= box.right &&
+          r.top >= box.top && r.bottom <= box.bottom && k.scrollWidth <= k.clientWidth + 1; }) }; });
+    const show = async p => { await p.eval(() => { location.hash = '#elev'; }); await pause(700); };
+    const opts = async (p, name) => { await p.tap('.el-dock .btn', '設定'); await p.tap('#sheet .btn', name); };
+    await phone.fresh({ 'gz-elev': drawing(2400) }); await show(phone);
+    await opts(phone, '貼上文字讀進來');
+    await phone.eval(d => { document.getElementById('svtx').value = '立面圖：' + JSON.stringify(d); }, { app: 'gouzuo', kind: 'elev', v: 1, elev: drawing(3600, 'v') });
+    await phone.tap('#sheet [data-imp]'); let s = await state(phone);
+    ok('貼上檔案內容：先問，還沒換', s.saved.segs[0][2] === 2400 && /確定要讀進來/.test(await phone.eval(() => document.getElementById('sheetT').innerText)), s);
+    await phone.tap('#sheet [data-el-confirm]'); s = await state(phone);
+    ok('確定後線和「誰通長」都換好、存好，原來那張留著', s.width === 3600 && s.joint === 'v' && s.saved.segs[0][2] === 3600 && s.prev.segs[0][2] === 2400, s);
+    await opts(phone, '找回上一張圖'); await phone.tap('#sheet [data-el-confirm]'); s = await state(phone);
+    ok('找回上一張圖：回到 2,400', s.width === 2400 && s.joint === 'long', s);
+
+    const other = await Phone.open(phone.browser, phone.url, phone.width, phone.height);
+    try {
+      await other.send('Page.navigate', { url: phone.url }); await pause(150); await other.loaded(); await show(other);
+      const joint = async (p, k) => { await p.tap('.el-dock .btn', '設定'); await p.tap(`#sheet [data-elo="joint"][data-v="${k}"]`); await p.tap('#sheet [data-x]'); };
+      const front = async p => { await p.send('Page.bringToFront'); await pause(300); };
+      await front(other); await joint(other, 'h'); await front(phone); s = await state(phone);
+      ok('另一個分頁改過：這裡沒有未存的改動，自動更新並說一聲', s.joint === 'h' && /另一個分頁改過，已更新/.test(s.say) && s.keys.length === 0, s);
+      for (const [key, mine] of [['載入那份', false], ['用這份蓋過去', true]]) {
+        await phone.tap('.el-dock .btn', '設定'); await front(other); await joint(other, 'v'); await front(phone);
+        await phone.tap('#sheet [data-elo="joint"][data-v="long"]'); await phone.tap('#sheet [data-x]'); s = await state(phone);
+        ok('兩邊都改過：不自己蓋，兩個選擇看得到、按得到', s.saved.o.joint === 'v' && s.joint === 'long' && /要留哪一份/.test(s.say) && s.keys.join() === '載入那份,用這份蓋過去' && s.tidy, s);
+        await phone.tap('.el-say .btn', key); s = await state(phone);
+        ok(`${key}：畫面和存檔一致，另一份留著可以找回`, s.joint === (mine ? 'long' : 'v') && s.saved.o.joint === s.joint && s.prev.o.joint === (mine ? 'v' : 'long') && !s.keys.length, s);
+        if (!mine) await joint(phone, 'h');
+      }
+    } finally { await other.close(); }
   }
 };
 

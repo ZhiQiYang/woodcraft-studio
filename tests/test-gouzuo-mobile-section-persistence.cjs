@@ -362,7 +362,7 @@ test('real clear flow detaches linked drawings, preserves their contents and res
 
 test('real export/import roundtrip carries every linked drawing and the independent legacy scene', () => {
   const f = integrated(); Object.assign(f.ctx, {
-    HTMLAnchorElement: { prototype: {} }, navigator: {}, pfname: () => 'drawing.json', ptext: text => { f.ctx.exported = text; }
+    HTMLAnchorElement: { prototype: {} }, navigator: {}, pfname: () => 'drawing.json', elPack: () => null, ptext: text => { f.ctx.exported = text; }
   });
   f.run(`${constant('PLIM')}\n${['proomOK', 'pnotesOK', 'pfixOps', 'pcheck', 'pexport', 'pimport'].map(shipped).join('\n')}`);
   f.run('slSelect(1);items[0].x=1111;pexport()'); const exported = JSON.parse(f.ctx.exported);
