@@ -98,7 +98,7 @@ const reset = () => { ev('bodyDrag = null; editOrbit.enabled = true; transformCo
   // 2b 同一步驟（119U 已點名同一支 → 只留一句）
   { const it = base(); it.assemblyItems.push({ ...cp, stepId: 's1' }); A.activeSubStepId = 's1'; save(); M.renderAll(false); toasts.length = 0; M.frameBuild(o()); await sleep(2700);
     ok(!has(/牆腳或轉角/), '同一步驟的散料：不寫「牆腳或轉角」', toasts);
-    ok(has(/和「散料 L」重疊，要移開嗎/) && !has(/單獨放的「散料 L」/), '119U 那句已點名 → 不重複', toasts); }
+    ok(has(/和「散料 L」重疊。不要的話按「復原」/) && !has(/單獨放的「散料 L」/), '119U 那句已點名 → 不重複', toasts); }
   // 2c 真的是另一面的骨架（牆腳）→ 照舊寫牆腳或轉角
   { const it = base(); A.activeSubStepId = 's0'; save(); M.frameBuild(H.wall('left', 3000)); A.activeSubStepId = 's1'; save(); toasts.length = 0; M.frameBuild(H.wall('back', 4000)); await sleep(2700);
     const t = toasts.join(' | '); if (process.env.SHOW2C) console.log('2c:', t); ok(!/單獨放的/.test(t), '另一面的骨架不當成單獨放的料', t); ok(/牆腳或轉角/.test(t), '轉角重疊照舊寫牆腳或轉角', t); }

@@ -185,8 +185,8 @@ sc('9) 自動骨架放下時和同一步驟的料重疊：跳警告（不阻擋�
     return { v, n: it().assemblyItems.length - n0, t: [...toasts] };
   };
   const a = await run('s1'); ok(a.v !== false && a.n > 5, '骨架照樣放下（不阻擋）', a);
-  ok(a.t.some(t => /和「貼牆角材 2424mm」重疊，要移開嗎？可以按 Ctrl\+Z 復原/.test(t)), '警告「和「貼牆角材 2424mm」重疊，要移開嗎？可以按 Ctrl+Z 復原」（改之前沒有提醒）', a.t);
-  const b = await run('s2'); ok(!b.t.some(t => /重疊，要移開嗎/.test(t)), '舊料在別的步驟：不提醒', b.t);
+  ok(a.t.some(t => /和「貼牆角材 2424mm」重疊。不要的話按「復原」/.test(t)), '警告「和「貼牆角材 2424mm」重疊。不要的話按「復原」，或把其中一套移開」（改之前沒有提醒）', a.t);
+  const b = await run('s2'); ok(!b.t.some(t => /重疊。不要的話/.test(t)), '舊料在別的步驟：不提醒', b.t);
 });
 
 for (const [name, f] of scs) { cur = name; try { await f(); } catch (e) { ok(false, name + ' 例外', String(e?.stack || e).split('\n').slice(0, 4).join(' | ')); } }
