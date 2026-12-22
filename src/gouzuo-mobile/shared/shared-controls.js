@@ -144,10 +144,12 @@ function syncMenuClear() { const b = menu.querySelector('[data-clear]'); if (!b)
 function withMenuClear() {
   menu.innerHTML = `<div class="menu-actions">${
     menu.innerHTML}<button type="button" class="dan" data-clear aria-label="清空畫布">${ic(
-    'trash')}<span>清空畫布</span></button></div><button type="button" data-more aria-haspopup="dialog">${ic('menu')}<span>更多</span></button>`;
+    'trash')}<span>清空畫布</span></button></div><button type="button" data-more aria-haspopup="dialog">${ic('more')}<span>更多</span></button>`;
   menuScroll().addEventListener('scroll', menuMore, { passive: true });
   menu.querySelector('[data-more]').addEventListener('click', openMoreActions);
   menu.querySelector('[data-clear]').addEventListener('click', clearCanvas); syncMenuClear(); }
+/* 這一版的版號和日期。寫在清單最下面，不放進「完整版」那顆鍵：完整版有自己的版號 */
+const verLine = () => `<p class="app-ver">手機版 v${APP_VERSION}，${APP_UPDATED_AT.slice(5, 10).replace('-', '/')} 更新</p>`;
 /* 同一組命令的展開檢視。用原按鈕執行，保留停用原因、平面圖委派事件與清空確認。 */
 function openMoreActions() {
   const auto = !!menu.dataset.auto, actions = [...menuScroll().querySelectorAll('button,a[href]')];
@@ -158,7 +160,7 @@ function openMoreActions() {
     return `<button type="button" class="btn ${style}" data-command="${i}"${state}>${b.innerHTML || esc(b.textContent)}</button>`;
   });
   const clear = keys.pop();
-  openSheet('更多操作', `<div class="global-grid"><div class="gg">${keys.join('')}</div><div class="gg end">${clear}</div></div>`, () => {
+  openSheet('更多操作', `<div class="global-grid"><div class="gg">${keys.join('')}</div><div class="gg end">${clear}</div>${actions.some(b => b.matches('a[href]')) ? verLine() : ''}</div>`, () => {
     if (!auto) toggleMenu();
   });
   sheet.onclick = e => {
@@ -214,7 +216,7 @@ function openMenu(auto) { if (sheet.style.display === 'flex' || app.classList.co
   /* 手動開工具時才讀範本庫。全部工具也一直有儲存入口。 */
   if (auto !== true) { add('tpl', '存成範本', mtSaveDialog, '', !mtCanSave()); if (mtSourceEntry()) add('tpl', '更新範本', mtUpdateCurrent, '',
     !mtCanSave()); }
-  add('text', '用料', sdOpenBill);
+  add('bill', '用料', sdOpenBill);
   if (slActiveId == null && plan.rooms.some(scEligible)) add('cut', '從平面圖|切剖面', () => scStart(), 'sc-from-plan');
   if ((plan.sections || []).length) { add('swap', '切換剖面', scMenu); if (slActiveId != null) add('plan', '回平面圖', scBack); }
   if (slActiveId != null && items.some(it => scOverflow(it))) add('room', '超出房間', scOverflowMenu, 'dan');
@@ -231,14 +233,14 @@ function openGlobalTools() {
     ['房間、圖面', [['room', '房間尺寸', openRoom], ['plan', '平面圖', () => switchPage('plan')], ['elev', '立面圖', elOpen], sec && ['swap', '切換剖面', scMenu],
       on && ['plan', '回平面圖', scBack], on && items.some(it => scOverflow(it)) && ['room', '超出房間', scOverflowMenu]]],
     ['範本、用料', [['tpl', '範本', openTemplates], ['tpl', '存成範本', mtSaveDialog, '', !mtCanSave()],
-      mtSourceEntry() && ['tpl', '更新這個範本', mtUpdateCurrent, '', !mtCanSave()], ['text', '用料', sdOpenBill], ['text', '冷氣包樑', awOpen]]],
+      mtSourceEntry() && ['tpl', '更新這個範本', mtUpdateCurrent, '', !mtCanSave()], ['bill', '用料', sdOpenBill], ['acw', '冷氣包樑', awOpen]]],
     ['畫面', [['wallH', '看牆面', () => fitHome(true)], ['fit', '看全部', () => fitAll(true)], [LS() ? 'phoneL' : 'phoneP', '畫面方向', openOrient]]]
   ];
   const tools = [], key = t => { tools.push(t); return `<button type="button" class="btn ${t[3] || ''}" data-tool="${tools.length - 1}"${
     t[4] ? ' disabled' : ''}>${ic(t[0])}<span>${t[1].split('|').map(esc).join('<br>')}</span></button>`; };
   openSheet('全部工具', `<div class="global-grid">${groups.map(g => `<h3>${g[0]}</h3><div class="gg">${g[1].filter(Boolean).map(key).join(
     '')}</div>`).join('')}<div class="gg end">${key(['trash', '清空畫布', secClear, 'dan', !items.some(i => !i.rc) && !lines.length])
-    }<a class="btn mfull" href="../?classic=1"><span>完整版<small class="release-version">v${APP_VERSION}</small></span></a></div></div>`, () =>
+    }<a class="btn mfull" href="../?classic=1">${ic('desk')}<span>完整版</span></a></div>${verLine()}</div>`, () =>
     { openMenu(); menuFocus(); });
   sheet.onclick = e => { const b = e.target.closest('[data-tool]'); if (!b || b.disabled) return;
     /* closeSheet 會重開所選材料的自動操作列；先收好再交給工具，材料盒才不會被那一列換掉。 */
@@ -268,11 +270,7 @@ function showPanel(onClose) {
   panelClose = onClose || null;
   delete menu.dataset.auto; dock.classList.remove('am'); menu.classList.remove('more', 'two');
   menu.scrollLeft = menu.scrollTop = 0; scrim.style.display = 'block'; setBall(true);
-  /* 完整版那一格（剖面是發布時加的，平面是自己寫的）：不是選單項目的 role；版本下面加一行更新日期 */
   for (const a of menu.querySelectorAll('[role=menuitem]')) a.removeAttribute('role');
-  const mf = menu.querySelector('a.mfull'); if (mf && !mf.querySelector('.mupd')) { const d = new Date(document.lastModified);
-    if (!isNaN(d)) mf.insertAdjacentHTML('beforeend', `<small class="mupd">更新 ${String(d.getMonth() + 1).padStart(2, '0')}/${String(
-    d.getDate()).padStart(2, '0')}</small>`); }
   if (!menu.classList.contains('mats')) withMenuClear();
   if (!ballPos) { if (menu.parentNode !== dock || menu.previousElementSibling !== ball) ball.parentNode === dock ? ball.after(menu) :
     dock.appendChild(menu); dock.classList.add('mopen'); }

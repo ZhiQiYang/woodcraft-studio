@@ -15,13 +15,13 @@ let boardDir = 'v';
 const boardMat = m => m.stud || boardDir === 'v' ? m : Object.assign({}, m, { w: m.h, h: m.w, name: m.name + ' 橫放' });
 /* 放材料：材料就排在剛才選單的地方（工具列裡，或工具盒那一欄），不用抽屜，畫布不被蓋住。
    第一個鍵切換板子直放／橫放，後面是材料 */
-const panelThumb = () => ballPos ? 24 : LS() ? 19 : 17;  /* 工具列裡矮，側邊那一欄高一點 */
+const panelThumb = () => ballPos && !LS() ? 24 : 17;  /* 直放的側邊那一欄高一點。要比 .tile i 矮 2px 以上，才不會凸出按鍵 */
 function openMaterials() {
   const back = Object.assign({}, view), f = focusItem(), near = sel != null && !!f && f.id === sel;  /* near：選著一支才來放的 */
   /* 方向鍵：一顆，寫現在的方向，點一下換成另一個。data-dir 是點了會換成的方向 */
   const body = () => { const v = boardDir === 'v', t = v ? '直的' : '橫的';
     return `<button type="button" class="mdir" data-dir="${v ? 'h' : 'v'}" aria-label="方向：${t}，點一下換成${v ? '橫的' : '直的'}"><i style="${v ?
-      'width:5px;height:14px' : 'width:14px;height:5px'}"></i><span><small>方向</small><b>${t}</b></span></button>` +
+      'width:5px;height:14px' : 'width:12px;height:5px'}"></i><span><small>方向</small><b>${t}</b></span></button>` +
     MATS.map((m, i) => `<button class="tile" type="button" data-m="${i}" aria-label="${boardMat(m).name} ${m.size}"><i>${matMini(boardMat(
       m), i, panelThumb())}</i><b>${m.short}</b><em>${m.size}</em></button>`).join(''); };
   menu.innerHTML = body(); menu.classList.add('mats');

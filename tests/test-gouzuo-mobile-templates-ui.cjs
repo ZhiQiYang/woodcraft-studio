@@ -87,7 +87,7 @@ function fixture(storage = new Map()) {
     openMaterials() {}, startLine() {}, openRoom() {}, openSite() {}, sdOpenBill() {}, awOpen() {}, elOpen() {}, openOrient() {}, secClear() {}, switchPage() {},
     slLinked: () => null, scOverflow: () => false, pUndo() { effects.push('planUndo'); },
   });
-  const declarations = ['SECTION_ITEM_LIMIT', 'slState', 'esc', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext',
+  const declarations = ['verLine', 'SECTION_ITEM_LIMIT', 'slState', 'esc', 'snapshot', 'pushUndo', 'restore', 'doUndo', 'doRedo', 'hit2', 'changedCollision', 'sdStoredSetting', 'scheck', 'sapply', 'sdContext',
     'mtCanSave', 'mtSourceEntry', 'mtCapture', 'mtAdapt', 'mtApply', 'mtThumb', 'mtNameDialog', 'mtSaved', 'mtSaveDialog', 'mtUpdateCurrent',
     'mtOpenEntry', 'mtRenameDialog', 'mtDeleteEntry', 'stud', 'TPLS', 'thumb', 'openTemplates', 'openSheet', 'closeSheet', 'openMenu', 'openGlobalTools',
     'toast', 'toastOff', 'toastAside', 'scEligible', 'pMeasurePending', 'sdRangeError', 'sdRepeatError',
@@ -98,7 +98,7 @@ function fixture(storage = new Map()) {
     let H=seed.H,env={RW:seed.RW,room:true},items=seed.items,lines=seed.lines,nextId=seed.nextId;
     let sdDepth=null,mtSourceId=null,mtRoomBounds=false,sel=null,selL=null,mode=null,slActiveId=null,undoStack=[],redoStack=[];
     let page='sec',plan={rooms:[],sections:[]},rot=0,orientTmp=null,sheetClose=null,sheetOpener=null,kpKey=null;
-    let toastT=0,toastUndo=null,ballPos=null; const APP_VERSION='2.7.0';
+    let toastT=0,toastUndo=null,ballPos=null; const APP_VERSION='2.7.0', APP_UPDATED_AT='2026-08-09T10:11:12+08:00';
     ${namedSection('我的範本資料')}
     ${declarations.map(declaration).join('\n')}
     ${toastClick}

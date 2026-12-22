@@ -66,11 +66,11 @@ function matArt(cls, x, y, w, h, tmm, seed) {
     c0 : x}" y="${vert ? y : y + c0}" width="${vert ? c1 - c0 : w}" height="${vert ? h : c1 - c0}" fill="url(#pore)" opacity=".6"/>` :
     '') + `<path d="${d}" fill="none" stroke="#86562a" stroke-width="${r2(Math.max(0.55, Math.min(1, sc * 0.5)))}" opacity=".85"/>` + vol;
 }
-/* 工具列裡的材料小圖：高度固定，角材照比例，板子畫成直的或橫的一條（厚的板子粗一點） */
+/* 工具列裡的材料小圖：尺寸寫在 style，不然會被選單圖示的 19px 蓋掉。高度固定，角材照比例，板子畫成直的或橫的一條（厚的板子粗一點） */
 function matMini(m, i, hh) { let w, h;
   if (m.stud) { const k = hh / Math.max(m.w, m.h); w = Math.round(m.w * k); h = Math.round(m.h * k); }
   else { const t = Math.max(4, Math.round(Math.min(m.w, m.h) * 0.42)); if (m.w > m.h) { w = Math.round(hh * 1.5); h = t; } else { w = t; h = hh; } }
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${matArt(m.cls, 0, 0, w, h, Math.min(m.w, m.h), 3 +
+  return `<svg style="width:${w}px;height:${h}px" viewBox="0 0 ${w} ${h}" aria-hidden="true">${matArt(m.cls, 0, 0, w, h, Math.min(m.w, m.h), 3 +
     i)}<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" fill="none" stroke="${m.cls === 'cal' ? '#8d9189' :
     '#86562a'}" stroke-width="1"/></svg>`; }
 /* 尺寸線：細線加兩端的斜撇，施工圖的畫法 */
