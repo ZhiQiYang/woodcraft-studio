@@ -16,11 +16,11 @@ function fixture(stored) {
   const c = vm.createContext({ console, store, window: {}, addEventListener() {}, requestAnimationFrame() {} });
   c.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, String(v)); }, removeItem: k => store.delete(k) };
   vm.runInContext(`const NF = new Intl.NumberFormat('en-US'), fmt = n => NF.format(Math.round(n)), IC = {};
-    const esc = s => String(s);
+    const esc = s => String(s), pnum = v => typeof v === 'number' && Number.isFinite(v), pjson = s => { try { return JSON.parse(s); } catch { return null; } };
     ${wrap}
     ${elevation}
     globalThis.api = { EL_DEF, EL_EDGE, EL_JOINT, IC, elN, elBox, elInfo, elMembers, elBill, elText, elAdd, elNear, elMove, elLen, elArray, elDivide, elFromWrap, elLoad,
-      EL_MAX, elProblem, elFit, elZoom, elCommit, elHist, elDo, elUp, use: st => { el = st; }, save: st => { el = st; elSave(); }, awPlan, AW_DEF };`, c);
+      EL_MAX, elProblem, elFit, elZoom, elCommit, elHist, elDo, elUp, use: st => { el = st; }, save: st => { el = st; elSave(); }, elSync, elSettle, elImport, elFile, elPack, awPlan, AW_DEF };`, c);
   return c;
 }
 const api = fixture().api;
@@ -274,7 +274,7 @@ function editor(stored) {
     const alert = { scrollIntoView() {} };
     c.sheet = { title, body, classList: { add() {} }, alert, querySelector: () => alert };
   };
-  c.closeSheet = () => { c.sheet = null; };
+  c.closeSheet = () => { c.sheet = null; }; c.toasts = []; c.pfname = () => '構作-平面-1.json'; c.toast = t => c.toasts.push(t); c.elOpen = () => {};
   c.keypad = (title, value, presets, ok) => ok(value);
   const click = (selector, elo) => c.sheet.onclick({ target: { closest: sel => sel === selector && { dataset: { elo } } } });
   return { ...c, st, opts: k => { c.api.elDo('opts'); click('[data-elo]', k); },
@@ -324,10 +324,10 @@ test('確認前另一個分頁存了新圖，清空及後續編輯都不會覆�
   const { api, st, store, opts, active, confirm } = editor({ segs: frame(1200, 300) });
   const recent = JSON.stringify({ v: 1, segs: frame(2400, 600), o: O() });
   opts('clear'); store.set('gz-elev', recent); confirm();
-  assert.match(active().alert.textContent, /另一頁/);
+  assert.match(active().alert.textContent, /另一個分頁/);
   assert.equal(st.U.length, 0); assert.equal(store.get('gz-elev'), recent);
   api.elCommit('移動一條線', frame(900, 300), -1);
-  assert.match(st.issue, /另一頁/); assert.equal(store.get('gz-elev'), recent);
+  assert.match(st.issue, /另一個分頁/); assert.equal(store.get('gz-elev'), recent);
   assert.equal(store.has('gz-elev-prev'), false);
 });
 
@@ -390,4 +390,68 @@ test('看全部：手機旋轉後大框四邊仍可見，第一次滾輪或雙�
   assert.equal(el.v.s, .02);
   fit(390, 540, true);
   assert.equal(el.v.s, (390 - 128) / 2400);
+});
+
+const drawing = (w, more) => ({ v: 1, segs: frame(w, 600), o: O(more) });
+test('存成檔案再讀進來：線和角材設定一樣；舊版匯出的原始資料和平面檔裡附的立面圖也讀得到', () => {
+  const from = editor(drawing(3600, { w: 38, joint: 'v' })); from.api.elDo('opts');
+  assert.match(from.active().body, /存成檔案.*從檔案讀進來.*貼上文字讀進來/s);
+  const sent = JSON.parse(from.api.elFile(from.st)); assert.equal(sent.kind, 'elev'); assert.deepEqual(sent.elev, drawing(3600, { w: 38, joint: 'v' }));
+  for (const file of [sent, sent.elev, { app: 'gouzuo', kind: 'plan', v: 1, plan: {}, elev: sent.elev }]) {
+    const empty = editor(); empty.api.elImport(JSON.stringify(file));
+    assert.deepEqual(JSON.parse(empty.store.get('gz-elev')), sent.elev, '空白圖直接讀進來');
+    const busy = editor(drawing(1200)); busy.api.elImport(JSON.stringify(file));
+    assert.deepEqual(JSON.parse(busy.store.get('gz-elev')), drawing(1200), '有圖先問'); busy.confirm();
+    assert.deepEqual(JSON.parse(busy.store.get('gz-elev')), sent.elev); assert.deepEqual(JSON.parse(busy.store.get('gz-elev-prev')), drawing(1200));
+  }
+});
+
+test('讀不懂、太新、空的、壞掉一條線或沒有立面圖的檔案都不讀，原圖不動', () => {
+  const bad = [['{oops', /不是立面圖/], [{ app: 'gouzuo', kind: 'plan', v: 1, plan: {} }, /沒有立面圖/], [{ app: 'gouzuo', kind: 'elev', v: 2 }, /比較新/],
+    [{ v: 1, segs: [] }, /空的/], [{ v: 1, segs: [...frame(900, 600), [0, 0, 5, 9]] }, /部分線段異常/], [{ rooms: [] }, /不是立面圖/]];
+  for (const [file, why] of bad) {
+    const c = editor(drawing(1200)); let said = '';
+    c.api.elImport(typeof file === 'string' ? file : JSON.stringify(file), t => { said = t; });
+    assert.match(said, why); assert.equal(c.st.U.length, 0); assert.deepEqual(JSON.parse(c.store.get('gz-elev')), drawing(1200));
+  }
+});
+
+test('別的分頁存了新圖：這裡沒有未存的改動就直接更新，接著畫不會蓋掉對方', () => {
+  const c = editor(drawing(1200)); c.sheet = { style: {} };
+  c.api.elCommit('畫線', frame(1500, 600), -1); assert.equal(c.st.U.length, 1);
+  c.store.set('gz-elev', JSON.stringify(drawing(2400, { w: 38 }))); c.api.elSync();
+  assert.deepEqual(plain(c.st.segs), frame(2400, 600)); assert.equal(c.st.o.w, 38); assert.equal(c.st.U.length, 0, '舊的復原不可蓋回去');
+  c.api.elCommit('畫線', frame(3000, 600), -1);
+  assert.equal(c.st.issue, undefined); assert.deepEqual(JSON.parse(c.store.get('gz-elev')).segs, frame(3000, 600));
+});
+
+test('兩個分頁都改過：不自動蓋，選哪一份都把另一份留在「找回上一張圖」', () => {
+  for (const mine of [true, false]) {
+    const c = editor(drawing(1200)); c.sheet = { style: {} };
+    c.store.set('gz-elev', JSON.stringify(drawing(2400))); c.api.elCommit('畫線', frame(3000, 600), -1);
+    assert.match(c.st.issue, /另一個分頁/); assert.ok(c.st.clash); assert.deepEqual(JSON.parse(c.store.get('gz-elev')), drawing(2400));
+    c.api.elSync(); assert.deepEqual(plain(c.st.segs), frame(3000, 600), '有未存的改動，不自動換掉');
+    c.store.set('gz-elev', JSON.stringify(drawing(2700))); c.api.elSettle(mine);
+    assert.match(c.toasts.at(-1), /又存了一次/); assert.deepEqual(JSON.parse(c.store.get('gz-elev')), drawing(2700));
+    c.api.elSettle(mine);
+    assert.equal(c.st.issue, undefined); assert.equal(c.st.clash, undefined);
+    assert.deepEqual(plain(c.st.segs), frame(mine ? 3000 : 2700, 600));
+    assert.deepEqual(JSON.parse(c.store.get('gz-elev')).segs, frame(mine ? 3000 : 2700, 600));
+    assert.deepEqual(JSON.parse(c.store.get('gz-elev-prev')).segs, frame(mine ? 2700 : 3000, 600));
+    c.api.elCommit('畫線', frame(900, 600), -1); assert.equal(c.st.issue, undefined, '選完可以繼續存');
+  }
+});
+
+test('對方那份損壞或是較新版本：照原檔保護，不給一鍵蓋掉；備份寫不進去時兩份都不動', () => {
+  for (const raw of ['{oops', JSON.stringify({ v: 2, segs: [] })]) {
+    const c = editor(drawing(1200)); c.sheet = { style: {} }; c.store.set('gz-elev', raw); c.api.elSync();
+    assert.deepEqual(plain(c.st.segs), frame(1200, 600));
+    c.api.elCommit('畫線', frame(3000, 600), -1);
+    assert.equal(c.st.clash, undefined); assert.equal(c.st.original, raw); assert.match(c.st.issue, /已保留原檔/); assert.equal(c.store.get('gz-elev'), raw);
+  }
+  const c = editor(drawing(1200)), set = c.localStorage.setItem, theirs = JSON.stringify(drawing(2400));
+  c.store.set('gz-elev', theirs); c.api.elCommit('畫線', frame(3000, 600), -1);
+  c.localStorage.setItem = () => { throw Error('quota'); };
+  for (const mine of [true, false]) { c.api.elSettle(mine); assert.match(c.toasts.at(-1), /兩份都沒動/); assert.equal(c.store.get('gz-elev'), theirs); assert.deepEqual(plain(c.st.segs), frame(3000, 600)); }
+  c.localStorage.setItem = set;
 });

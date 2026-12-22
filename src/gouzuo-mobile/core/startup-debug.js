@@ -1,7 +1,7 @@
 /* GZ-MOBILE:START startup-debug — 啟動、深連結與既有除錯介面 */
 /* ---------- 開始 ---------- */
 /* 離開、切到背景：兩頁都馬上存。先掛上去，後面出錯也照樣存 */
-addEventListener('pagehide', flushAll); document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); });
+addEventListener('pagehide', flushAll); document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); else elSync(); });
 addEventListener('storage', onStorage);
 /* 先決定打開哪一頁：只畫那一頁、只畫一次（另一頁第一次換過去的時候才畫） */
 const startLink = linkedPage(), sp0 = startLink && startLink !== 'elev' ? startLink : lsGet('gz-page');

@@ -255,7 +255,7 @@ function keypad(title, init, presets, onOK, onCancel, ext) {
     <div class="keys">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map(n => `<button class="btn" type="button" data-n="${n}">${n}</button>`).join(
       '')}<button class="btn" type="button" data-bk aria-label="刪一位">${ic(
       'back')}</button><button class="btn" type="button" data-n="0">0</button><button class="btn pri" type="button" data-ok>確定</button></div>`, onCancel);
-  sheet.classList.add('kp'); if (ext && ext.cls) sheet.classList.add(ext.cls); draw();
+  sheet.classList.add('kp'); if (ext && ext.cls) sheet.classList.add(...ext.cls.split(' ')); draw();
   /* 打數字的時候上面的吐司收起來，不蓋住正在改的東西（被抬上來的東西放在 y≥72）。
      只有直拿、吐司帶「復原」、而且吐司和抽屜之間還留得下一條（≥64px，平面圖會把改的那面牆抬到吐司下面）時才留著，讓「復原」照樣能按 */
   if (toastEl.style.display === 'flex' && (lsOn || !toastEl.querySelector('[data-undo]') || app.clientHeight - sheet.offsetHeight - (
@@ -348,7 +348,7 @@ function cutBoard(it) {
     [S.short, `<small>短邊${edge === 'short' ? ' ✓' : ''}</small>${fmt(S.short)}`]]; };
   const specRow = () => `<div class="spec" role="group" aria-label="整片規格"><span>整片</span>${Object.keys(SPECS).map(k =>
     `<button class="btn" type="button" data-spec="${k}" aria-pressed="${k === spec}">${SPECS[k].name}</button>`).join('')}</div>`;
-  const ext = { top: specRow(), cls: 'material-kp',
+  const ext = { top: specRow(), cls: 'material-kp kspec',
     note: n => { draft = n; return cutNote(spec, n, '<br>', edge); },
     check: n => { draft = n; return boardLenError(it, n, spec, edge); },
     click: e => { const b = e.target.closest('[data-spec]'), p = e.target.closest('[data-p]');

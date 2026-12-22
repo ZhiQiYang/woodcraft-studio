@@ -219,7 +219,7 @@ test('remote plan sync preserves linked settings and leaves the legacy manual de
 });
 
 test('real export/import roundtrip retains manual depth, material ranges and linked repetition settings', () => {
-  const f = fixture(); Object.assign(f.ctx, { HTMLAnchorElement: { prototype: {} }, navigator: {}, pfname: () => 'drawing.json', ptext: text => { f.ctx.exported = text; } });
+  const f = fixture(); Object.assign(f.ctx, { HTMLAnchorElement: { prototype: {} }, navigator: {}, pfname: () => 'drawing.json', elPack: () => null, ptext: text => { f.ctx.exported = text; } });
   f.run(`${constant('PLIM')}\n${['proomOK', 'pnotesOK', 'pfixOps', 'pcheck', 'pexport', 'pimport'].map(shipped).join('\n')}`);
   f.run('sdSetDepth(4200);sdSetItemDepth(1,{mode:"range",start:0,end:3500});slSelect(1);sdSetItemDepth(11,{mode:"repeat",start:50,end:1700,spacing:400,size:27});pexport()');
   const exported = JSON.parse(f.ctx.exported); assert.equal(exported.sec.depth, 4200); assert.equal(exported.sec.items[0].depth.end, 3500);

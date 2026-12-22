@@ -739,6 +739,11 @@ a.btn.pl-dl{text-decoration:none;color:var(--ink)}
 .el-say span{flex:1;min-width:0}
 .el-say .btn{flex:none;padding:0 10px}
 .el-say .btn[hidden]{display:none}
+/* 兩個分頁都改過：話一行，兩個選擇各半排在下面 */
+.el-say.clash{flex-wrap:wrap}
+.el-say.clash span{flex:1 0 100%}
+.el-say.clash .btn{flex:1 1 0;min-width:0;padding:0 4px}
+#app.ls #elv .el-say.clash{align-content:flex-start;gap:6px}
 #app:not(.ls) .el-bar{flex-wrap:wrap;gap:6px 4px;padding:6px 6px 4px;overflow:visible}
 #app:not(.ls) .el-bar .btn{flex:1 0 auto;align-items:center;min-width:44px;padding:3px 2px;font-size:clamp(15px,4.5vw,19px)}
 #app:not(.ls) .el-bar .btn.one{font-size:15px}
@@ -805,6 +810,15 @@ a.btn.pl-dl{text-decoration:none;color:var(--ink)}
 }
 #app #sheet.kp.material-kp .sb .readout{font-size:clamp(22px,8vw,34px);gap:5px;padding-inline:10px}
 #sheet.material-kp .readout .cut{overflow-wrap:anywhere;min-width:0}
+/* 裁板多一排「整片」，橫放是三列：少寫一列，數字窗會被壓扁、讓數字鍵蓋住 */
+#app.ls #sheet.kspec .sb{grid-template-rows:auto auto minmax(0,1fr)}
+@media(max-height:370px){
+  #app.ls #sheet.kspec .sh{min-height:44px;padding-top:0;padding-bottom:0}
+  #app.ls #sheet.kspec .sb{gap:6px 12px;padding-top:0;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+  #app.ls #sheet.kspec .readout{min-height:44px;line-height:38px}
+  #app.ls #sheet.kspec .readout .cut{line-height:16px}
+  #app.ls #sheet.kspec .keys{gap:6px 10px}
+}
 
 /* 復原圖示不能跟著橫向按鍵的寬度放大，否則會把提示列擠出畫面。 */
 #elv .el-dock .btn.ico svg{width:24px;height:24px;stroke-width:2.2}
