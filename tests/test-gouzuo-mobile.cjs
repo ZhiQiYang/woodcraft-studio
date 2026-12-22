@@ -57,6 +57,15 @@ test('桌面版只在觸控小螢幕轉到手機介面，且可用 ?classic=1 �
 
 test('手機介面選單可回完整版', () => {
   assert.ok(html.includes('href="../?classic=1"'));
+  assert.doesNotMatch(html, /完整版[^\n]{0,60}(release-version|APP_VERSION|v\$\{)/, '「完整版」那顆鍵不寫手機版的版號');
+});
+
+test('常擺在一起的工具，圖示不一樣', () => {
+  const icon = name => html.match(new RegExp(`['"(]*ic\\('(\\w+)'\\)\\}<span>${name}<`))?.[1] || html.match(new RegExp(`\\['(\\w+)', '${name}'`))?.[1];
+  const names = ['更多', '用料', '冷氣包樑', '範本', '立面圖', '平面圖', '房間尺寸'].map(icon);
+  assert.ok(names.every(Boolean), names.join());
+  assert.equal(new Set(names).size, names.length, names.join());
+  assert.match(html, /add\('menu', '全部工具'/); assert.ok(!names.includes('menu'));
 });
 
 test('手機介面是單檔應用：腳本可解析、不載入外部資源', () => {

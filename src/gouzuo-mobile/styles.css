@@ -139,13 +139,13 @@ button:focus-visible{outline:3px solid var(--select);outline-offset:2px}
 #menu.col.up{animation-name:mslideU}
 #menu.col.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}
 /* 材料列：在選單的位置排材料 */
-#app #menu .tile{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;width:48px;min-width:0;height:44px;padding:0 0 2px;border-radius:12px;text-align:center}
-#app #menu .tile i{display:flex;align-items:flex-end;justify-content:center;align-self:stretch;height:19px;margin:0 0 1px;padding:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+#app #menu .tile{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;width:48px;min-width:0;height:48px;padding:0 0 1px;border-radius:12px;text-align:center}
+#app #menu .tile i{display:flex;align-items:flex-end;justify-content:center;align-self:stretch;height:20px;margin:0 0 1px;padding:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
 #app #menu .tile i svg{transform:none}
 #app #menu .tile b,#app #menu .tile em{display:block;align-self:stretch;width:auto;margin:0;text-align:center;font-size:12px;line-height:13px;white-space:nowrap;letter-spacing:0}
 #app #menu .tile em{font-size:12px;line-height:13px}
 /* 板子方向：一顆切換鍵「方向／直的」，點一下換成橫的；左邊的小木板跟著轉 */
-#menu button.mdir{flex:none;flex-direction:row;gap:5px;min-width:48px;height:44px;padding:0 6px;background:#fff;color:var(--ink)}
+#menu button.mdir{flex:none;flex-direction:row;gap:4px;min-width:48px;height:48px;padding:0 3px;background:#fff;color:var(--ink)}
 #menu .mdir i{flex:none;display:block;background:#c99a5b;border:1.5px solid #86562a}
 #menu .mdir span{display:flex;flex-direction:column;align-items:flex-start;gap:0}
 #menu .mdir span small{font-size:12px;line-height:14px;font-weight:700;color:var(--ink2)}
@@ -153,12 +153,12 @@ button:focus-visible{outline:3px solid var(--select);outline-offset:2px}
 #app.ls #menu .tile,#app #menu.col .tile{width:56px;height:58px;padding-bottom:3px}
 #app.ls #menu .tile i,#app #menu.col .tile i{height:26px;margin-bottom:3px}
 #app.ls #menu button.mdir,#menu.col button.mdir{flex-direction:row;width:56px;height:44px;padding:0 4px}
-#app.ls #menu .tile{height:47px;padding-bottom:2px}#app.ls #menu .tile i{height:19px;margin-bottom:2px}#app.ls #menu button.mdir{height:40px}  /* 橫放的右側那一條：方向鍵加五種材料剛好排得下（667×375 也是） */
+#app.ls #menu .tile{height:47px;padding-bottom:2px}#app.ls #menu .tile i{height:19px;margin-bottom:0}#app.ls #menu button.mdir{height:40px}  /* 橫放的右側那一條：方向鍵加五種材料剛好排得下（667×375 也是） */
 #menu.col.mats{width:68px}
 @keyframes mslideU{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 #menu button,#menu a.mfull{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:48px;height:42px;padding:0 2px;border:0;border-radius:12px;background:#fff;color:var(--ink);box-shadow:var(--key);font-size:12px;line-height:14px;font-weight:700;white-space:nowrap;text-decoration:none;transition:transform .06s,box-shadow .06s}
 #menu button:active,#menu a.mfull:active{transform:translateY(3px);box-shadow:var(--key-down)}
-#menu button svg{flex:none;width:19px;height:19px;stroke-width:2.2}
+#menu button svg,#menu a.mfull svg{flex:none;width:19px;height:19px;stroke-width:2.2}
 #menu button.pri{min-width:52px;background:var(--go);color:#fff;box-shadow:0 3px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
 #menu button.pri svg{stroke-width:2.6}
 #menu button.pri:active{box-shadow:0 1px 0 var(--go-edge),inset 0 1px 0 rgba(255,255,255,.25)}
@@ -166,10 +166,6 @@ button:focus-visible{outline:3px solid var(--select);outline-offset:2px}
 #menu button:disabled,#menu button[aria-disabled="true"]{opacity:.45}
 #menu button.global-tools{min-width:60px;background:var(--select-soft);color:var(--select)}
 #app.ls #menu button.global-tools,#menu.col button.global-tools{min-width:0}
-#menu a.mfull{gap:0;padding:0 4px;color:var(--ink);line-height:13px}
-#menu a.mfull small{font-size:12px;line-height:13px;font-weight:600;color:var(--ink2)}
-#app.ls #menu a.mfull small,#menu.col a.mfull small{line-height:12px}#app.ls #menu a.mfull small.mupd,#menu.col a.mfull small.mupd{letter-spacing:-.6px;white-space:nowrap}
-#app.ls #menu a.mfull,#menu.col a.mfull{overflow:hidden}
 @keyframes mslide{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
 svg.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #bar{position:absolute;z-index:34;left:8px;right:8px;bottom:calc(4px + env(safe-area-inset-bottom,0px));display:none;align-items:center;gap:8px;padding:9px 9px 11px 16px;border-radius:20px;background:var(--tray);box-shadow:var(--float),inset 0 1px 0 #fff;font-size:15px;line-height:20px;font-weight:700}
@@ -237,6 +233,7 @@ svg.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-
 #sheet .global-grid .btn.dan{color:#fff}
 #sheet .global-grid .btn svg{flex:none;width:20px;height:20px}
 #sheet .global-grid small{display:block;font-size:12px;line-height:16px;font-weight:600;color:var(--ink2)}
+#sheet .global-grid .app-ver{margin:6px 0 0;font-size:13px;line-height:18px;font-weight:600;text-align:center;color:var(--ink2)}
 #app.uN #sheet .global-grid .gg{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* 現場的東西：四張圖卡，一看就知道能加什麼 */
 #sheet .site-note{margin:0 2px;font-size:14px;line-height:20px;font-weight:600;color:var(--ink2)}
@@ -397,7 +394,7 @@ svg.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-
 @media (max-height:600px){#app:not(.ls) #sheet.kp.kt .sh{min-height:52px}#app:not(.ls) #sheet.kp.kt .sb{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}#app:not(.ls) #sheet.kp.kt .chips .btn{min-height:40px}#app:not(.ls) #sheet.kp.kt .keys .btn{min-height:42px}}
 .spec{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .spec>span{flex:none;font-size:14px;font-weight:700;color:var(--ink3)}
-.spec .btn{flex:1 1 0;min-height:38px;font-size:15px}
+.spec .btn{flex:1 1 0;min-height:44px;font-size:15px}
 .readout small{font-family:var(--ui);font-size:16px;font-weight:700;color:#4b5644}
 .chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -454,7 +451,7 @@ svg.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-
 #app.ls .tpl b{font-size:15px;line-height:20px}
 #app.ls .tpl em{font-size:13px;line-height:17px}
 #app.ls #sheet.kp .sb{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px 12px}
-#app.ls #sheet.kp .spec{grid-column:1/3;margin:0}#app.ls #sheet.kp .spec .btn{min-height:32px}
+#app.ls #sheet.kp .spec{grid-column:1/3;margin:0}#app.ls #sheet.kp .spec .btn{min-height:40px}
 #app.ls #sheet.kp .kside{grid-column:1/3;margin:0}#app.ls #sheet.kp .kside .btn{min-height:40px}
 #app.ls #sheet.kp.kt .sb{grid-template-rows:auto auto minmax(0,1fr)}
 #app.ls #sheet.kp .readout{grid-column:1/3;min-height:50px;font-size:36px;line-height:46px}
@@ -814,10 +811,10 @@ a.btn.pl-dl{text-decoration:none;color:var(--ink)}
 #app.ls #sheet.kspec .sb{grid-template-rows:auto auto minmax(0,1fr)}
 @media(max-height:370px){
   #app.ls #sheet.kspec .sh{min-height:44px;padding-top:0;padding-bottom:0}
-  #app.ls #sheet.kspec .sb{gap:6px 12px;padding-top:0;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
-  #app.ls #sheet.kspec .readout{min-height:44px;line-height:38px}
-  #app.ls #sheet.kspec .readout .cut{line-height:16px}
-  #app.ls #sheet.kspec .keys{gap:6px 10px}
+  #app.ls #sheet.kspec .sb{gap:5px 12px;padding-top:0;padding-bottom:calc(5px + env(safe-area-inset-bottom,0px))}
+  #app.ls #sheet.kspec .readout{min-height:40px;line-height:34px}
+  #app.ls #sheet.kspec .readout .cut{font-size:13px;line-height:15px}
+  #app.ls #sheet.kspec .keys{gap:5px 10px}
 }
 
 /* 復原圖示不能跟著橫向按鍵的寬度放大，否則會把提示列擠出畫面。 */

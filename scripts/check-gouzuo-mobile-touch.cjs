@@ -218,6 +218,14 @@ const scenarios = {
   async 'material-menu'(phone, ok) {
     await phone.fresh({ 'gz-sec': section([stud(1, 0, 1670), { ...board(2, 0, 1653, 140) }], 3) });
     const state = () => phone.eval(read.section), selectStud = async () => { const s = item(await state(), 1); await phone.tapAt(s.left + 6, s.top + 8, 800); };
+    await phone.tap('#ball', undefined, 350); await phone.tap('#menu button', '放材料', 600);
+    const tiles = await phone.eval(() => [...document.querySelectorAll('#menu .tile')].map(t => { const a = t.getBoundingClientRect(), s = t.querySelector('svg').getBoundingClientRect(),
+      m = t.parentNode.getBoundingClientRect(); return [t.innerText.split('\n')[0], s.top - a.top, a.top - m.top, m.bottom - a.bottom]; }));
+    ok('材料小圖整個在按鍵裡，按鍵也沒有被工具列切到', tiles.length === 5 && tiles.every(t => t[1] >= 1 && t[2] >= 0 && t[3] >= 0), tiles);
+    const row = () => phone.eval(() => [...document.querySelectorAll('#menu button')].map(b => b.offsetLeft + ',' + b.offsetWidth).join(' '));
+    const upright = await row(); await phone.tap('#menu .mdir', undefined, 300);
+    ok('方向換成橫的，後面的材料不會移位', await row() === upright, [upright, await row()]); await phone.tap('#menu .mdir', undefined, 300);
+    await phone.tap('#ball', undefined, 500);
     await phone.tap('#vMat', undefined, 700);
     let s = await state(); ok('沒選東西時工具箱是收起的', !s.menuOpen, s.menu);
     await selectStud(); s = await state();
@@ -334,17 +342,17 @@ const scenarios = {
     ok('整塊都看得到時微調：長度有變，視角不動', s.last.w < length && s.view[0] === view[0] && s.view[1] === view[1], [view, s.view, length, s.last.w]);
     await phone.tap('#vUndo', undefined, 500); await phone.tap('#vUndo'); s = await state();
     ok('復原兩次：回到 2440', s.last.w === 2440, s.last.w);
-    if (phone.width < phone.height) return;
     await phone.eval(() => document.querySelector('#klist [data-k]:last-child')?.click()); await pause(500);
     if (!await phone.has('#menu button', '裁長度')) await phone.tap('#ball');
     await phone.tap('#menu button', '裁長度', 700);
     /* 手機橫放又有網址列時，高度只剩 320～340 */
-    for (const height of [390, 340, 320]) {
+    for (const height of phone.width < phone.height ? [phone.height] : [430, 390, 372, 370, 340, 320]) {
       await phone.send('Emulation.setDeviceMetricsOverride', { width: phone.width, height, deviceScaleFactor: 1, mobile: true }); await pause(700);
       const pad = await phone.eval(() => { const b = q => { const r = q.getBoundingClientRect(); return [r.top, r.bottom, r.height]; }, sheet = document.getElementById('sheet');
-        return { window: b(sheet.querySelector('.readout')), keys: [...sheet.querySelectorAll('.keys .btn,.chips .btn')].map(b), spec: [...sheet.querySelectorAll('.spec .btn')].map(b) }; });
-      ok(`橫放高 ${height}：裁板的數字窗沒有被上下的鍵蓋住，數字鍵都在畫面裡而且夠大`, pad.keys.length === 14 && pad.keys.every(k => k[0] >= pad.window[1] && k[1] <= height && k[2] >= 40) &&
-        pad.spec.every(k => k[1] <= pad.window[0]), pad);
+        return { window: b(sheet.querySelector('.readout')), keys: [...sheet.querySelectorAll('.keys .btn,.chips .btn')].map(b), spec: [...sheet.querySelectorAll('.spec .btn')].map(b), head: b(sheet.querySelector('.sh')),
+          cut: b(sheet.querySelector('.readout .cut')) }; });
+      ok(`${phone.width}x${height}：裁板的數字窗沒有被上下的鍵蓋住，數字鍵和「整片」鍵都在畫面裡、至少 40 高`, pad.keys.length === 14 && pad.keys.every(k => k[0] >= pad.window[1] && k[1] <= height && k[2] >= 40) &&
+        pad.spec.length === 2 && pad.spec.every(k => k[0] >= pad.head[1] - 1 && k[1] <= pad.window[0] && k[2] >= 40) && pad.cut[0] >= pad.window[0] && pad.cut[1] <= pad.window[1], pad);
     }
   },
 

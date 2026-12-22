@@ -116,7 +116,7 @@ function fixture(selected, landscape = false, planSelection) {
   const rc = { id: 3, k: 'rc', rc: true, w: 400, h: 500, x: 3200, y: 2300, fixed: false };
   const line = { id: 4, pts: [[20, 20], [1000, 20]] };
   const state = { board, stud, rc, line };
-  const context = vm.createContext({ ...elements, document: doc, APP_VERSION: '2.3.1',
+  const context = vm.createContext({ ...elements, document: doc, APP_VERSION: '2.3.1', APP_UPDATED_AT: '2026-08-09T10:11:12+08:00',
     items: selected === 'rc-only' ? [rc] : [board, stud, rc], lines: selected === 'rc-only' ? [] : [line],
     sel: selected === 'rc-only' ? rc.id : state[selected] && selected !== 'line' ? state[selected].id : null,
     selL: selected === 'line' ? line.id : null, mode: null, nextId: 5,
@@ -158,7 +158,7 @@ function fixture(selected, landscape = false, planSelection) {
     'syncMenuClear', 'withMenuClear', 'openMoreActions', 'menuScroll', 'layoutMenuColumns', 'dismissMenu', 'toggleMenu', 'openPlanMenu',
     'slLinked', 'scGet', 'scSelected', 'scName', 'scEligible', 'pMeasurePending', 'mtCanSave', 'mtSourceEntry', 'mtSaveDialog', 'mtUpdateCurrent',
     'mtTemplateCards', 'mtApplyBuiltin', 'pMenuContent'];
-  const declarations = ['isBoard', 'boardLen', 'specOf', 'edgeOf', 'SPECS', 'matOf', 'label', 'menuOpen', 'boardMat', 'panelThumb', 'snapshot', 'pushUndo', 'setBall', 'PAGE_ITEM'];
+  const declarations = ['isBoard', 'boardLen', 'specOf', 'edgeOf', 'SPECS', 'matOf', 'label', 'menuOpen', 'boardMat', 'panelThumb', 'snapshot', 'pushUndo', 'setBall', 'PAGE_ITEM', 'verLine'];
   const api = vm.runInContext(declarations.map(constant).join('\n') + '\n' + functions.map(shipped).join('\n') + `
     function syncViews() { syncMenuClear(); }
     function proom(id) { return plan.rooms.find(room => room.id === id); }
@@ -197,6 +197,8 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
       assert(f.sheet.querySelectorAll('button').some(node => node.textContent === label), label);
     }
     assert.equal(f.sheet.querySelector('a.mfull').attrs.href, '../?classic=1');
+    assert.equal(f.sheet.querySelector('a.mfull').textContent, '完整版', '手機版的版號不能寫在「完整版」上');
+    assert.equal(f.sheet.querySelector('.app-ver').textContent, '手機版 v2.3.1，08/09 更新');
     assert.equal(f.api.state(), before, 'opening a menu must not alter selection, geometry or history');
     assert.deepEqual(f.writes, [], 'opening the tool list must not write storage');
     f.api.closeSheet();

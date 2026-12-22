@@ -348,13 +348,13 @@ add('tpl', '存成範本', mtSaveDialog, '', !mtCanSave());
 const groups = [
   ['放進圖裡', [['plus', '放材料', openMaterials, 'go'], ['line', '畫完成面線', startLine], …]],
   ['房間、圖面', [['room', '房間尺寸', openRoom], ['plan', '平面圖', () => switchPage('plan')], ['elev', '立面圖', elOpen], …]],
-  ['範本、用料', [['tpl', '範本', openTemplates], …, ['text', '冷氣包樑', awOpen]]],
+  ['範本、用料', [['tpl', '範本', openTemplates], …, ['bill', '用料', sdOpenBill], ['acw', '冷氣包樑', awOpen]]],
   ['畫面', [['wallH', '看牆面', …], ['fit', '看全部', …], [LS() ? 'phoneL' : 'phoneP', '畫面方向', openOrient]]]
 ];
 ```
 
 加入口時要一起做：
-- 圖示加到 `IC`：24 × 24 的 SVG path，線條風格。
+- 圖示加到 `IC`：24 × 24 的 SVG path，線條風格。會擺在一起的工具不要共用圖示。
 - 測試裡的替身函式（stub）也要補，否則 `tests/test-gouzuo-mobile-global-tools.cjs`、`tests/test-gouzuo-mobile-templates-ui.cjs` 會報「xxx is not defined」。
 - 觸控檢查 `toolbox-labels` 會檢查每一格的字都看得完整。
 
@@ -767,6 +767,9 @@ node scripts/build-gouzuo-mobile.mjs --check
 | 改成多行讓 32 項測試失敗「Unexpected end of input」 | 測試逐行讀那幾行 | 保持單行 | 2.16.0 |
 | 加了新鍵的 class 沒有效果 | `.el-top .btn` 比 `.el-pg` 優先 | 寫成 `.el-top .btn.el-pg` | 2.16.1 |
 | 橫放時鍵盤的預設鍵蓋住數字窗 | 第 6 個預設鍵讓左欄太高 | 橫放時預設鍵改兩欄（`kdir`） | 2.16.2 |
+| 裁板的數字窗在很矮的橫放被數字鍵蓋住 | 多一排「整片」，橫放的格線卻只寫兩列 | `kspec` 寫成三列，高 370 以下再收緊間距 | 2.16.6 |
+| 材料小圖凸出按鍵上緣 | 小圖加兩行字比按鍵高，又被 `#menu button svg` 撐成 19px | 直放按鍵 48 高；`matMini` 的尺寸寫在 `style`，比 `.tile i` 矮至少 2px | 2.16.7 |
+| 「完整版」那顆鍵寫著手機版的版號 | 版號和更新日期借放在那一格 | 改由 `verLine()` 寫在「全部工具」和平面圖「更多」的最下面 | 2.16.7 |
 | 使用者以為立柱要一支一支拖 | 示範時先拖了一條，沒講清楚有等距排 | 說明時先講最省事的做法；計算交給 App | 2.16.x |
 
 ---
