@@ -9,7 +9,7 @@ const { section, shipped, constant } = require('./gouzuo-mobile-source.cjs');
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const history = section('const snapshot = ', '/* ---------- 畫面');
-const commands = ['slState', 'keypad', 'cutBoard', 'cutNote', 'editField', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
+const commands = ['slState', 'kpCalc', 'keypad', 'cutBoard', 'cutNote', 'editField', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
   .map(shipped).join('\n');
 const run = (c, code) => vm.runInContext(code, c);
 const plain = value => JSON.parse(JSON.stringify(value));

@@ -190,6 +190,9 @@ const repDir = it => env.room && it.y + it.h === H && it.x !== 0 && it.x + it.w 
 function repeatGhosts() { const it = items.find(i => i.id === sel); if (!it || !mode) return []; const g = [], d = repDir(it);
   if (!(mode.sp >= (d === 'u' ? it.h : it.w))) return [];
   const q = (x, y) => { if (!sectionPlacementError(x, y, it.w, it.h)) g.push({ k: it.k, stud: it.stud, x, y, w: it.w, h: it.h }); };
+  /* 平分：只排在那一段裡，盡頭那支也算；已經有東西的位置跳過。每一支各自四捨五入，誤差不累積 */
+  if (mode.parts) { for (let k = 1; k <= mode.parts; k++) { const s = Math.round(mode.span * k / mode.parts);
+    q(d === 'u' ? it.x : it.x + (d === 'r' ? s : -s), d === 'u' ? it.y + s : it.y); } return g; }
   if (d === 'u') for (let y = it.y + mode.sp; y + it.h <= H; y += mode.sp) q(it.x, y);
   else if (d === 'r') for (let x = it.x + mode.sp; x + it.w <= env.RW; x += mode.sp) q(x, it.y);
   else for (let x = it.x - mode.sp; x >= 0; x -= mode.sp) q(x, it.y);
@@ -206,26 +209,47 @@ function startRepeat(it) {
     return place(m, x, y, copy({ spec, edge, [horizontal ? 'w' : 'h']: length }),
       `接在${side}放好了` + (length < limit ? `，裁成 ${fmt(length)}。` : '。')); }
   /* 只沿用接續放置的間距；換材料、換圖或取消試選都不會帶入新設定。 */
-  mode = { t: 'repeat', sp: startRepeat.last?.item === it ? startRepeat.last.sp : 400 };
+  mode = { t: 'repeat', sp: 400, ...(startRepeat.last?.item === it ? startRepeat.last.gap : {}) };
+  if (mode.parts && !repeatGhosts().length) mode = { t: 'repeat', sp: 400 };
+  const SP = [300, 360, 400, 450, 600], one1 = v => Math.round(v * 10) / 10;
   const dn = { u: '往上', r: '往右', l: '往左' }[repDir(it)], end = repDir(it) === 'u' ? '放到頂' : '放到底';
   const draw = () => { const n = repeatGhosts().length, issue = n && sectionCapacityError(n);
-    openSheet('再放一支角材', `<span class="lab">${dn}，每一支間隔多少</span><div class="chips">${[300, 360, 400, 450, 600].map(v =>
-      `<button class="btn" type="button" data-sp="${v}" aria-pressed="${v === mode.sp}">${v}</button>`).join('')}</div>
+    openSheet('再放一支角材', `<span class="lab">${dn}，每一支間隔多少</span><div class="chips">${SP.map(v =>
+      `<button class="btn" type="button" data-sp="${v}" aria-pressed="${v === mode.sp && !mode.parts}">${v}</button>`).join('')}</div>
+      <button class="btn wide" type="button" data-own aria-pressed="${!!mode.parts || !SP.includes(mode.sp)}">${mode.parts ? `${fmt(mode.span)} 平分 ${mode.parts} 格，每格 ${
+      one1(mode.sp)}` : SP.includes(mode.sp) ? '自己打間隔，或平分（916 ÷ 3）' : `間隔 ${fmt(mode.sp)}`}</button>
       ${issue ? `<p class="sd-error" role="status">${issue}</p>` : ''}
       <div class="row2"><button class="btn" type="button" data-one${n && !sectionCapacityError() ? '' :
-        ' disabled'}>只放 1 支</button><button class="btn pri" type="button" data-all${n && !issue ? '' : ' disabled'}>${end}，再放 ${
+        ' disabled'}>只放 1 支</button><button class="btn pri" type="button" data-all${n && !issue ? '' : ' disabled'}>${mode.parts ? '平分' : end}，再放 ${
         n} 支</button></div>`, () => { mode = null; render(); });
     sheet.onclick = e => { if (!mode || !items.includes(it)) return;  /* 復原過了：這個抽屜已經不算數 */
-      const s = e.target.closest('[data-sp]'); if (s) { mode.sp = +s.dataset.sp; draw(); render(); return; }
+      const s = e.target.closest('[data-sp]'); if (s) { mode = { t: 'repeat', sp: +s.dataset.sp }; draw(); render(); return; }
+      if (e.target.closest('[data-own]')) return own();
       const one = e.target.closest('[data-one]'), all = e.target.closest('[data-all]'); if (!one && !all) return;
       const g = repeatGhosts(), use = one ? g.slice(0, 1) : g;
       if (!use.length || sectionCapacityError(use.length)) return draw();
       pushUndo(); let last = it; for (const q of use) {
         last = mk(matOf(it.k), q.x, q.y, copy({ fixed: it.fixed })); items.push(last); }
-      const sp = mode.sp; mode = null; closeSheet(true);
-      if (one) { startRepeat.last = { item: last, sp }; sel = last.id; zoomTo(last, true); } else { sel = null; fitItems(true); }
-      toast(`放好了 ${use.length} 支，間隔 ${sp}。`, true); }; };
-  draw(); repDir(it) === 'u' ? fitWork(true, sheetInset(290)) : fitAll(true, sheetInset(290));
+      const { sp, span, parts } = mode; mode = null; closeSheet(true);
+      /* 平分時先放一支：剩下那段接著平分 */
+      const far = Math.abs(last.x - it.x) + Math.abs(last.y - it.y), left = parts && parts - Math.round(far / sp);
+      if (one) { startRepeat.last = { item: last, gap: left ? { sp: (span - far) / left, span: span - far, parts: left } : { sp: parts ? 400 : sp } }; sel = last.id; zoomTo(last, true); } else { sel = null; fitItems(true); }
+      toast(`放好了 ${use.length} 支，${parts ? `${fmt(span)} 平分 ${parts} 格，每格 ${one1(sp)}` : `間隔 ${fmt(sp)}`}。`, true); }; };
+  const look = () => { const b = (sheet.offsetHeight || 340) + 14; repDir(it) === 'u' ? fitWork(true, sheetInset(b)) : fitAll(true, sheetInset(b)); };
+  /* 自己打間隔。打的時候畫布上的虛線跟著變；取消就回到原來的間隔 */
+  const own = () => { const old = mode, up = repDir(it) === 'u', size = up ? it.h : it.w, mid = o => up ? o.y + o.h / 2 : o.x + o.w / 2, c = mid(it);
+    const way = repDir(it) === 'l' ? -1 : 1, room = way < 0 ? c : (up ? H : env.RW) - c;  /* 從這支的中心到天花（牆） */
+    const next = Math.min(...items.filter(o => o !== it && o.stud && (up ? o.x < it.x + it.w && o.x + o.w > it.x : o.y < it.y + it.h && o.y + o.h > it.y))
+      .map(o => (mid(o) - c) * way).filter(d => d >= size));
+    const set = (v, q) => { mode = q && q.parts >= 2 ? { t: 'repeat', sp: v, span: q.span, parts: q.parts } : { t: 'repeat', sp: v }; };
+    const ext = { cls: 'kgap', div: true, blank: true, divBase: () => next < Infinity ? next : room - size / 2, live: (v, q) => { if (v || q) set(v, q); else mode = old; render(); },
+      note: v => v < size ? null : [`${dn}，再放 ${repeatGhosts().length} 支`, 0],
+      check: (v, p, q) => { set(v, q); return v < size ? `${q ? '每格只有' : '間隔'} ${one1(v)}，角材就要 ${size}。` : q && q.span > room ?
+        `這邊只到 ${fmt(Math.floor(room))}，放不下 ${fmt(q.span)}。` : repeatGhosts().length ? '' : q ? '那些位置都放不下。' : '排不下，把間隔改小。'; } };
+    keypad('間隔多少？平分按 ÷', '', [305, 366, 406, 458, 610], (v, q) => { if (!items.includes(it)) return; set(v, q); draw(); render(); look(); },
+      () => { if (!items.includes(it)) return; mode = old; draw(); render(); look(); }, ext);
+    if (old.parts) ext.set(`${old.span}÷${old.parts}`); look(); };
+  draw(); look();
 }
 function rotate(it) { if (!items.includes(it)) return;
   if (it.w > H || env.room && it.h > env.RW) return toast(`轉向後需要寬 ${fmt(it.h)}、高 ${fmt(it.w)} mm；房間只有寬 ${fmt(env.RW)}、高 ${fmt(H)} mm，沒有轉。`);
@@ -235,61 +259,90 @@ function rotate(it) { if (!items.includes(it)) return;
   zoomTo(it, true); toast('轉好了。', true); }
 
 /* ---------- 數字鍵盤 ---------- */
+/* 算式「2440−17×2」：先乘除、後加減。open＝最後是運算鍵，後面還沒打數字（先不算它）；ops＝有沒有用到運算鍵 */
+function kpCalc(v) {
+  const T = v.split(/([+−×÷])/), open = T.length > 1 && T[T.length - 1] === '' ? T[T.length - 2] : '', ops = T.length > 1;
+  if (open) T.splice(-2);
+  let sum = 0, sign = 1, cur = +T[0] || 0;
+  for (let i = 1; i < T.length; i += 2) { const n = +T[i + 1];
+    if (T[i] === '×') cur *= n; else if (T[i] === '÷') cur /= n;
+    else { sum += sign * cur; sign = T[i] === '−' ? -1 : 1; cur = n; } }
+  return { n: sum + sign * cur, open, ops };
+}
 function keypad(title, init, presets, onOK, onCancel, ext) {
-  let v = String(init === '' || init == null ? '' : Math.round(init)), fresh = true;  /* 第一下按數字＝重打，不是接在舊數字後面 */
+  let v = String(init === '' || init == null ? '' : Math.round(init)), fresh = true;  /* 第一下按數字＝重打；第一下按 + − × ÷＝接著現在的數字算 */
   /* ext.blank：空的按確定＝取消。ext.check(v, 點的是不是預設鍵, 平分)：不行就回傳原因，寫在數字窗裡、抽屜不關。
-     ext.div：多一個「÷」鍵，打 916 ÷ 3＝916 平分 3 格；確定時 onOK(916 / 3, { span: 916, parts: 3 })。
-     ext.divBase()：還沒打數字就按 ÷ 時先填的長度 */
-  let bad = '', pre = false; const dv = !!(ext && ext.div);
-  const split = () => { const k = v.indexOf('÷'); return k < 0 ? null : { span: +v.slice(0, k) || 0, parts: v.slice(k + 1) === '' ? 0 : +v.slice(k + 1) }; };
+     ext.div：「÷」改成平分，打 916 ÷ 3＝916 平分 3 格；確定時 onOK(916 / 3, { span: 916, parts: 3 })。前面打的算式先算完再平分。
+     ext.divBase()：還沒打數字就按運算鍵時先填的長度。ext.live(v, 平分)：每次數字變了就呼叫，給畫布預覽用。
+     其他地方都交出整數 mm */
+  let bad = '', pre = false; const dv = !!(ext && ext.div), max = ext && ext.maxDigits || 5, mm = n => Math.round(n + 1e-9);
+  const split = () => { const k = dv ? v.indexOf('÷') : -1; return k < 0 ? null : { span: +v.slice(0, k) || 0, parts: v.slice(k + 1) === '' ? 0 : +v.slice(k + 1) }; };
   const d1 = x => { x = Math.round(x * 10) / 10; const f = Math.floor(x), d = Math.round((x - f) * 10); return d ? `${fmt(f)}.${d}` : fmt(x); };
-  const draw = () => { const q = split(), note = bad ? [bad, 1] : q ? q.parts >= 2 && q.span ? [`每格 ${d1(q.span / q.parts)}`, 0] : null :
-      ext && ext.note ? ext.note(+v || 0) : null;
-    sheet.querySelector('.readout').innerHTML = `${note ? `<span class="cut${note[1] ? ' over' : ''}">${note[0]}</span>` : ''}${q ?
-      `${fmt(q.span)}<small>÷</small>${v.endsWith('÷') ? '<span style="opacity:.6">幾格</span>' : q.parts}` : v === '' ?
-      '<span style="opacity:.6">0</span>' : fmt(+v)}${q && v.endsWith('÷') ? '' : '<small>' + (q ? '格' : 'mm') + '</small>'}`; };
+  const calcErr = c => !Number.isFinite(c.n) ? '不能除以 0。' : c.n < 0 ? '算出來比 0 小。' : mm(c.n) >= 10 ** max ? '算出來太大了。' : '';
+  const draw = () => { const q = split(), c = kpCalc(v), err = !q && c.ops ? calcErr(c) : '', n = err ? 0 : mm(c.n);
+    if (ext && ext.live) ext.live(q ? q.parts >= 2 ? q.span / q.parts : 0 : n, q);
+    const note = bad ? [bad, 1] : q ? q.parts >= 2 && q.span ? [`每格 ${d1(q.span / q.parts)}`, 0] : null : err ? [err, 1] :
+      ext && ext.note ? ext.note(n) : null, ro = sheet.querySelector('.readout'), calc = !q && c.ops;
+    ro.classList[calc ? 'add' : 'remove']('calc');
+    ro.innerHTML = `${note ? `<span class="cut${note[1] ? ' over' : ''}">${note[0]}</span>` : ''}${q ?
+      `${fmt(q.span)}<small>÷</small>${v.endsWith('÷') ? '<span style="opacity:.6">幾格</span>' : q.parts}` : calc ?
+      `<span class="sum"><span class="ex"><span>${v.replace(/\d+/g, x => fmt(+x)).replace(/[+−×÷]/g, ' $& ')}${
+      !c.open && !err ? ` ＝${n === c.n ? '' : ' ' + d1(c.n)}` : ''}</span></span><b>${err ? '—' : fmt(n)}</b>` : v === '' ?
+      '<span style="opacity:.6">0</span>' : fmt(+v)}${q && v.endsWith('÷') ? '' : '<small>' + (q ? '格' : 'mm') + '</small>'}${calc ? '</span>' : ''}`; };
   const chip = p => { const [val, txt] = Array.isArray(p) ? p : [p, fmt(p)]; return `<button class="btn" type="button" data-p="${val}">${
     txt}</button>`; }, two = presets.some(Array.isArray);
-  openSheet(title, `${ext && ext.top ? ext.top : ''}<div class="readout"></div><div class="chips${two ? ' two' : ''}${dv ? ' six' : ''}">${presets.map(
-    chip).join('')}${dv ? '<button class="btn kp-dv" type="button" data-dv aria-label="平分：打長度，按這個，再打分幾格">÷</button>' : ''}</div>
-    <div class="keys">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map(n => `<button class="btn" type="button" data-n="${n}">${n}</button>`).join(
-      '')}<button class="btn" type="button" data-bk aria-label="刪一位">${ic(
-      'back')}</button><button class="btn" type="button" data-n="0">0</button><button class="btn pri" type="button" data-ok>確定</button></div>`, onCancel);
+  const op = (x, name) => `<button class="btn op" type="button" data-op="${x}"${x === '÷' ? ' data-dv' : ''} aria-label="${name}">${x}</button>`;
+  const num = n => `<button class="btn" type="button" data-n="${n}">${n}</button>`;
+  openSheet(title, `${ext && ext.top ? ext.top : ''}<div class="readout"></div><div class="chips${two ? ' two' : ''}">${presets.map(
+    chip).join('')}</div>
+    <div class="keys">${op('÷', dv ? '平分：打長度，按這個，再打分幾格' : '除')}${[7, 8, 9].map(num).join('')}${op('×', '乘')}${[4, 5, 6].map(num).join('')}${
+      op('−', '減')}${[1, 2, 3].map(num).join('')}${op('+', '加')}<button class="btn" type="button" data-bk aria-label="刪一位">${ic(
+      'back')}</button>${num(0)}<button class="btn pri" type="button" data-ok>確定</button></div>`, onCancel);
   sheet.classList.add('kp'); if (ext && ext.cls) sheet.classList.add(...ext.cls.split(' ')); draw();
   /* 打數字的時候上面的吐司收起來，不蓋住正在改的東西（被抬上來的東西放在 y≥72）。
      只有直拿、吐司帶「復原」、而且吐司和抽屜之間還留得下一條（≥64px，平面圖會把改的那面牆抬到吐司下面）時才留著，讓「復原」照樣能按 */
   if (toastEl.style.display === 'flex' && (lsOn || !toastEl.querySelector('[data-undo]') || app.clientHeight - sheet.offsetHeight - (
     toastEl.offsetTop + toastEl.offsetHeight) < 64)) toastOff();
-  /* 實體鍵盤：數字、Backspace、Enter＝確定、Escape＝取消（焦點在抽屜裡的某個鍵上時，Enter、空白鍵照常按那個鍵） */
+  /* 實體鍵盤：數字、+ - * /、Backspace、Enter＝確定、Escape＝取消（焦點在抽屜裡的某個鍵上時，Enter、空白鍵照常按那個鍵） */
   kpKey = e => { if (e.isComposing || e.keyCode === 229 || /^(INPUT|TEXTAREA)$/.test(e.target.tagName || '')) return false;
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     const k = e.key, q = s => { const b = sheet.querySelector(s); if (b) b.click(); return true; };
     if (/^\d$/.test(k)) { e.preventDefault(); return q(`[data-n="${k}"]`); }
-    if (dv && k === '/') { e.preventDefault(); return q('[data-dv]'); }
+    const o = { '+': '+', '-': '−', '*': '×', x: '×', '/': '÷' }[k]; if (o) { e.preventDefault(); return q(`[data-op="${o}"]`); }
     if (k === 'Backspace') { e.preventDefault(); return q('[data-bk]'); }
     if (k === 'Enter') { const a = document.activeElement; if (a && a.tagName === 'BUTTON' && sheet.contains(a)) return false;
       e.preventDefault(); return q('[data-ok]'); }
     if (k === 'Escape') { e.preventDefault(); closeSheet(); return true; }
     return false; };
   if (ext) { ext.set = (nv, keep) => { if (nv != null) { v = String(nv); fresh = true; } if (keep) sheet.querySelector(
-    '.chips').innerHTML = keep.map(chip).join('') + (dv ? sheet.querySelector('.chips').lastElementChild.outerHTML : ''); draw(); }; ext.redraw = () => { bad = ''; draw(); }; }
-  sheet.onclick = e => { const n = e.target.closest('[data-n]'), p = e.target.closest('[data-p]'), dk = dv && e.target.closest('[data-dv]');
+    '.chips').innerHTML = keep.map(chip).join(''); draw(); }; ext.redraw = () => { bad = ''; draw(); }; }
+  /* 運算鍵：連按兩個以後面那個為準。平分的「÷」先把前面算完；算式太長也先算完，數字窗才放得下 */
+  const press = x => { fresh = pre = false;
+    if (split()) { if (x === '÷') v = v.slice(0, v.indexOf('÷') + 1); else bad = '平分後面不能再算。先把長度算好，再按 ÷。'; return; }
+    if (v === '' && ext && ext.divBase) { const b = ext.divBase(); if (b) v = String(Math.round(b)); }
+    if (dv && x === '÷' && !(+v > 0) && !kpCalc(v).ops) { bad = '先打要平分的長度，再按 ÷。'; return; }
+    if (v === '') { bad = `先打數字，再按 ${x}。`; return; }
+    if (kpCalc(v).open) v = v.slice(0, -1);
+    if (dv && x === '÷' || v.length > 24) { const c = kpCalc(v), err = calcErr(c); if (err) { bad = err; return; }
+      if (dv && x === '÷' && !mm(c.n)) { bad = '先打要平分的長度，再按 ÷。'; return; } v = String(mm(c.n)); }
+    v += x; };
+  sheet.onclick = e => { const n = e.target.closest('[data-n]'), p = e.target.closest('[data-p]'), o = e.target.closest('[data-op]');
     if (ext && ext.click && ext.click(e)) return;
-    if (n || p || dk || e.target.closest('[data-bk]')) bad = '';
-    if (n) { if (fresh) v = ''; fresh = false; pre = false; const k = v.indexOf('÷');
-      if (k < 0) { if (v.length < (ext && ext.maxDigits || 5)) v = String(+(v + n.dataset.n)); }
-      else if (v.length - k - 1 < 2) v = v.slice(0, k + 1) + String(+(v.slice(k + 1) + n.dataset.n));  /* 格數最多兩位 */
-      draw(); } else if (p) { v = p.dataset.p; fresh = true; pre = true; draw(); }
-    else if (dk) { if (v.includes('÷')) v = v.slice(0, v.indexOf('÷'));
-      if (v === '' && ext.divBase) { const b = ext.divBase(); if (b) v = String(Math.round(b)); }
-      if (!(+v > 0)) bad = '先打要平分的長度，再按 ÷。'; else v += '÷'; fresh = false; pre = false; draw(); }
+    if (n || p || o || e.target.closest('[data-bk]')) bad = '';
+    if (n) { if (fresh) v = ''; fresh = false; pre = false;
+      const k = Math.max(...['+', '−', '×', '÷'].map(x => v.lastIndexOf(x))) + 1, last = v.slice(k);  /* 正在打的這個數字；平分的格數最多兩位 */
+      if (last.length < (split() ? 2 : max)) v = v.slice(0, k) + String(+(last + n.dataset.n));
+      draw(); } else if (p) { if (!split() && kpCalc(v).open) { v += p.dataset.p; pre = false; } else { v = p.dataset.p; fresh = true; pre = true; } draw(); }
+    else if (o) { press(o.dataset.op); draw(); }
     else if (e.target.closest('[data-bk]')) { fresh = false; pre = false; v = v.slice(0, -1); draw(); }
     else if (e.target.closest('[data-ok]')) {
       if (ext && ext.blank && v === '') return closeSheet();
       const q = split(), shake = why => { bad = why; draw(); const ro = sheet.querySelector('.readout'); ro.classList.remove('kp-shake');
         void ro.offsetWidth; ro.classList.add('kp-shake'); };
       if (q && !(q.parts >= 2)) return shake(q.parts ? '最少分 2 格。' : '÷ 後面打要分幾格。');
-      const val = q ? q.span / q.parts : +v || 0, why = ext && ext.check ? ext.check(val, pre, q) : null;
+      const c = kpCalc(v); if (!q && c.open) return shake(`${c.open} 後面還沒打數字。`);
+      const err = !q && c.ops && calcErr(c); if (err) return shake(err);
+      const val = q ? q.span / q.parts : mm(c.n), why = ext && ext.check ? ext.check(val, pre, q) : null;
       if (why) return shake(why);
       closeSheet(true); onOK(val, q); } };
 }

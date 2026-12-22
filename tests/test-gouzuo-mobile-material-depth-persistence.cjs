@@ -74,7 +74,7 @@ function drawerFixture() {
   });
   f.run(`let sheetClose=null,sheetOpener=null,kpKey=null,orientTmp=null,lsOn=false,view={s:1,ox:0,oy:3000};
     const W=()=>390,go=v=>{view={...v};};
-    ${['openSheet', 'closeSheet', 'keypad', 'sdContext', 'sdOpenItem', 'sdSectionDepth'].map(shipped).join('\n')}`);
+    ${['openSheet', 'closeSheet', 'kpCalc', 'keypad', 'sdContext', 'sdOpenItem', 'sdSectionDepth'].map(shipped).join('\n')}`);
   f.click = (selector, dataset = {}) => {
     const handler = f.ctx.sheet.onclick; if (!handler) return false;
     handler({ target: { closest: target => target === selector ? { dataset } : null } }); return true;

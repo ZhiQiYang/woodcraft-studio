@@ -351,9 +351,38 @@ const scenarios = {
       const pad = await phone.eval(() => { const b = q => { const r = q.getBoundingClientRect(); return [r.top, r.bottom, r.height]; }, sheet = document.getElementById('sheet');
         return { window: b(sheet.querySelector('.readout')), keys: [...sheet.querySelectorAll('.keys .btn,.chips .btn')].map(b), spec: [...sheet.querySelectorAll('.spec .btn')].map(b), head: b(sheet.querySelector('.sh')),
           cut: b(sheet.querySelector('.readout .cut')) }; });
-      ok(`${phone.width}x${height}：裁板的數字窗沒有被上下的鍵蓋住，數字鍵和「整片」鍵都在畫面裡、至少 40 高`, pad.keys.length === 14 && pad.keys.every(k => k[0] >= pad.window[1] && k[1] <= height && k[2] >= 40) &&
+      ok(`${phone.width}x${height}：裁板的數字窗沒有被上下的鍵蓋住，數字鍵和「整片」鍵都在畫面裡、至少 40 高`, pad.keys.length === 18 && pad.keys.every(k => k[0] >= pad.window[1] && k[1] <= height && k[2] >= 40) &&
         pad.spec.length === 2 && pad.spec.every(k => k[0] >= pad.head[1] - 1 && k[1] <= pad.window[0] && k[2] >= 40) && pad.cut[0] >= pad.window[0] && pad.cut[1] <= pad.window[1], pad);
     }
+  },
+
+  /* 數字鍵盤打算式：裁板 2440 − 17 − 17；剖面「再放一支」自己打間隔、平分 */
+  async 'keypad-calc'(phone, ok) {
+    await phone.fresh({ 'gz-sec': section([stud(1, 0, 0), { id: 2, k: 'core', stud: false, w: 17, h: 2440, x: 27, y: 0, fixed: false }], 3) });
+    const where = `${phone.width}x${phone.height}`, key = async s => { for (const x of s) await phone.tap(/\d/.test(x) ? `#sheet [data-n="${x}"]` : `#sheet [data-op="${x}"]`, undefined, 90); await pause(250); };
+    const pad = () => phone.eval(() => { const b = q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }, sheet = document.getElementById('sheet'), ro = sheet.querySelector('.readout');
+      return { open: sheet.style.display !== 'none' && !!sheet.offsetParent, text: sheet.innerText, note: ro ? ro.innerText.replace(/\s+/g, ' ') : '', ro: ro && b(ro), keys: [...sheet.querySelectorAll('.keys .btn,.chips .btn')].map(b),
+        answer: ro && ro.querySelector('.sum b') && b(ro.querySelector('.sum b')), W: innerWidth, H: innerHeight }; });
+    const act = async (id, name) => { await phone.eval(k => document.querySelector(`#klist [data-k="${k}"]`)?.click() ?? [...document.querySelectorAll('#klist [data-k]')].find(e => e.dataset.k.endsWith(k))?.click(), String(id)); await pause(500);
+      if (!await phone.has('#menu button', name)) await phone.tap('#ball'); await phone.tap('#menu button', name, 700); };
+    const fits = p => p.keys.every(([l, t, r, b]) => l >= 0 && r <= p.W && b <= p.H && r - l >= 40 && b - t >= 40 && t >= p.ro[3]);
+    await act(2, '裁長度'); const p0 = await pad(); await key('−17−17'); let p = await pad();
+    ok(`${where}：裁板直接按 − 17 − 17，數字窗寫出算式和 2,406`, /2,440 − 17 − 17 ＝ 2,406 mm/.test(p.note) && /裁掉 34/.test(p.note), p.note);
+    ok(`${where}：打算式時鍵不會跳動，都在畫面裡、至少 40×40，答案沒有超出數字窗`, fits(p) && JSON.stringify(p.keys) === JSON.stringify(p0.keys) && p.answer[1] >= p.ro[1] && p.answer[3] <= p.ro[3] && p.answer[2] <= p.ro[2], [p0.keys, p]);
+    await key('−'); await phone.tap('#sheet [data-ok]', undefined, 400); p = await pad();
+    ok(`${where}：算式沒打完按確定：不關，說後面還沒打數字`, p.open && /− 後面還沒打數字/.test(p.note), p.note);
+    await phone.tap('#sheet [data-bk]', undefined, 150); await phone.tap('#sheet [data-ok]', undefined, 700); let s = await phone.eval(read.section);
+    ok(`${where}：確定後板長 2,406`, item(s, 2).h === 2406, item(s, 2));
+    await act(1, '再放一支'); await phone.tap('#sheet [data-own]', undefined, 500); await key('916÷3'); p = await pad();
+    ok(`${where}：再放一支打 916 ÷ 3，寫出每格 305.3，鍵都按得到`, /916 ?÷ ?3/.test(p.note) && /每格 305\.3/.test(p.note) && fits(p), p);
+    await phone.tap('#sheet [data-ok]', undefined, 500); p = await pad();
+    ok(`${where}：回到再放一支，寫著平分和支數`, /916 平分 3 格，每格 305\.3/.test(p.text) && /再放 3 支/.test(p.text), p.text);
+    await phone.tap('#sheet [data-all]', undefined, 700); s = await phone.eval(read.section);
+    ok(`${where}：平分放好三支：305、611、916`, String(s.items.filter(i => i.k === 'studV').map(i => i.y)) === '0,305,611,916' && /平分 3 格/.test(s.toast), [s.items, s.toast]);
+    await phone.tap('#vUndo', undefined, 600); s = await phone.eval(read.section);
+    ok(`${where}：復原一次，三支一起拿掉`, s.items.filter(i => i.k === 'studV').length === 1, s.items);
+    await act(1, '再放一支'); await phone.tap('#sheet [data-own]', undefined, 500); await key('305'); await phone.tap('#sheet [data-ok]', undefined, 500); await phone.tap('#sheet [data-one]', undefined, 700); s = await phone.eval(read.section);
+    ok(`${where}：間隔自己打 305，只放一支`, String(s.items.filter(i => i.k === 'studV').map(i => i.y)) === '0,305', s.items);
   },
 
   /* 清空畫布要確認，而且可以復原、重做 */
