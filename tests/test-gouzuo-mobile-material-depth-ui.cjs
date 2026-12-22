@@ -76,7 +76,7 @@ function fixture(options = {}) {
     ${namedSection('材料深度存檔')}
     ${namedSection('材料深度操作')}
     ${declarations.map(constant).join('\n')}
-    ${['slState','keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scChanged','scAssign','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(shipped).join('\n')}
+    ${['slState','kpCalc','keypad','fit','fitAll','go','clampView','tidy','scGet','scName','scChanged','scAssign','scDepthSheet','repeatGhosts','startRepeat','place','pcopyText'].map(shipped).join('\n')}
   `, ctx);
   const run = source => vm.runInContext(source, ctx);
   const get = source => plain(run(source));
@@ -306,6 +306,64 @@ test('successive single timber repeats keep the last committed spacing without l
   f.click('sp', 450); f.ctx.closeSheet(); f.run('startRepeat(items.at(-1))'); f.click('one');
   assert.deepEqual(f.get('items.map(it=>it.y)'), [500, 800, 1100]);
   f.run('sel=1;startRepeat(items[0])'); assert.equal(f.run('mode.sp'), 400);
+});
+
+test('數字鍵盤打算式：先乘除後加減，接著現在的數字算，不行的不給確定', () => {
+  const f = fixture({ depth: null }), calc = v => f.run(`kpCalc(${JSON.stringify(v)}).n`);
+  assert.equal(calc('2440−17−17'), 2406); assert.equal(calc('2440−17×2'), 2406); assert.equal(calc('900+600÷2−50×3'), 1050); assert.equal(calc('2440−'), 2440);
+  const open = (init, ext = 'undefined') => f.run(`events.length=0;keypad("測試",${init},[300,1220],value=>{events.push({value});},null,${ext})`);
+  const press = s => { for (const x of s) /\d/.test(x) ? f.click('n', x) : f.click('op', x); }, got = () => f.ctx.events.at(-1)?.value;
+  open(2400); press('−17−17'); assert.match(f.readout(), /^2,400 − 17 − 17 ＝2,366mm$/); f.click('ok'); assert.equal(got(), 2366);
+  open(2400); press('916÷3'); assert.match(f.readout(), /＝ 305\.3305mm$/, '第一下按數字是重打；除不盡時取整數，也寫出原本多少'); f.click('ok'); assert.equal(got(), 305);
+  open(2400); press('−×2'); f.click('ok'); assert.equal(got(), 4800, '連按兩個運算鍵，以後面那個為準');
+  open(2440); press('−'); f.click('p', 300); f.click('ok'); assert.equal(got(), 2140, '按了運算鍵再點預設鍵：接進算式');
+  open(2440); press('−1'); f.click('p', 1220); f.click('ok'); assert.equal(got(), 1220, '算式打到一半點預設鍵：換成那個數字');
+  open(100); press('−17'); f.click('bk'); f.click('bk'); f.click('bk'); f.click('ok'); assert.equal(got(), 100, '刪掉算式，回到原來的數字');
+  for (const [keys, why] of [['100−', /− 後面還沒打數字/], ['100−300', /比 0 小/], ['100÷0', /不能除以 0/], ['99999×9', /太大/]]) {
+    open(5); press(keys); f.click('ok'); assert.equal(f.sheet.style.display, 'flex', keys); assert.match(f.readout(), why); assert.equal(got(), undefined); }
+  open("''"); press('+'); assert.match(f.readout(), /先打數字，再按 \+/);
+  open(1, '{check:v=>v>500?"最多 500":""}'); press('300+300'); f.click('ok'); assert.match(f.readout(), /最多 500/); press('−200'); f.click('ok'); assert.equal(got(), 400, '檢查的是算出來的答案');
+  open(1); press('10+10+10+10+10+10+10+10+10+10'); f.click('ok'); assert.equal(got(), 100, '算式太長會先算完，答案不變');
+  for (const [key, want] of [['+', 15], ['-', 5], ['*', 50], ['/', 2]]) { open(10); f.click('op', { '+': '+', '-': '−', '*': '×', '/': '÷' }[key]); press('5'); f.click('ok'); assert.equal(got(), want); }
+});
+
+test('平分的 ÷：前面的算式先算完，才平分', () => {
+  const f = fixture({ depth: null }), press = s => { for (const x of s) /\d/.test(x) ? f.click('n', x) : f.click('op', x); };
+  const open = () => f.run('events.length=0;keypad("平分","",[],(value,q)=>{events.push({value,q});},null,{div:true,blank:true,divBase:()=>1956})');
+  open(); press('916−27÷3'); assert.match(f.readout(), /每格 296\.3889÷3格/); f.click('ok'); assert.deepEqual(plain(f.ctx.events[0].q), { span: 889, parts: 3 });
+  open(); press('÷4'); f.click('ok'); assert.deepEqual(plain(f.ctx.events[0]), { value: 489, q: { span: 1956, parts: 4 } });
+  open(); press('−56÷2'); f.click('ok'); assert.deepEqual(plain(f.ctx.events[0].q), { span: 1900, parts: 2 });
+  open(); press('900÷3−'); assert.match(f.readout(), /平分後面不能再算/); f.click('ok'); assert.equal(f.ctx.events[0].value, 300);
+  open(); press('900−17'); f.click('ok'); assert.deepEqual(plain(f.ctx.events[0]), { value: 883, q: null }, '沒按 ÷ 就是一般的間隔');
+});
+
+test('剖面「再放一支」：間隔自己打，也可以平分到下一支；只放一支就接著平分剩下的', () => {
+  const stud = (id, y, more) => material({ id, k: 'studV', stud: true, x: 0, y, w: 27, h: 33, ...more });
+  const press = (f, s) => { for (const x of s) /\d/.test(x) ? f.click('n', x) : f.click('op', x); }, ys = f => f.get('items.map(it=>it.y)');
+  let f = fixture({ H: 2400, items: [stud(1, 0), stud(2, 2367)] });
+  f.run('startRepeat(items[0])'); f.click('own'); press(f, '305'); assert.equal(f.run('repeatGhosts().length'), 7, '打的時候就預覽'); f.click('ok');
+  assert.match(f.body(), /data-own aria-pressed="true">間隔 305</); f.click('one'); assert.deepEqual(ys(f), [0, 2367, 305]);
+  f.run('sel=3;startRepeat(items[2])'); assert.equal(f.run('mode.sp'), 305, '接著放沿用自己打的間隔'); f.ctx.closeSheet();
+
+  f = fixture({ H: 2400, items: [stud(1, 0), stud(2, 2367)] });
+  f.run('startRepeat(items[0])'); f.click('own'); press(f, '÷6'); f.click('ok'); assert.match(f.body(), /2,367 平分 6 格，每格 394\.5/); f.click('all');
+  assert.deepEqual(ys(f), [0, 2367, 395, 789, 1184, 1578, 1973], '上面那支已經在，不會重疊再放一支'); assert.equal(f.run('undoStack.length'), 1);
+
+  f = fixture({ H: 2400, items: [stud(1, 0)] });
+  f.run('startRepeat(items[0])'); f.click('own'); press(f, '916÷3'); f.click('ok'); f.click('one');
+  for (let n = 0; n < 2; n++) { f.run('sel=items.at(-1).id;startRepeat(items.at(-1))'); f.click('one'); }
+  assert.deepEqual(ys(f), [0, 305, 611, 916], '一支一支放，最後正好落在 916');
+  f.run('sel=items.at(-1).id;startRepeat(items.at(-1))'); assert.deepEqual(f.get('mode'), { t: 'repeat', sp: 400 }, '平分完就回到 400');
+
+  f = fixture({ H: 2400, items: [stud(1, 0)] }); f.run('startRepeat(items[0])'); f.click('sp', 450); f.click('own'); press(f, '700'); f.ctx.closeSheet();
+  assert.equal(f.run('mode.sp'), 450, '取消：回到原來的間隔'); assert.match(f.body(), /data-sp="450" aria-pressed="true"/);
+  for (const [keys, why] of [['20', /間隔 20，角材就要 33/], ['100÷9', /每格只有 11\.1，角材就要 33/], ['5000÷4', /這邊只到 2,383，放不下 5,000/], ['3000', /排不下/]]) {
+    f.click('own'); press(f, keys); f.click('ok'); assert.match(f.readout(), why, keys); f.ctx.closeSheet(); }
+  f.ctx.closeSheet(); assert.equal(f.run('mode'), null); assert.deepEqual(ys(f), [0]);
+
+  f = fixture({ H: 2400, RW: 3600, items: [stud(1, 2367, { x: 400, w: 33 }), stud(2, 2367, { x: 1600, w: 33 })] });
+  f.run('startRepeat(items[0])'); f.click('own'); press(f, '÷3'); f.click('ok'); f.click('all');
+  assert.deepEqual(f.get('items.map(it=>it.x)'), [400, 1600, 800, 1200], '貼天花的往旁邊平分');
 });
 
 test('takeoff splits stock variants and flags design faces needing joints in both UI and copied text', () => {
