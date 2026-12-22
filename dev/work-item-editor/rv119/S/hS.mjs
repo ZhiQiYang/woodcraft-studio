@@ -41,7 +41,7 @@ const mk = (name) => {
 globalThis.__FakeR = function () { return mk('renderer'); };
 globalThis.document = mk('document'); globalThis.window = globalThis;
 Object.assign(globalThis, {
-  localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; }, key() { return null; }, length: 0 },
+  localStorage: { _d: process.env.LS_FILE ? JSON.parse((await import('node:fs')).readFileSync(process.env.LS_FILE, 'utf8')) : {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; }, key() { return null; }, length: 0 },
   sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
   indexedDB: mk('indexedDB'), matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
   requestAnimationFrame: () => 0, cancelAnimationFrame() {}, ResizeObserver: class { observe() {} disconnect() {} }, MutationObserver: class { observe() {} disconnect() {} },
@@ -54,7 +54,7 @@ Object.assign(globalThis, {
 try { Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'node', maxTouchPoints: 0, clipboard: mk('clip'), storage: mk('st') }, configurable: true }); } catch {}
 export const errs = [];
 process.on('unhandledRejection', e => errs.push('rej: ' + (e?.stack || e).toString().split('\n').slice(0, 3).join(' | ')));
-const out = SP + 'rv119/S/_full_mod.mjs'; fs.writeFileSync(out, src);
+const out = SP + 'rv119/S/_full_mod.' + process.pid + '.mjs'; process.on('exit', () => { try { fs.unlinkSync(out); } catch {} }); fs.writeFileSync(out, src);
 const _log = console.log, _dir = console.dir; console.log = console.dir = () => {}; // 模組頂層會印 TransformControls 物件，靜音
 try { await import(process.env.KIT_FILE + out + '?' + Math.random()); } finally { console.log = _log; console.dir = _dir; }
 export const M = globalThis.__M; if (!M) throw Error('__M 沒有掛上：模組頂層沒跑完');

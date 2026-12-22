@@ -54,7 +54,7 @@ Object.assign(globalThis, {
 try { Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'node', maxTouchPoints: 0, clipboard: mk('clip'), storage: mk('st') }, configurable: true }); } catch {}
 export const errs = [];
 process.on('unhandledRejection', e => errs.push('rej: ' + (e?.stack || e).toString().split('\n').slice(0, 3).join(' | ')));
-const out = SP + 'rv119/M/_full_mod.mjs'; fs.writeFileSync(out, src);
+const out = SP + 'rv119/M/_full_mod.' + process.pid + '.mjs'; process.on('exit', () => { try { fs.unlinkSync(out); } catch {} }); fs.writeFileSync(out, src);
 const _log = console.log, _dir = console.dir; console.log = console.dir = () => {}; // 模組頂層會印 TransformControls 物件，靜音
 try { await import(process.env.KIT_FILE + out + '?' + Math.random()); } finally { console.log = _log; console.dir = _dir; }
 export const M = globalThis.__M; if (!M) throw Error('__M 沒有掛上：模組頂層沒跑完');

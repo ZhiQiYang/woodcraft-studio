@@ -17,7 +17,8 @@
 ```bash
 cd dev/work-item-editor
 npm install            # three 0.186（測試用）、acorn、html-to-image（教學擷圖用）
-bash runall.sh         # 重建＋全部回歸，約 5–10 分鐘
+bash runall.sh         # 重建＋全部回歸（同時跑 4 支，約 1 分鐘；最後一行有失敗／中斷的支數）
+T160=… bash br/runbr.sh  # 瀏覽器回歸（同時跑 3 支，約 2 分鐘）
 ```
 
 Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 Linux 驗證過：產物一律轉成 CRLF（和線上版相同），所以兩邊 sha 一樣。
@@ -31,10 +32,12 @@ Windows 和 Linux（雲端，Node 22、Python 3.13）都能跑，2026-12-19 在 
 編輯器是單一 HTML（約 1.6 MB，`<script type="module">` 裡是全部程式）。不直接改 HTML，而是寫修補腳本：
 
 - `base118.html` ＋ 依檔名順序套 `post118*.py`、`post119*.py`、`post12*.py` → `build2/work-item-editor.html`，並抽出 `mod87.mjs`（給測試用）。
-- 下一個修補檔命名 `post120K.py`、`post120L.py`…（檔名排序就是套用順序）。
-- 修補檔格式照 `post119X.py`：`R(old, new)` 取代，`old` 必須在檔案中剛好出現一次（否則印出 anchor count 並中止）；新增的一大段 JS 接在上一段的結束標記後面（現在最後一段是 `/* ── 120J end ── */`，新段落用 `/* ── 120K end ── */` 收尾）。開頭註解寫清楚修什麼、為什麼。注意 post120* 套在 post121* 之前：錨點要用 121 系列改之前的原文（例：frameBuild 收尾那段之後會被 121B 抽成 `finishFrame()`，120H 改接在 `item.modRules.push(...rules);` 後面），而且不能改到 121 系列要找的錨點。
+- 下一個修補檔命名 `post120L.py`、`post120M.py`…（檔名排序就是套用順序）。
+- 修補檔格式照 `post119X.py`：`R(old, new)` 取代，`old` 必須在檔案中剛好出現一次（否則印出 anchor count 並中止）；新增的一大段 JS 接在上一段的結束標記後面（現在最後一段是 `/* ── 120K end ── */`，新段落用 `/* ── 120L end ── */` 收尾）。開頭註解寫清楚修什麼、為什麼。注意 post120* 套在 post121* 之前：錨點要用 121 系列改之前的原文（例：frameBuild 收尾那段之後會被 121B 抽成 `finishFrame()`，120H 改接在 `item.modRules.push(...rules);` 後面），而且不能改到 121 系列要找的錨點。
 - 每個修補配一支測試：`rv120/A/t120A.mjs`（照 `rv119/X/tX.mjs` 的寫法，用 `rv119/T/hT.mjs` 這類 harness：整個模組＋真的 three 0.186＋假 DOM）。另外留一份修改前的模組（例如 `rv120/A/preA.mjs`），確認新測試在修改前會失敗、修改後全過。
 - `runall.sh` 掃 `rv119/*/t119*.mjs`、`rv12*/*/t12*.mjs` 和幾支指定測試；新一輪測試照 `rv120/A/t120A.mjs` 命名就會自動跑到（測試最後要 `process.exit(0)`，否則 harness 不會結束）。
+- **開頁時的順序**：讀檔（`loadLibraryFromStorage`）和第一次 `renderAll` 在模組中段就執行，模組最後面「包一層再換掉函式」的寫法那時還沒生效，後面宣告的 `const` 也還不能用。會影響讀檔、重排、存檔的改動要寫進原本的函式，小工具用 `function` 宣告，並用真的重新開頁來測（`rv120/K/t120K.mjs`、`br/v120K.cjs`）。
+- 測試只抽部分原始碼的（rv116、rv118、rv119/A、I）看不到新加的函式：在舊函式裡呼叫新函式要寫 `typeof fn === 'function'`。`runall.sh` 會把沒跑完的測試列成「中斷」，中斷等於失敗。
 - 注意：瀏覽器版用 three **0.160**（CDN），測試用 0.186，TransformControls 內部欄位可能不同，碰到把手（gizmo）相關要特別小心。
 - 假 DOM 測不到版面、手指拖曳、側欄、按鈕列捲動這類事；用 `br/` 的瀏覽器腳本（Playwright＋Chromium，把 CDN 的 three 0.160 攔下來改讀本機）：
   `npm i --prefix /tmp/t160 three@0.160.0`，再 `T160=/tmp/t160/node_modules/three W=540 H=1104 node br/v120B-touch.cjs`（觸控；也跑 390×844、844×390）、`node br/v120B-mouse.cjs`（滑鼠；`W=900 H=700` 驗按鈕列）。`HTML=<舊版單檔>` 可對照修改前。新一輪照 `br/lib.cjs`（開新工項、建房間、放三支料）、`br/touch.cjs`（CDP 手指、把手各軸位置）寫。
