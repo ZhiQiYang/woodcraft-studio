@@ -25,6 +25,10 @@ const IC = {
   phoneL: '<rect x="2.5" y="7" width="19" height="10" rx="2.2"/><path d="M18.5 11v2"/>',
   phoneA: '<rect x="3" y="8.5" width="8" height="13" rx="1.8"/><path d="M13 4.5a7 7 0 0 1 7 7"/><path d="M17.5 9.5l2.5 2.3 2.2-2.6"/><path d="M14 16h7a1.5 1.5 0 0 1 1.5 1.5V20a1.5 1.5 0 0 1-1.5 1.5h-7"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>',
+  bill: '<path d="M6 3.5h12v17l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6z"/><path d="M9 8h6M9 12h6"/>',
+  acw: '<path d="M3 20V4h18v16"/><rect x="6.5" y="7.5" width="11" height="5.5" rx="1"/><path d="M9 16.5v2.5M12 16.5v2.5M15 16.5v2.5"/>',
+  desk: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
   plus: '<path d="M5 12h14M12 5v14"/>', tpl:
     '<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/>',
   fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',

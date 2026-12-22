@@ -71,9 +71,7 @@ function pMenuContent(s, r) {
     if (app.classList.contains('uN') || app.classList.contains('lsU')) add('fit', '看全部', 'fit', '',
       !plan.rooms.length);  /* 超窄：工具列只留第一個鍵；橫放很矮：第三格收進來 */
     add(LS() ? 'phoneL' : 'phoneP', '畫面方向', 'orient');
-    /* 完整版：跟剖面同一格（版本從標題讀，發布時標題是「… v2.1.0」） */
-    const ver = (document.title.match(/v(\d+(?:\.\d+)+)/) || [])[1]; html += `<a class="mfull" href="../?classic=1">完整版${ver ?
-      `<small class="release-version">v${ver}</small>` : ''}</a>`; }
+    html += `<a class="mfull" href="../?classic=1">${ic('desk')}<span>完整版</span></a>`; }
   else if (s.k === 'room') { if (scEligible(r)) add('cut', '剖面線', 'scnew', 'pri'); add('name', '名稱', 'name'); add('thick', '牆厚', 'thick');
     if (r.closed) add('sumx', r.ex ? '算進合計' : '不算合計', 'ex'); if (r.closed && r.pts.length === 4) add('diag', '對角線', 'diag');
     add('fit', '看這間', 'fitroom'); add('fit', '看全部', 'fit'); if (!r.closed) add('cont', '接著畫', 'cont');
