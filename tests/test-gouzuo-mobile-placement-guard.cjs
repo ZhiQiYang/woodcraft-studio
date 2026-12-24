@@ -8,7 +8,7 @@ const app = [
   section('const MATS = [', '/* ---------- 狀態'),
   section('const snapshot = ', '/* ---------- 畫面'),
   ...['pnum', 'repDir', 'AC_CT'].map(constant),
-  ...['slState', 'placeRC', 'placeTile', 'placeAC', 'placePipe', 'place', 'candidates', 'snapPos', 'dropAt',
+  ...['slState', 'placeRC', 'placeTile', 'placeAC', 'placePipe', 'place', 'candidates', 'studMids', 'boardSeams', 'seamOf', 'snapPos', 'dropAt',
       'startRepeat', 'repeatGhosts', 'scheck'].map(shipped)
 ].join('\n');
 

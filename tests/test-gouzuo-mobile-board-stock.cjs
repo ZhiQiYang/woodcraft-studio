@@ -9,7 +9,7 @@ const { section, shipped, constant } = require('./gouzuo-mobile-source.cjs');
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const history = section('const snapshot = ', '/* ---------- 畫面');
-const commands = ['slState', 'kpCalc', 'keypad', 'cutBoard', 'cutNote', 'editField', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'copySpot', 'copyBoard', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
+const commands = ['slState', 'kpCalc', 'keypad', 'cutBoard', 'cutNote', 'editField', 'studMids', 'boardSeams', 'seamOf', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'copySpot', 'copyBoard', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
   .map(shipped).join('\n');
 const run = (c, code) => vm.runInContext(code, c);
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -329,4 +329,10 @@ test('F08: section serialization and draft loading retain optional stock metadat
   run(c, 'const serialized=JSON.parse(sCore()),loaded=scheck(serialized);sapply(loaded.st);');
   assert.deepEqual(scene(c).items, boards);
   assert.equal(run(c, 'loaded.bad'), 0); assert.equal(run(c, 'Object.hasOwn(items[2],"edge")'), false);
+});
+
+test('dragging a board end lands on the middle stud centre so the next sheet gets the other half', () => {
+  const c = fixture({ items: [panel({ x: 0, y: 500, w: 700 }), { id: 2, k: 'studH', stud: true, x: 900, y: 506, w: 27, h: 33, fixed: false }] });
+  beginDrag(c); run(c, 'dragLen(g,205)'); endDrag(c);
+  assert.equal(run(c, 'items[0].w'), 914);
 });

@@ -30,5 +30,7 @@
   "plan/plan-notes.js",
   "plan/plan-sharing.js",
   "core/page-lifecycle.js",
+  "features/assistant-commands.js",
+  "features/assistant.js",
   "core/startup-debug.js"
 ]

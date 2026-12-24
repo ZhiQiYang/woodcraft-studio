@@ -25,7 +25,7 @@ function dropAt(m, p, stay) { const wx = (p.x - view.ox) / view.s, wy = (view.oy
     if (dL < 80 && dL <= dR) { on = 'L'; x = fL; }
     else if (dR < 80) { on = 'R'; x = fR - w; }
     else if (dT < 70) { on = 'T'; if (!m.stud && m.h > m.w) { w = Math.min(m.h, env.RW); h = m.w; x = wx - w / 2; } y = fT - h; }
-    const r = snapPos({ w, h }, x, y, 26, 10); if (on === 'L' || on === 'R') r[0] = x; if (on === 'T') r[1] = y;
+    const r = snapPos({ w, h, stud: !!m.stud }, x, y, 26, 10); if (on === 'L' || on === 'R') r[0] = x; if (on === 'T') r[1] = y;
     if (env.room && w > env.RW) { w = env.RW; r[0] = 0; }
     const ex = {}; if (w !== m.w) ex.w = w; if (h !== m.h) ex.h = h; if (on !== 'T' && r[1] + h > H) ex.h = H - r[1];
       if (env.room && r[0] + w > env.RW) ex.w = env.RW - r[0];
@@ -90,7 +90,7 @@ const up = e => { if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointer
   if (e.type === 'pointercancel') { if (/^(drag|len|lpt)$/.test(was.t)) { gBack(was); render(); } return; }  /* 系統把觸控收走：拖到一半的退回原位（跟平面一樣） */
   lastUp = Date.now();
   if (was.t === 'pan' || was.t === 'pinch') { const t = Object.assign({}, view); if (tidy(t)) go(t, true); }  /* 手指放開：快出畫面的牆、天花自動收回來 */
-  if (was.t === 'drag') { lastUp = 0; if (was.hit.ac && acSide(was.hit)) render(); toast(was.aw && acNote(was.aw) || where(was.hit) + '。', true); return; }
+  if (was.t === 'drag') { lastUp = 0; if (was.hit.ac && acSide(was.hit)) render(); toast(was.aw && acNote(was.aw) || where(was.hit) + (seamOf(was.hit) ? '，中心對到板縫，兩邊各吃一半。' : '。'), true); return; }
   if (was.t === 'len') { lastUp = 0; const it = was.hd.it;
     if (was.lenError || ['x', 'y', 'w', 'h'].every(k => it[k] === was.i0[k])) { gBack(was); render(); toast(was.lenError || '沒有改。'); return; }
     it.spec = specOf(it); it.edge = was.stockEdge || edgeOf(it); offFrame(it) ? zoomTo(it, true) : render(

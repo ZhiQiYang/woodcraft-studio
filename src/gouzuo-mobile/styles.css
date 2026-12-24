@@ -838,3 +838,65 @@ a.btn.pl-dl{text-decoration:none;color:var(--ink)}
 
 /* 剖面深度或位置已在鍵盤顯示，畫布優先完整顯示剖面線與查閱區域。 */
 #app.pg-plan:has(#sheet.sc-kp) #pov[inert] .sc-number,#app.pg-plan:has(#sheet.sc-kp) #pcv[inert] .sc-leader{display:none}
+/* Claude 娘：做事時只用一條蓋在工具列上，畫布整塊留給圖。z：蓋過立面圖（36）、抽屜（40） */
+#as-fab{position:absolute;z-index:35;right:8px;bottom:calc(128px + env(safe-area-inset-bottom,0px));width:60px;height:60px;padding:0;border:0;border-radius:50%;background:none;touch-action:none}
+#app.ls #as-fab{right:92px;bottom:10px}
+#app.pg-elev #as-fab{z-index:37;bottom:calc(156px + env(safe-area-inset-bottom,0px))}
+#app.pg-elev.ls #as-fab{bottom:64px}
+#as-fab[hidden],#app.pl-pad #as-fab{display:none}
+.as-pic{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#fbe3d3;box-shadow:inset 0 0 0 2px #cc785c,0 4px 8px rgba(42,38,34,.3);overflow:hidden;flex:none;color:#8a4632}
+.as-pic img{width:100%;height:100%;pointer-events:none}
+#as-shield{position:absolute;z-index:42;top:0;right:0;bottom:0;left:0;display:none;touch-action:none}
+#app.as-busy #as-shield{display:block}
+#as-shield i[hidden]{display:none}
+#as-shield i{position:absolute;width:0;height:0;pointer-events:none}
+#as-shield i.on::after{content:"";position:absolute;left:-32px;top:-32px;width:64px;height:64px;box-sizing:border-box;border:4px solid #cc785c;border-radius:50%;animation:as-ring .75s ease-out 2 both}
+@keyframes as-ring{from{transform:scale(1.7);opacity:0}45%{opacity:1}to{transform:scale(.75);opacity:0}}
+#as-strip{position:absolute;z-index:43;left:0;right:0;bottom:0;display:none;align-items:center;gap:8px;padding:5px 8px calc(5px + env(safe-area-inset-bottom,0px));background:var(--tray);box-shadow:0 -1px 0 #d3cbbd,inset 0 1px 0 #fff}
+#as-strip.on{display:flex}
+#app.as-on:not(.ls) #sheet{bottom:var(--as);max-height:calc(100% - var(--as) - 12px)}
+#app.as-on.ls #sheet{right:var(--as)}
+#as-strip .as-pic{width:50px;height:50px}
+#as-strip p{flex:1 1 0;min-width:0;margin:0;font-size:15px;line-height:20px;font-weight:700;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#as-strip .btn{flex:none;padding:0 12px}
+#as-strip.work [data-as=open],#as-strip.work [data-as=shut],#as-strip:not(.work) [data-as=stop]{display:none}
+#as-strip .ic,#as-panel header .ic{width:20px;height:20px}
+#app.ls #as-strip{left:auto;top:0;flex-direction:column;justify-content:center;padding:8px 5px}
+#app.ls #as-strip p{flex:0 1 auto;width:100%;font-size:13px;line-height:17px;text-align:center;-webkit-line-clamp:6}
+#app.ls #as-strip .btn{width:100%;padding:0 2px;font-size:14px}
+#as-panel{position:absolute;z-index:43;left:0;right:0;bottom:0;display:none;flex-direction:column;height:min(78%,620px);border-radius:24px 24px 0 0;background:var(--tray);box-shadow:0 -6px 0 var(--tray-edge),0 -24px 40px -14px rgba(42,38,34,.5);user-select:text;-webkit-user-select:text}
+#as-panel.on{display:flex}
+#app.ls #as-panel{left:auto;top:0;width:min(400px,56%);height:auto;border-radius:20px 0 0 20px}
+#as-panel [hidden]{display:none}
+#as-panel header{display:flex;align-items:center;gap:6px;padding:8px 10px;flex:none}
+#as-panel header .as-pic{width:46px;height:46px}
+#as-panel header div{flex:1;min-width:0;line-height:19px}
+#as-panel header b{display:block;font-size:16px;white-space:nowrap}
+#as-panel header small{display:block;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#as-panel header .btn{padding:0 10px;font-size:14px}
+.as-log{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:4px 12px;display:flex;flex-direction:column;gap:8px}
+.as-log p{margin:0;font-size:16px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere}
+.as-log .as-me,.as-log .as-ai{max-width:88%;padding:8px 12px;border-radius:14px;background:#fff}
+.as-log .as-me{align-self:flex-end;background:var(--select-soft)}
+.as-log .as-ai{align-self:flex-start}
+.as-log .as-step,.as-log .as-note,.as-log .as-sys{font-size:14px;line-height:20px;color:var(--ink2)}
+.as-log .as-step::before{content:"✓ ";color:#2c6a55;font-weight:700}
+.as-log .as-step.bad::before{content:"✕ ";color:var(--danger)}
+.as-log small{display:block;font-size:13px;line-height:18px;color:var(--danger)}
+.as-do,.as-files{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px;flex:none}
+.as-do .btn{margin-top:8px}
+.as-files span{position:relative;display:grid;place-items:center;width:76px;height:56px;margin-top:10px;border-radius:10px;background:#fff;font-size:13px}
+.as-files img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;border-radius:10px}
+.as-files button{position:absolute;right:-8px;top:-10px;width:32px;height:32px;padding:0;border:2px solid #fff;border-radius:50%;background:var(--ink);color:#fff;font-size:14px}
+#as-panel form{display:flex;align-items:flex-end;gap:8px;padding:8px 12px 6px;flex:none}
+#as-panel form .btn{padding:0 12px}
+#as-panel textarea{flex:1;min-width:0;min-height:44px;resize:none;box-sizing:border-box;padding:9px 11px;border:2px solid var(--key-edge);border-radius:14px;background:#fff;color:var(--ink);font:16px/22px var(--ui)}
+#as-panel footer{padding:0 12px calc(8px + env(safe-area-inset-bottom,0px));font-size:12px;line-height:16px;color:var(--ink3);flex:none}
+.as-set{display:flex;flex-direction:column;gap:12px;user-select:text;-webkit-user-select:text}
+.as-set label{display:flex;flex-direction:column;gap:5px;font-size:15px;font-weight:700}
+.as-set small{font-size:13px;line-height:18px;font-weight:400;color:var(--ink3)}
+.as-set select,.as-set .as-key{height:46px;padding:0 11px;border:2px solid var(--key-edge);border-radius:12px;background:#fff;color:var(--ink);font:16px var(--ui);min-width:0}
+.as-key{-webkit-text-security:disc}
+.as-set .as-ck{flex-direction:row;align-items:center;min-height:44px}
+.as-ck input{width:22px;height:22px;flex:none}
+@media (prefers-reduced-motion:reduce){#as-shield i.on::after{animation-duration:.01s}}
