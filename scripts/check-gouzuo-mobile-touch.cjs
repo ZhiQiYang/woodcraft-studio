@@ -442,7 +442,7 @@ const scenarios = {
     await phone.tap('#as-strip [data-as="open"]', undefined, 300); s = await look(); ok(`${where}：看得到每一步和回覆，沒做成的寫原因`, s.log.some(t => /bad/.test(t) && /會壓到/.test(t)) && /畫好了/.test(s.log.at(-1)), s.log);
     await phone.tap('#as-panel [data-as="undo"]', undefined, 500); s = await look(); ok(`${where}：一鍵把整次退掉`, s.rooms === 0 && s.cuts === 0 && s.items === 0 && !s.panel, s);
     await phone.eval(() => __gz.switchPage('sec')); await ask('放一排'); s = await until(v => v.items >= 2); await pause(700); await phone.tap('#as-strip [data-as="stop"]', undefined, 100); s = await until(v => !v.busy);
-    ok(`${where}：按停止就停，沒有把剩下的做完`, s.items >= 2 && s.items < 9, s.items); await phone.tap('#as-strip [data-as="shut"]', undefined, 200); s = await look(); ok(`${where}：收起來以後工具列回來`, !s.strip && !!s.fab, s);
+    ok(`${where}：按停止就停，沒有把剩下的做完`, s.items >= 2 && s.items < 9, s.items); await phone.tapAt(phone.width / 2, phone.height / 2, 200); s = await look(); ok(`${where}：做完以後一碰畫布，工具列就回來`, !s.strip && !!s.fab, s);
     ok(`${where}：對話只往後加`, await phone.eval(() => __sent.join() === '1,3,5,7'), await phone.eval(() => __sent)); phone.url = base;
   },
   async 'clear-canvas'(phone, ok) {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<!-- Generated from src/gouzuo-mobile/ by scripts/build-gouzuo-mobile.mjs sha256:c001c6d2c5ecaa53ccaff2c4d939ac1aa77626aedf5d9de1fdd1152aee160afb -->
+<!-- Generated from src/gouzuo-mobile/ by scripts/build-gouzuo-mobile.mjs sha256:4955b39ca3aaab3634cde3c2305f9021137e532dc14db8c95595c215018a8720 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>構作 手機版 v2.16.9</title>
@@ -8707,6 +8707,8 @@ function asDom() { const add = (tag, id, html, attrs = {}) => { const e = docume
   P.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { asOpen(false); return asEl.fab.focus(); } if (e.target === ta && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); send(); } });
   /* 做事的時候畫布不收手指：兩邊一起改會打架。點一下就告訴他怎麼停 */
   asEl.shield.addEventListener('pointerdown', e => { e.preventDefault(); toast('Claude 娘正在畫。要自己動手，先按「停止」。'); }); asEl.shield.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+  /* 做完以後他一碰畫布，工具列就還給他；回覆從頭像再打開 */
+  app.addEventListener('pointerdown', e => { if (!AS.busy && app.classList.contains('as-on') && !e.target.closest('#as-strip,#sheet')) { asStrip(false); asPaint(); } }, true);
   addEventListener('keydown', e => { if (AS.busy && !asEl.strip.contains(e.target)) { e.stopImmediatePropagation(); if (e.key !== 'Tab') e.preventDefault(); } }, true);
   /* 頭像可以拖到不擋圖的地方，點一下打開 */
   let d = null; const fab = asEl.fab; fab.onpointerdown = e => { const p = loc(e.clientX, e.clientY); d = { p, x: fab.offsetLeft, y: fab.offsetTop, on: false }; fab.setPointerCapture(e.pointerId); };
@@ -8731,7 +8733,7 @@ function asMark(at) { const m = asEl.shield.firstElementChild, id = ++asRing; m.
 function asPaint() { const P = asEl.panel; if (!P) return; app.classList.toggle('as-busy', AS.busy); if (AS.busy) asStrip(true); asEl.strip.classList.toggle('work', AS.busy);
   const open = P.classList.contains('on'); asEl.fab.hidden = open || AS.busy || asEl.strip.classList.contains('on') || asCfg().hide; if (!open) return;
   const L = P.querySelector('.as-log'); L.innerHTML = AS.log.length ? AS.log.map(q => `<p class="as-${q.who}${q.bad ? ' bad' : ''}">${esc(q.text)}${q.bad ? `<small>${esc(q.bad)}</small>` : ''}</p>`).join('') :
-    `<p class="as-ai">把圖面拍給我，跟我說要做哪裡，我在圖上一步一步畫給你看。\n也可以問我怎麼操作。</p><p class="as-sys">送出時，你打的字、附的圖和這份圖的尺寸會傳給 Anthropic，用你自己的 API 額度。</p>`; 
+    `<p class="as-ai">把圖面拍給我，跟我說要做哪裡，我在圖上一步一步畫給你看。\n也可以問我怎麼操作。</p><p class="as-sys">送出時，你打的字、附的圖和這份圖的尺寸會傳給 Anthropic，用你自己的 API 額度。</p>`;
   P.querySelector('small').textContent = { done: '好了', error: '這次沒有成功' }[AS.state] || '要做什麼？跟我說'; const U = P.querySelector('[data-as=undo]'); U.hidden = !(AS.before && AS.steps); U.textContent = `復原這次做的（${AS.steps} 步）`; P.querySelector('[data-as=more]').hidden = !AS.more || AS.dead;
   P.querySelector('.as-files').innerHTML = AS.files.map((f, i) => `<span>${f.url ? `<img alt="附圖 ${i + 1}" src="${f.url}">` : f.name || '處理中'}<button type="button" data-drop="${i}" aria-label="拿掉第 ${i + 1} 個附件">✕</button></span>`).join('');
   P.querySelector('footer').textContent = `使用 ${AS_MODELS[asCfg().model]}，非官方產品。AI 可能出錯，施工前請自行確認尺寸。${AS.tok ? `這段對話約 US$${AS.usd.toFixed(3)}` : ''}`; asFace();
