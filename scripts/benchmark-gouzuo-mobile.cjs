@@ -288,7 +288,7 @@ function instrument(src, fixture, mode) {
     window.__gzBenchmarkStart = performance.now();
   </script>`;
   const after = '<script>window.__gzBenchmarkLoadMs = performance.now() - window.__gzBenchmarkStart;</script>';
-  return src.html.replace(src.scriptTag, before + '<script>' + injected + '</script>' + after);
+  return src.html.replace(src.scriptTag, () => before + '<script>' + injected + '</script>' + after);
 }
 
 class PipeCDP {

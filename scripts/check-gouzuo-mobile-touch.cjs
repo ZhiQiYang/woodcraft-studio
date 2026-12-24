@@ -385,6 +385,23 @@ const scenarios = {
     ok(`${where}：間隔自己打 305，只放一支`, String(s.items.filter(i => i.k === 'studV').map(i => i.y)) === '0,305', s.items);
   },
 
+  /* 複製裁好的小片木心板（冷氣旁那種），再拖到另一支角材旁邊 */
+  async 'copy-board'(phone, ok) {
+    const core = { id: 1, k: 'core', stud: false, w: 17, h: 80, x: 60, y: 1500, fixed: false, spec: '48', edge: 'long' };
+    await phone.fresh({ 'gz-sec': section([stud(2, 0, 1547), core, stud(3, 77, 1506), stud(4, 300, 1506), { id: 5, k: 'cal', stud: false, w: 240, h: 6, x: 87, y: 1494, fixed: false }], 6) });
+    const where = `${phone.width}x${phone.height}`; await phone.eval(() => [...document.querySelectorAll('#klist [data-k]')].find(e => /木心板/.test(e.getAttribute('aria-label')))?.click()); await pause(700);
+    let s = await phone.eval(read.section);
+    if (!s.menuOpen) { await phone.tap('#ball', undefined, 500); s = await phone.eval(read.section); }
+    ok(`${where}：選到板子，動作列有「複製」和「接一片」，字都完整`, s.selected === 1 && s.menu.includes('複製') && s.menu.includes('接一片') && !s.menu.includes('再放一支') && !s.menuCut.length, [s.selected, s.menu, s.menuCut]);
+    const view = s.view; await phone.tap('#menu button', '複製', 800); s = await phone.eval(read.section); const made = s.items[s.items.length - 1], src = item(s, 1);
+    ok(`${where}：複製出一片一樣大的，放在旁邊空位、已經選好`, s.items.length === 6 && made.k === 'core' && made.w === 17 && made.h === 80 && made.x === 154 && made.y === 1500 && s.selected === made.id, made);
+    ok(`${where}：原來那片和複製的都看得到，畫面不亂跳，提示可以復原`, sameView(view, s.view) && src.left >= 0 && made.right <= s.width && /複製好了，長 80/.test(s.toast) && /復原/.test(s.toast), [view, s.view, src, made, s.toast]);
+    const to = Math.round((327 - 154) * s.view[0]); await phone.drag([[made.cx, made.cy], [made.cx + to, made.cy]], { steps: 24, gap: 16, wait: 700 }); s = await phone.eval(read.section);
+    ok(`${where}：手指直接拖，貼到右邊那支角材外面`, s.items.length === 6 && s.items[s.items.length - 1].x === 327 && s.items[s.items.length - 1].y === 1500 && !await phone.eval(read.overlap), s.items[s.items.length - 1]);
+    await phone.tap('#vUndo', undefined, 500); await phone.tap('#vUndo', undefined, 600); s = await phone.eval(read.section);
+    ok(`${where}：復原兩次，回到複製前`, s.items.length === 5 && item(s, 1).x === 60, s.items.length);
+  },
+
   /* 清空畫布要確認，而且可以復原、重做 */
   async 'clear-canvas'(phone, ok) {
     await phone.fresh({ 'gz-sec': section([stud(1, 0, 1270), board(2, 0, 1303, 400)], 3) });

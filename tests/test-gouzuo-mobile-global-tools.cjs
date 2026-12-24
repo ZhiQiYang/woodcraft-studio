@@ -134,7 +134,7 @@ function fixture(selected, landscape = false, planSelection) {
     BALL_N: '<b>工具</b>', BALL_O: '<b>收起</b>', syncViews: () => {}, focusBack: element => (element || ball).focus(),
     toast: text => effects.push(['toast', text]), toastOff: () => {}, relayout: () => {}, render: () => {},
     openOrient: () => effects.push(['orientation']), switchPage: page => effects.push(['page', page]),
-    startRepeat: item => effects.push(['repeat', item.id]), cutBoard: item => effects.push(['cut', item.id]),
+    startRepeat: item => effects.push(['repeat', item.id]), cutBoard: item => effects.push(['cut', item.id]), copyBoard: item => effects.push(['copy', item.id]),
     sdOpenItem: id => { effects.push(['material-depth', id]); context.openSheet('材料深度', '<p>深度輸入邊界</p>'); },
     sdOpenBill: () => { effects.push(['material-bill']); context.openSheet('用料清單', '<p>用料輸出邊界</p>'); },
     awOpen: () => { effects.push(['ac-wrap']); context.openSheet('冷氣包樑', '<p>冷氣包樑那一頁的邊界</p>'); },
@@ -190,6 +190,8 @@ for (const selection of ['board', 'stud', 'rc', 'line', null]) {
     f.api.openMenu(selection !== 'line' && selection !== null);
     const first = { board: ['裁長度', '深度'], stud: ['再放一支', '深度'], rc: ['放材料', '轉向'] };
     assert.deepEqual(f.menu.querySelectorAll('button').slice(0, 2).map(b => b.textContent), first[selection] || ['全部工具', '放材料']);
+    const names = f.menu.querySelectorAll('button').map(b => b.textContent);
+    assert.equal(names.includes('複製') && names.includes('接一片') && !names.includes('再放一支'), selection === 'board', '板子有複製、接一片；其他沒有');
     f.click(f.menu, '全部工具');
     assert.equal(f.title(), '全部工具');
     assert.equal(f.sectionHead.inert, true, 'the section switcher is inert while a drawer is open');

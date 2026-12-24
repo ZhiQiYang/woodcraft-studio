@@ -85,7 +85,8 @@ function instrument() {
   const source = scripts[0][1], end = source.lastIndexOf('})();');
   assert(end > 0 && !source.slice(end + 5).trim(), 'Cannot locate app IIFE end');
   const preload = '<script>localStorage.clear();localStorage.setItem("gz-page","plan");localStorage.setItem("gz-orient","auto");localStorage.setItem("gz-hint-line","1");</script>';
-  return html.replace(scripts[0][0], preload + '<script>' + source.slice(0, end) + HOOK + source.slice(end) + '</script>');
+  // 用函式取代：程式裡的 $& 之類不能被當成取代符號
+  return html.replace(scripts[0][0], () => preload + '<script>' + source.slice(0, end) + HOOK + source.slice(end) + '</script>');
 }
 
 const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.5 &&
