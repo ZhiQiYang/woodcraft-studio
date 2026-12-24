@@ -124,6 +124,21 @@ ov.addEventListener('click', e => {
       k.label.replace(/（.*）/, '') + '。', k.near ? 'near' : undefined); }
   else if (c) editField(c.dataset.f);
 });
+/* 各吃一半：兩片板子相接的地方，縫要落在角材中間。hz＝沿左右量，否則沿上下量，回傳的都是中心位置。
+   貼牆、貼天花的那支角材整支都要吃到，不對它的中心 */
+function studMids(it, hz) { return items.filter(b => b !== it && b.stud && (hz ? b.x > 0 && !(env.room && b.x + b.w >= env.RW) :
+  b.y > 0 && b.y + b.h < H)).map(b => hz ? b.x + b.w / 2 : b.y + b.h / 2); }
+/* 板縫：同一層的兩片板，端跟端相接，或只留一點伸縮縫（6 以內） */
+function boardSeams(hz) { const at = hz ? 'x' : 'y', to = hz ? 'w' : 'h', up = hz ? 'y' : 'x', th = hz ? 'h' : 'w', out = [];
+  const bs = items.filter(b => !b.stud && !b.rc && b[to] > b[th]);
+  for (const a of bs) for (const b of bs) { const end = a[at] + a[to], gap = b[at] - end;
+    if (a !== b && gap >= 0 && gap <= 6 && a[up] < b[up] + b[th] && b[up] < a[up] + a[th]) out.push(end + gap / 2); }
+  return out; }
+/* 這支角材的中心對到哪條板縫（四捨五入到整數，差半 mm 也算對到）；沒有就 null */
+function seamOf(it) { if (!it || !it.stud) return null;
+  for (const hz of [true, false]) { const c = hz ? it.x + it.w / 2 : it.y + it.h / 2, at = boardSeams(hz).find(v => Math.abs(v - c) <= 0.5);
+    if (at != null) return { hz, at }; }
+  return null; }
 function snapPos(it, x, y, tolPx, grid) {
   const tol = tolPx / view.s; x = Math.max(0, Math.min(maxX(it.w), x)); y = Math.max(0, Math.min(H - it.h, y));
   const xs = [0], ys = [0, H - it.h]; if (env.room) xs.push(env.RW - it.w);
@@ -132,8 +147,15 @@ function snapPos(it, x, y, tolPx, grid) {
   for (const l of lines) for (let i = 0; i + 1 < l.pts.length; i++) { const a = l.pts[i], b = l.pts[i + 1];
     if (a[0] === b[0]) xs.push(a[0], a[0] - it.w); if (a[1] === b[1]) ys.push(a[1], a[1] - it.h); }
   let bx = x, by = y, dx = tol, dy = tol;
-  for (const v of xs) if (v >= 0 && v <= maxX(it.w) && Math.abs(v - x) < dx) { dx = Math.abs(v - x); bx = v; }
-  for (const v of ys) if (v >= 0 && v <= H - it.h && Math.abs(v - y) < dy) { dy = Math.abs(v - y); by = v; }
+  /* 中心先比、再多給 6px：手機上角材只有幾 px 寬，不然永遠先吸到旁邊的邊。放大以後還是對得到邊 */
+  const board = it.stud === false && !it.rc, easy = 6 / view.s;
+  const cx = it.stud ? boardSeams(true).map(v => v - it.w / 2) : board && it.w > it.h ? studMids(it, true).flatMap(v => [v, v - it.w]) : [];
+  const cy = it.stud ? boardSeams(false).map(v => v - it.h / 2) : board && it.h > it.w ? studMids(it, false).flatMap(v => [v, v - it.h]) : [];
+  for (const v of cx) { const d = Math.abs(v - x), k = Math.max(0, d - easy); if (v >= 0 && v <= maxX(it.w) && d < tol && k < dx) { dx = k; bx = v; } }
+  for (const v of cy) { const d = Math.abs(v - y), k = Math.max(0, d - easy); if (v >= 0 && v <= H - it.h && d < tol && k < dy) { dy = k; by = v; } }
+  /* 中心常有半 mm：旁邊剛好有整數的邊（貼牆、接板）就用那個，不留 1 mm 的縫 */
+  for (const v of xs) if (v >= 0 && v <= maxX(it.w) && (Math.abs(v - x) < dx || Math.abs(v - bx) === 0.5)) { dx = Math.min(dx, Math.abs(v - x)); bx = v; }
+  for (const v of ys) if (v >= 0 && v <= H - it.h && (Math.abs(v - y) < dy || Math.abs(v - by) === 0.5)) { dy = Math.min(dy, Math.abs(v - y)); by = v; }
   if (grid && dx === tol) bx = Math.min(maxX(it.w), Math.round(bx / grid) * grid);
   if (grid && dy === tol) by = Math.min(H - it.h, Math.round(by / grid) * grid);
   return [Math.round(bx), Math.round(by)];
@@ -491,8 +513,11 @@ function dragLen(gg, d) {
     sign * S.long, fixedE + sign * S.short];
   for (const b of items) if (b !== it) cand.push(...(hz ? [b.x, b.x + b.w] : [b.y, b.y + b.h]));
   for (const l of lines) for (const q of l.pts) cand.push(hz ? q[0] : q[1]);
-  let best = null, bd = tol; for (const c of cand) if (sign * (c - fixedE) >= min && sign * (c - fixedE) <= allowed && Math.abs(c - raw) <
-    bd) { bd = Math.abs(c - raw); best = c; }
+  let best = null, bd = tol;
+  for (const c of studMids(it, hz)) { const q = Math.abs(c - raw), k = Math.max(0, q - 6 / view.s);  /* 角材中心：下一片也吃得到一半 */
+    if (sign * (c - fixedE) >= min && sign * (c - fixedE) <= allowed && q < tol && k < bd) { bd = k; best = c; } }
+  for (const c of cand) if (sign * (c - fixedE) >= min && sign * (c - fixedE) <= allowed && (Math.abs(c - raw) <
+    bd || best != null && Math.abs(c - best) === 0.5)) { bd = Math.min(bd, Math.abs(c - raw)); best = c; }
   const e = best != null ? best : fixedE + sign * Math.max(min, Math.min(allowed, Math.round(sign * (raw - fixedE) / 10) * 10));
   /* 不能伸進別的材料：那一端停在它的面上 */
   let lim = e; for (const b of items) { if (b === it || hit2(b, i0.x, i0.y, i0.w, i0.h)) continue; const cross = hz ? b.y < i0.y + i0.h &&

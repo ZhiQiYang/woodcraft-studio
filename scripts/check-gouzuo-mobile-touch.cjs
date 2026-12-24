@@ -402,6 +402,19 @@ const scenarios = {
     ok(`${where}：復原兩次，回到複製前`, s.items.length === 5 && item(s, 1).x === 60, s.items.length);
   },
 
+  /* 角材拖到兩片矽酸鈣板的接縫：中心自己對到縫，兩邊各吃一半 */
+  async 'center-snap'(phone, ok) {
+    const cal = (id, x) => ({ id, k: 'cal', stud: false, w: 915, h: 6, x, y: 1200, fixed: false, spec: '36', edge: 'short' });
+    await phone.fresh({ 'gz-sec': section([cal(1, 0), cal(2, 915), stud(3, 700, 1206)], 4) });
+    const where = `${phone.width}x${phone.height}`;
+    await phone.eval(() => [...document.querySelectorAll('#klist [data-k]')].find(e => /角材/.test(e.getAttribute('aria-label')))?.click()); await pause(700);
+    let s = await phone.eval(read.section), it = item(s, 3);
+    await phone.drag([[it.cx, it.cy], [it.cx + (208 * s.view[0]), it.cy]], { steps: 24, gap: 16, wait: 600 }); s = await phone.eval(read.section); it = item(s, 3);
+    ok(`${where}：拖到差 6 mm 的地方放開，中心停在板縫（915）上，底還是貼著板`, it.x === 902 && it.y === 1206, it);
+    ok(`${where}：提示寫中心對到板縫、各吃一半，可以復原`, /中心對到板縫，兩邊各吃一半/.test(s.toast) && /復原/.test(s.toast), s.toast);
+    await phone.tap('#vUndo', undefined, 500); s = await phone.eval(read.section); ok(`${where}：復原一次回到原位`, item(s, 3).x === 700, item(s, 3));
+  },
+
   /* 清空畫布要確認，而且可以復原、重做 */
   async 'clear-canvas'(phone, ok) {
     await phone.fresh({ 'gz-sec': section([stud(1, 0, 1270), board(2, 0, 1303, 400)], 3) });

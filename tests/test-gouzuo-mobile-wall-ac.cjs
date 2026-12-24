@@ -11,7 +11,7 @@ const { section, shipped } = require('./gouzuo-mobile-source.cjs');
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
 const equipment = section('/* ---------- 冷氣、管線（壁掛式）', '/* 改房間只移動原本貼右牆');
-const commands = ['slState', 'editField', 'snapPos', 'sdStoredSetting', 'scheck', 'roomTry', 'setRoom'].map(shipped).join('\n');
+const commands = ['slState', 'editField', 'studMids', 'boardSeams', 'seamOf', 'snapPos', 'sdStoredSetting', 'scheck', 'roomTry', 'setRoom'].map(shipped).join('\n');
 const plain = value => JSON.parse(JSON.stringify(value));
 const RW = 3600, H = 2800;
 const ac = (id, x, y, side = 'l', more = {}) => ({ id, k: 'rc', rc: true, ac: side, stud: false, w: 230, h: 300, x, y, fixed: false, ct: 100, cf: 300, ...more });

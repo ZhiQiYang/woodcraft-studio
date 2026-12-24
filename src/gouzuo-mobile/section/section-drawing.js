@@ -344,6 +344,10 @@ function render() { if (srq) { cancelAnimationFrame(srq); srq = 0; } sN++; ssave
   const bounds = { x0: 8 + gutL(), y0: slActiveId != null || (plan.sections || []).length ? 72 : LS() ? 40 : 64,
     x1: w - 8 - gutR(), y1: vh - 12 };
   const resizing = g && g.t === 'len' && g.p;
+  /* 拖角材時中心對到板縫：藍色虛線穿過縫，手指蓋住也看得到兩頭 */
+  const seam = g && g.t === 'drag' && seamOf(it);
+  if (seam) { const c = seam.hz ? sx(seam.at) : sy(seam.at), m = seam.hz ? sy(it.y + it.h / 2) : sx(it.x + it.w / 2);
+    s += `<path data-seam d="${seam.hz ? `M${c} ${m - 90}V${m + 90}` : `M${m - 90} ${c}H${m + 90}`}" fill="none" stroke="#1f5fe0" stroke-width="2" stroke-dasharray="7 5"/>`; }
   let o = '';
   /* 完成面線：紫色虛線。選到或正在畫的時候才出現圓點和每一段的長度 */
   const drawLine = (pw, on, live) => { if (!pw.length) return; const P = pw.map(q => [sx(q[0]), sy(q[1])]), str = P.map(q => q.join(',')).join(' ');

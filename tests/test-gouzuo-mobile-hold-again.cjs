@@ -9,7 +9,7 @@ const { script, section, shipped } = require('./gouzuo-mobile-source.cjs');
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const historyAndCollision = section('const snapshot = ', '/* ---------- 畫面');
-const commands = ['slState', 'snapPos', 'place', 'dropAt', 'againMat', 'holdArm', 'holdFire', 'dragLock'].map(shipped).join('\n');
+const commands = ['slState', 'studMids', 'boardSeams', 'seamOf', 'snapPos', 'place', 'dropAt', 'againMat', 'holdArm', 'holdFire', 'dragLock'].map(shipped).join('\n');
 const holdMs = Number(/const HOLD_MS = (\d+);/.exec(script)[1]);
 const plain = value => JSON.parse(JSON.stringify(value));
 const stud = (id, x, y) => ({ id, k: 'studV', stud: true, x, y, w: 27, h: 33, fixed: false });
