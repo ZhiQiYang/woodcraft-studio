@@ -9,7 +9,7 @@ const { section, shipped, constant } = require('./gouzuo-mobile-source.cjs');
 
 const materials = section('const MATS = [', '/* ---------- 狀態');
 const history = section('const snapshot = ', '/* ---------- 畫面');
-const commands = ['slState', 'kpCalc', 'keypad', 'cutBoard', 'cutNote', 'editField', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
+const commands = ['slState', 'kpCalc', 'keypad', 'cutBoard', 'cutNote', 'editField', 'dragLen', 'swapEdge', 'rotate', 'startRepeat', 'copySpot', 'copyBoard', 'place', 'gPush', 'gBack', 'scheck', 'sapply']
   .map(shipped).join('\n');
 const run = (c, code) => vm.runInContext(code, c);
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -37,6 +37,7 @@ function fixture(initial = {}) {
     const menuOpen=()=>false,closeMenu=()=>{},hideBar=()=>{},syncViews=()=>{};
     const render=()=>events.push('render'),fitAll=()=>events.push('fit'),zoomTo=()=>events.push('zoom');
     const toast=(message,undo)=>events.push({message,undo});
+    const gutL=()=>0,gutR=()=>0,keepWork=()=>{events.push('keep');return true;};
     const W=()=>390,VH=()=>844,sx=x=>x,sy=y=>y,liftAbove=()=>null,go=()=>{},offFrame=()=>false;
     const ic=()=>'',lsOn=false,toastEl={style:{display:'none'}},app={clientHeight:844};
     ${constant('pnum')}
@@ -265,6 +266,27 @@ test('F08: repeating a board preserves selected stock edge and custom thickness 
     assert.equal(added.spec, spec); assert.equal(added.edge, edge); assert.equal(hz ? added.w : added.h, limit); assert.equal(hz ? added.h : added.w, 12);
     assert.equal(hz ? added.x : added.y, 800); oneUndo(c, before, after);
   }
+});
+
+test('複製板子：尺寸、板規格、深度都一樣，放在最近的空位並且選好；復原一次就拿掉', () => {
+  for (const hz of [true, false]) {
+    const depth = { mode: 'range', start: 100, end: 900 };
+    const c = fixture({ items: [panel({ w: hz ? 700 : 12, h: hz ? 12 : 700, spec: '36', edge: 'short', fixed: true, depth })] }), before = scene(c);
+    c.copyBoard(run(c, 'items[0]')); const after = scene(c), [a, b] = after.items;
+    assert.deepEqual([b.w, b.h, b.spec, b.edge, b.k], [a.w, a.h, '36', 'short', a.k]); assert.deepEqual(b.depth, depth); assert.equal(b.fixed, false, '鎖住不跟著複製，才拖得動');
+    assert.equal(hz ? b.x : b.y, hz ? a.x : a.y); assert.equal(Math.abs(hz ? b.y - a.y : b.x - a.x), 62, '離原來那片 50');
+    run(c, 'items[1].depth.end=5'); assert.equal(run(c, 'items[0].depth.end'), 900, '深度各改各的'); run(c, 'items[1].depth.end=900');
+    assert.equal(run(c, 'sel'), b.id); oneUndo(c, before, after);
+  }
+});
+
+test('複製板子：跳過旁邊的角材；太擠就靠近放；完全沒空位就說明，圖不變', () => {
+  const stud = (id, x, y) => ({ id, k: 'studV', stud: true, x, y, w: 27, h: 33, fixed: false }), core = more => panel({ k: 'core', x: 60, y: 1000, w: 17, h: 80, spec: '48', edge: 'long', ...more });
+  let c = fixture({ items: [core(), stud(2, 77, 1006), stud(3, 300, 1006)] }); c.copyBoard(run(c, 'items[0]'));
+  assert.deepEqual([run(c, 'items[3].x'), run(c, 'items[3].y')], [154, 1000], '冷氣旁那片直的木心板：跳過緊貼的角材，放在兩支角材中間');
+  c = fixture({ RW: 100, H: 400, items: [core({ x: 0, y: 0, h: 400 }), panel({ id: 2, k: 'core', x: 57, y: 0, w: 43, h: 400 })] }); c.copyBoard(run(c, 'items[0]'));
+  assert.equal(run(c, 'items.length'), 3); assert.equal(run(c, 'items[2].x'), 17, '縫只有 40：貼著放');
+  c = fixture({ RW: 30, H: 400, items: [core({ x: 0, y: 0, h: 400 })] }); const before = capture(c, true); c.copyBoard(run(c, 'items[0]')); unchanged(c, before);
 });
 
 test('F08: repeating cannot create a piece whose length is no longer greater than its thickness', () => {

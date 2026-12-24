@@ -195,11 +195,12 @@ function openMenu(auto) { if (sheet.style.display === 'flex' || app.classList.co
     else if (isBoard(it)) add('cut', '裁長度', () => cutBoard(it), 'pri');
     else add('copy', '再放一支', () => startRepeat(it), 'pri');
     if (!it.rc) add('wallH', '深度', () => sdOpenItem(it.id));
+    if (isBoard(it)) add('copy', '複製', () => copyBoard(it));
     if (!it.tile && !it.ac && !it.pipe) add('rot', '轉向', () => rotate(it));
     if (!it.rc) place();
     global();
     if (isBoard(it)) { const S = SPECS[specOf(it)], to = edgeOf(it) === 'long' ? S.short : S.long;
-      add('copy', '再放一支', () => startRepeat(it)); add('swap', `換${to === S.long ? '長邊' : '短邊'}`, () => swapEdge(it)); }
+      add('extend', '接一片', () => startRepeat(it)); add('swap', `換${to === S.long ? '長邊' : '短邊'}`, () => swapEdge(it)); }
     add('trash', '刪除', () => { if (!items.includes(it)) return; pushUndo(); items = items.filter(i => i !== it); sel = null; render();
       toast(`刪除了「${label(it)}」。`, true); }, 'dan');
     add('pin', it.fixed ? '解除鎖住' : '鎖住不動', () => { if (!items.includes(it)) return; pushUndo(); it.fixed = !it.fixed; render();

@@ -251,6 +251,26 @@ function startRepeat(it) {
     if (old.parts) ext.set(`${old.span}÷${old.parts}`); look(); };
   draw(); look();
 }
+/* ---------- 複製板子 ---------- */
+/* 找旁邊的空位：直的板子先找左右，橫的先找上下，挑最近的。盡量離別的材料 50，手指才點得到；真的太擠才靠近或貼著 */
+function copySpot(it) {
+  const along = (hz, dir, gap) => { const [p, n] = hz ? ['x', 'w'] : ['y', 'h'], size = it[n]; let at = dir > 0 ? it[p] + size + gap : it[p] - size - gap;
+    for (let k = items.length; k >= 0; k--) { const x = hz ? at : it.x, y = hz ? it.y : at;
+      if (at < 0 || at + size > (hz ? maxX(0) : H)) return null;
+      const b = items.find(o => hz ? hit2(o, x - gap, y, it.w + 2 * gap, it.h) : hit2(o, x, y - gap, it.w, it.h + 2 * gap));
+      if (!b) return sectionPlacementError(x, y, it.w, it.h) ? null : { x, y, far: Math.abs(at - it[p]) };
+      at = dir > 0 ? Math.max(at + 1, b[p] + b[n] + gap) : Math.min(at - 1, b[p] - size - gap); }
+    return null; };
+  for (const hz of it.h >= it.w ? [true, false] : [false, true]) {
+    const spots = [50, 20, 0].flatMap((gap, i) => [1, -1].map(dir => along(hz, dir, gap)).filter(Boolean).map(q => ({ ...q, cost: q.far + i * 100 })));
+    if (spots.length) return spots.sort((a, b) => a.cost - b.cost)[0]; }
+  return null; }
+/* 厚度、裁好的長度、方向、板規格和深度都照原來那片；鎖住不跟著複製，因為下一步就是拖到位置 */
+function copyBoard(it) { if (!items.includes(it)) return;
+  const at = copySpot(it); if (!at) return toast('旁邊沒有空位可以放複製的板子。先把旁邊的材料移開一點。');
+  const aw = items.some(i => i.ac || i.pipe) ? acMsgs() : null;
+  const q = place(matOf(it.k), at.x, at.y, { w: it.w, h: it.h, spec: specOf(it), edge: edgeOf(it), ...(it.depth ? { depth: JSON.parse(JSON.stringify(it.depth)) } : {}) }, '', 'near');
+  if (q) toast(aw && acNote(aw) || `複製好了，長 ${fmt(boardLen(it))}。直接拖到要放的位置。`, true); }
 function rotate(it) { if (!items.includes(it)) return;
   if (it.w > H || env.room && it.h > env.RW) return toast(`轉向後需要寬 ${fmt(it.h)}、高 ${fmt(it.w)} mm；房間只有寬 ${fmt(env.RW)}、高 ${fmt(H)} mm，沒有轉。`);
   const cb = tryEdit(it, () => { const w = it.h, h = it.w, t = onT(it) && it.y + it.h === H, r = env.room && it.x + it.w === env.RW;
