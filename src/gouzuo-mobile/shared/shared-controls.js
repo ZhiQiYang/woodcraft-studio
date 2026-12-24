@@ -235,7 +235,7 @@ function openGlobalTools() {
       on && ['plan', '回平面圖', scBack], on && items.some(it => scOverflow(it)) && ['room', '超出房間', scOverflowMenu]]],
     ['範本、用料', [['tpl', '範本', openTemplates], ['tpl', '存成範本', mtSaveDialog, '', !mtCanSave()],
       mtSourceEntry() && ['tpl', '更新這個範本', mtUpdateCurrent, '', !mtCanSave()], ['bill', '用料', sdOpenBill], ['acw', '冷氣包樑', awOpen]]],
-    ['畫面', [['wallH', '看牆面', () => fitHome(true)], ['fit', '看全部', () => fitAll(true)], [LS() ? 'phoneL' : 'phoneP', '畫面方向', openOrient]]]
+    ['畫面', [['wallH', '看牆面', () => fitHome(true)], ['fit', '看全部', () => fitAll(true)], [LS() ? 'phoneL' : 'phoneP', '畫面方向', openOrient], typeof asOn === 'function' && asOn() && ['text', 'Claude 娘', () => asOpen(true)]]]
   ];
   const tools = [], key = t => { tools.push(t); return `<button type="button" class="btn ${t[3] || ''}" data-tool="${tools.length - 1}"${
     t[4] ? ' disabled' : ''}>${ic(t[0])}<span>${t[1].split('|').map(esc).join('<br>')}</span></button>`; };

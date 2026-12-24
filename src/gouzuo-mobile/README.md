@@ -17,6 +17,7 @@
 | 冷氣包樑與立面排料 | `features/ac-wrap.js`、`features/elevation.js` | ac-wrap、elevation |
 | 換圖、工具盒、抽屜 | `core/page-switch.js`、`core/startup-debug.js`、`shared/shared-controls.js` | navigation、global-tools、ball-layer |
 | 存檔、跨分頁、離頁 | `plan/plan-history.js`、`plan/plan-recovery.js`、`section/section-storage.js`、`core/page-lifecycle.js` | section-persistence、material-depth-persistence |
+| 助手 Claude 娘（`?ai`） | `features/assistant-commands.js` 的 `AS_CMD`、`features/assistant.js` | assistant |
 | 檔案匯入匯出與我的範本 | `core/project-files.js`、`features/templates.js` | templates-io、templates-store、templates-scene |
 | 版面、單檔產生、版本 | `styles.css`、`index.template.html`、根目錄的 `scripts/build-gouzuo-mobile.mjs` | build、dimension-layout |
 

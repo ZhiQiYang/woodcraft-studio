@@ -416,6 +416,35 @@ const scenarios = {
   },
 
   /* 清空畫布要確認，而且可以復原、重做 */
+  /* Claude 娘：用假回覆，不連線。看的是「一步一步做給人看、畫布沒被蓋住、停得下來、整次退得掉」。 */
+  async assistant(phone, ok) {
+    const where = `${phone.width}x${phone.height}`, base = phone.url;
+    await phone.fresh(); ok(`${where}：平常的網址沒有助手`, await phone.eval(() => !document.getElementById('as-fab') && !window.__gzAssist));
+    phone.url = base + (base.includes('?') ? '&' : '?') + 'ai'; await phone.fresh({ 'gz-sec': section([], 1) });
+    await phone.eval(() => { const A = __gzAssist.AS, U = (id, name, input) => ({ type: 'tool_use', id, name, input }), room = { points: [[0, 0], [4200, 0], [4200, 3300], [0, 3300]], name: '主臥' };
+      const R = window.__replies = [{ stop_reason: 'tool_use', content: [U('a', 'draw_room', room), U('b', 'opening', { room: 1, wall: 1, type: 'window', from_start: 1200, width: 1800, height: 1200, sill: 900 }), U('c', 'cut_section', { room: 1, look: 'left', at: 2100, height: 2700 })] },
+        { stop_reason: 'tool_use', content: [U('d', 'go_to', { page: 'section', section: 'A' }), U('e', 'place_material', { material: 'stud', x: 150, y: 2667 }), U('f', 'place_material', { material: 'calcium', x: 150, y: 2661, width: 915, height: 6 }), U('g', 'place_material', { material: 'stud', x: 160, y: 2667 }), U('h', 'bill', { of: 'section' })] },
+        { stop_reason: 'end_turn', content: [{ type: 'text', text: '剖面 A 畫好了。' }] },
+        { stop_reason: 'tool_use', content: Array.from({ length: 9 }, (_, i) => U('s' + i, 'place_material', { material: 'stud', x: 300 + i * 100, y: 0 })) }];
+      window.__sent = []; A.makeClient = () => ({ beta: { messages: { stream: q => { __sent.push(q.messages.length); const m = R.shift(); return { on() {}, abort() {}, finalMessage: () => new Promise(r => setTimeout(() => r({ ...m, usage: {} }), 250)) }; } } } }); });
+    const look = () => phone.eval(() => { const box = e => e && e.offsetParent ? (r => [r.left, r.top, r.right, r.bottom].map(Math.round))(e.getBoundingClientRect()) : null, q = s => document.querySelector(s);
+      return { busy: __gzAssist.AS.busy, strip: box(q('#as-strip')), panel: box(q('#as-panel')), fab: box(q('#as-fab')), dock: box(q('#dock')), say: q('#as-strip p').textContent, items: __gz.items.length, rooms: __gz.plan.rooms.length, cuts: (__gz.plan.sections || []).length, page: __gz.page,
+        toast: q('#toast').offsetParent ? q('#toast').innerText : '', share: box(q('[data-sd-share]')), log: [...document.querySelectorAll('.as-log p')].map(e => e.className + ' ' + e.innerText), steps: __gzAssist.AS.steps }; });
+    const until = async (test, ms = 15000) => { const end = Date.now() + ms; let s; do { s = await look(); if (test(s)) return s; await pause(60); } while (Date.now() < end); return s; };
+    const ask = async t => { await phone.tap('#as-fab', undefined, 250); await phone.eval(v => { const a = document.querySelector('#as-panel textarea'); a.value = v; a.dispatchEvent(new Event('input')); }, t); await phone.tap('#as-panel form .pri', undefined, 120); };
+    await ask('照圖做窗邊的剖面'); let s = await until(v => v.rooms === 1);
+    ok(`${where}：做的時候對話收起來，只有一條蓋在工具列上，畫布沒有少`, s.busy && !s.panel && !s.fab && s.strip && (phone.width > phone.height ? s.strip[0] >= s.dock[0] - 12 : s.strip[1] >= s.dock[1] - 12), s);
+    ok(`${where}：那一條寫著正在做什麼`, /主臥|窗/.test(s.say), s.say); ok(`${where}：一步一步來，房間好了剖面還沒切`, s.cuts === 0, s);
+    await phone.tapAt(phone.width / 2, phone.height / 2, 80); s = await look(); ok(`${where}：做的時候點畫布，說要先按停止`, /先按「停止」/.test(s.toast), s.toast);
+    s = await until(v => !v.busy); ok(`${where}：平面、剖面、材料都照順序做好，重疊的那支沒放`, s.rooms === 1 && s.cuts === 1 && s.items === 2 && s.page === 'sec' && s.steps === 5, s);
+    ok(`${where}：打開的料單沒有被那一條蓋住`, s.share && (phone.width > phone.height ? s.share[2] <= s.strip[0] + 1 : true), [s.share, s.strip]);
+    const covered = await phone.eval(() => { const b = document.querySelector('[data-sd-share]'); b.scrollIntoView(); const r = b.getBoundingClientRect(); return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }); ok(`${where}：料單最下面的鍵按得到`, !covered);
+    await phone.tap('#as-strip [data-as="open"]', undefined, 300); s = await look(); ok(`${where}：看得到每一步和回覆，沒做成的寫原因`, s.log.some(t => /bad/.test(t) && /會壓到/.test(t)) && /畫好了/.test(s.log.at(-1)), s.log);
+    await phone.tap('#as-panel [data-as="undo"]', undefined, 500); s = await look(); ok(`${where}：一鍵把整次退掉`, s.rooms === 0 && s.cuts === 0 && s.items === 0 && !s.panel, s);
+    await phone.eval(() => __gz.switchPage('sec')); await ask('放一排'); s = await until(v => v.items >= 2); await pause(700); await phone.tap('#as-strip [data-as="stop"]', undefined, 100); s = await until(v => !v.busy);
+    ok(`${where}：按停止就停，沒有把剩下的做完`, s.items >= 2 && s.items < 9, s.items); await phone.tap('#as-strip [data-as="shut"]', undefined, 200); s = await look(); ok(`${where}：收起來以後工具列回來`, !s.strip && !!s.fab, s);
+    ok(`${where}：對話只往後加`, await phone.eval(() => __sent.join() === '1,3,5,7'), await phone.eval(() => __sent)); phone.url = base;
+  },
   async 'clear-canvas'(phone, ok) {
     await phone.fresh({ 'gz-sec': section([stud(1, 0, 1270), board(2, 0, 1303, 400)], 3) });
     const count = async () => (await phone.eval(read.section)).items.filter(i => !i.rc).length;
