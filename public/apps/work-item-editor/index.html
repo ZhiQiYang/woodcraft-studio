@@ -1203,6 +1203,9 @@ body.phone-ui.touch-ui .item-meta-inline :is(input,select){min-height:38px}
 .aim-fab[data-s=error] .aim-badge{background:#c62f2f}
 .aim-badge i{width:4px;height:4px;border-radius:50%;background:#fff;animation:aim-dot 1s infinite}
 .aim-badge i:nth-child(2){animation-delay:.15s}.aim-badge i:nth-child(3){animation-delay:.3s}
+@media (max-width:350px){.aim-hd .aim-pic{display:none}}
+#aim-root.morph .aim-pic{animation:aim-morph .5s ease-out}
+@keyframes aim-morph{0%{transform:scale(.2) rotate(-200deg);filter:brightness(2.2)}70%{transform:scale(1.12) rotate(8deg)}100%{transform:none}}
 @keyframes aim-bob{50%{transform:translateY(-3px)}}
 @keyframes aim-hop{45%{transform:translateY(-9px) scale(1.04)}}
 @keyframes aim-shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
@@ -7213,21 +7216,31 @@ const AI_SDK = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.22.0/+esm';
 const AI_KEY_LS = 'work_item_editor_ai_key', AI_CFG_LS = 'work_item_editor_ai_cfg', AI_FIX_MAX = 3;
 /* 每百萬 token 美元（輸入、輸出、快取讀、快取寫）——只用來顯示估算費用 */
 const AI_MODEL = 'claude-sonnet-5-5'; /* 平常用的模型。121F：5.6 只在「設定」裡手動選；試過沒問題、使用者同意後再改這裡 */
-const AI_MODELS = { 'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5', opt: 'Sonnet 5.5（平常用）' }, 'claude-sonnet-5-6': { label: 'Claude Sonnet 5.6', opt: 'Sonnet 5.6（試用）' } };
-const AI_PRICE = { 'claude-opus-5-5': [4, 20, 0.2, 5], 'claude-sonnet-5-5': [2, 10, 0.1, 2.5], 'claude-sonnet-5-6': [2, 10, 0.1, 2.5], 'claude-opus-5': [5, 25, 0.5, 6.25], 'claude-opus-4-8': [5, 25, 0.5, 6.25], 'claude-sonnet-5': [2, 10, 0.2, 2.5] };
+const AI_MODELS = { 'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5', opt: 'Sonnet 5.5（平常用）' }, 'claude-sonnet-5-6': { label: 'Claude Sonnet 5.6', opt: 'Sonnet 5.6（試用）' }, 'gpt-6.2-sol': { who: 'gpt', label: 'GPT-6.2 Sol', opt: 'GPT-6.2 Sol' } };
+const AI_PRICE = { 'claude-opus-5-5': [4, 20, 0.2, 5], 'claude-sonnet-5-5': [2, 10, 0.1, 2.5], 'claude-sonnet-5-6': [2, 10, 0.1, 2.5], 'claude-opus-5': [5, 25, 0.5, 6.25], 'claude-opus-4-8': [5, 25, 0.5, 6.25], 'claude-sonnet-5': [2, 10, 0.2, 2.5], 'gpt-6.2-sol': [2, 10, 0.1, 2.5] };
+/* 121H 兩個角色：各自的名字、公司、金鑰存放位置（claude 沿用舊的）、預設模型、說明文字。other＝對方公司的金鑰樣子，貼錯邊就不存 */
+const AI_GPT_URL = 'https://api.openai.com/v1/responses';
+const AI_WHO = {
+  claude: { name: 'Claude 娘', co: 'Anthropic', api: 'Claude', ls: AI_KEY_LS, model: AI_MODEL, cfg: 'model', bill: 'Claude Console', hint: 'sk-ant-…', looks: /^sk-ant-/, other: /^sk-(proj|svcacct|admin)-/, clear: 'key-clear', where: '金鑰在 platform.claude.com 的 API Keys 建立。' },
+  gpt: { name: 'GPT 娘', co: 'OpenAI', api: 'OpenAI', ls: 'work_item_editor_ai_key_gpt', model: 'gpt-6.2-sol', cfg: 'gptModel', bill: 'OpenAI Platform', hint: 'sk-proj-…', looks: /^sk-/, other: /^sk-ant-/, clear: 'key-clear-gpt', where: '金鑰在 platform.openai.com 的 API keys 建立。要用 ChatGPT Pro／Business 每月送的額度：先在 ChatGPT 的「設定 → 帳單」領取，再到領取時選的那個組織建立金鑰。' },
+};
+function aiWho() { return AI.who || (AI.who = aiCfgRaw().who === 'gpt' ? 'gpt' : 'claude'); }
+const aiW = () => AI_WHO[aiWho()], aiSideOf = (m) => AI_MODELS[m].who || 'claude';
+const aiModelOpts = (cfg) => Object.entries(AI_MODELS).filter(([k]) => aiSideOf(k) === cfg.who).map(([k, m]) => `<option value="${k}"${k === cfg.model ? ' selected' : ''}>${m.opt}</option>`).join('');
 const SCRIPT_SPEC = SCRIPT_MANUAL
   .replace(/^.*?\n/, '【備用格式】以下規則只在「施工方案」不足、需要逐件描述工項時適用。一般需求依後面的接案規則處理。\n')
   .replace('天花板、壁掛這類工項，請用「在地面組裝」的姿勢描述。','安裝高度須符合使用者意圖，禁止挪到地面避開檢查。');
 const AI_RULES = '\n\n【回覆方式】先用一兩句繁體中文說明你做了什麼，接著只輸出一份完整的施工方案或備用劇本 JSON（放在 json 程式碼區塊裡，只放一份）。如果要求不清楚、或劇本格式做不到，不要硬做：用繁體中文說明原因並提出要確認的問題，這時不要輸出 JSON。使用者只是聊天、問問題、要你說明或檢查目前工項時，直接用繁體中文簡短回答，也不要輸出 JSON。說明文字用純文字，不要用 Markdown 標記（程式碼區塊只給劇本 JSON 用）。你在介面上的名字是「Claude 娘」，說話親切、精簡。';
-const AI = { msgs: [], log: [], busy: false, cancel: false, stream: null, open: false, last: null, usd: 0, tok: 0, makeClient: null, SDK: null, keyMem: '', live: '', liveText: '', itemId: null, bc: null, sentSig: '', unread: '', photo: false, turn: null };
+const AI = { msgs: [], log: [], busy: false, cancel: false, stream: null, open: false, last: null, usd: 0, tok: 0, makeClient: null, SDK: null, keyMem: '', live: '', liveText: '', itemId: null, bc: null, sentSig: '', unread: '', photo: false, turn: null, who: '' };
 function aiEnabled() { if (AI_LIVE) return true; try { return new URLSearchParams(location.search).has('ai'); } catch { return false; } }
-function aiKeyGet() { if (AI.keyMem) return AI.keyMem; try { return localStorage.getItem(AI_KEY_LS) || ''; } catch { return ''; } }
-function aiKeySet(k, remember) { AI.keyMem = k || ''; try { if (k && remember) localStorage.setItem(AI_KEY_LS, k); else localStorage.removeItem(AI_KEY_LS); } catch {} }
-function aiKeyRemembered() { try { return !!localStorage.getItem(AI_KEY_LS); } catch { return false; } }
+function aiKeyGet() { if (AI.keyMem) return AI.keyMem; try { return localStorage.getItem(aiW().ls) || ''; } catch { return ''; } }
+function aiKeySet(k, remember) { AI.keyMem = k || ''; try { if (k && remember) localStorage.setItem(aiW().ls, k); else localStorage.removeItem(aiW().ls); } catch {} }
+function aiKeyRemembered() { try { return !!localStorage.getItem(aiW().ls); } catch { return false; } }
 const aiKeyMask = (k) => k ? `${k.slice(0, 7)}…${k.slice(-4)}` : '';
-function aiCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(AI_CFG_LS) || '{}') || {}; } catch {} return { model: Object.hasOwn(AI_MODELS, c.model) ? c.model : AI_MODEL, withCur: c.withCur !== false, fab: c.fab !== false }; }
-function aiCfgSave(p) { try { localStorage.setItem(AI_CFG_LS, JSON.stringify({ ...aiCfg(), ...p })); } catch {} }
-function aiSystem() { return [{ type: 'text', text: SCRIPT_SPEC + AI_RULES + AI_DESIGN_RULES + AI_PHOTO_RULES + AI_GUIDE, cache_control: { type: 'ephemeral' } }]; }
+function aiCfgRaw() { try { return JSON.parse(localStorage.getItem(AI_CFG_LS) || '{}') || {}; } catch { return {}; } }
+function aiCfg() { const c = aiCfgRaw(), who = aiWho(), W = AI_WHO[who], m = c[W.cfg]; return { who, model: Object.hasOwn(AI_MODELS, m) && aiSideOf(m) === who ? m : W.model, withCur: c.withCur !== false, fab: c.fab !== false }; }
+function aiCfgSave({ model, ...p }) { if (model !== undefined) p[aiW().cfg] = model; try { localStorage.setItem(AI_CFG_LS, JSON.stringify({ ...aiCfgRaw(), ...p })); } catch {} }
+function aiSystem() { return [{ type: 'text', text: (SCRIPT_SPEC + AI_RULES + AI_DESIGN_RULES + AI_PHOTO_RULES + AI_GUIDE).replaceAll('Claude 娘', aiW().name), cache_control: { type: 'ephemeral' } }]; }
 /* 121G 用什麼裝置、在哪個畫面：教操作時才講得對。不含工項或步驟名稱（使用者可以選擇不附工項） */
 function aiScreen() {
   const st = { 1: '第 1 步原料準備', 2: '第 2 步裁切加工', 3: '第 3 步施工子步驟' };
@@ -7241,6 +7254,7 @@ function aiUserText(item, ask, withCur, first, followUp, same) {
 /* 請求內容：串流、adaptive thinking、effort medium；🔒 121A 不設備援模型（拒答就直接告訴使用者）。
    121F：AI.photo＝這段對話附過圖。之後的請求不再帶圖（🔒 121E），前文和當時不同，那時的思考內容就接不上；不說明的話 Sonnet 5.6 會回 400，所以請 API 略過接不上的部分 */
 function aiParams(model, msgs) {
+  if (aiSideOf(model) === 'gpt') return aiGptParams(model, msgs);
   const q = { model, max_tokens: 64000, thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' }, system: aiSystem(), messages: msgs };
   if (AI.photo) { q.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' }; q.betas = ['thinking-binding-controls-2026-08-01']; }
   return q;
@@ -7264,10 +7278,12 @@ function aiShow(t) {
 }
 async function aiClient(key, withImages = false) {
   if (AI.makeClient) return AI.makeClient(key);
+  if (aiWho() === 'gpt') return aiGptClient(key, withImages ? 0 : 2);
   if (!AI.SDK) { let mod; try { mod = await import(AI_SDK); } catch (e) { const er = new Error('SDK_LOAD'); er.cause = e; throw er; } AI.SDK = mod.default || mod.Anthropic; }
   return new AI.SDK({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: withImages ? 0 : 2 });
 }
 function aiErrText(e) {
+  if (e && e.gpt) return aiGptErr(e.gpt);
   const S = AI.SDK, is = (n) => !!(S && typeof S[n] === 'function' && e instanceof S[n]);
   if (e && e.message === 'SDK_LOAD') return '下載 Claude 元件失敗：請確認網路正常；公司網路或擋廣告外掛可能擋住 cdn.jsdelivr.net。';
   if ((e && e.message === 'CANCEL') || is('APIUserAbortError')) return '已停止。';
@@ -7330,28 +7346,29 @@ function aiPaint() {
     else { lg.innerHTML = aiLogHtml() || aimHelloHtml(); lg.dataset.n = String(AI.log.length); }
     if (atB || !AI.live) bd.scrollTop = bd.scrollHeight; }
   const ok = document.getElementById('m-ai-send'); if (ok) { ok.textContent = AI.busy ? '停止' : '送出'; ok.className = `btn btn-sm ${AI.busy ? 'btn-danger' : 'btn-primary'}`; }
+  const mb = document.getElementById('aim-morph'); if (mb) mb.disabled = AI.busy;
   const nw = document.getElementById('m-ai-new'); if (nw) nw.disabled = AI.busy || (!AI.log.length && !AIM_PHOTOS.length);
-  const ft = document.getElementById('m-ai-foot'), tn = AI.turn; if (ft) ft.textContent = AI.tok ? `${tn ? `上一則：${AI_MODELS[tn.model].label}，${tn.sec} 秒，約 ${Math.round(tn.tok / 100) / 10}k token、US$${tn.usd.toFixed(3)}。` : ''}這次對話共用了約 ${Math.round(AI.tok / 100) / 10}k token，估算約 US$${AI.usd.toFixed(AI.usd < 0.1 ? 3 : 2)}（實際以 Claude Console 帳單為準）` : '';
+  const ft = document.getElementById('m-ai-foot'), tn = AI.turn; if (ft) ft.textContent = AI.tok ? `${tn ? `上一則：${AI_MODELS[tn.model].label}，${tn.sec} 秒，約 ${Math.round(tn.tok / 100) / 10}k token、US$${tn.usd.toFixed(3)}。` : ''}這次對話共用了約 ${Math.round(AI.tok / 100) / 10}k token，估算約 US$${AI.usd.toFixed(AI.usd < 0.1 ? 3 : 2)}（實際以 ${aiW().bill} 帳單為準）` : '';
 }
 function aiKeyHtml(chg) {
   const k = aiKeyGet();
   if (k && !chg) return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">API 金鑰：<code>${esc(aiKeyMask(k))}</code><span style="color:var(--text-secondary);font-size:12px;">${aiKeyRemembered() ? '（記在這台電腦）' : '（關掉分頁就忘記）'}</span><button class="btn btn-sm" id="m-ai-key-chg">換金鑰</button><button class="btn btn-sm" id="m-ai-key-del">清除金鑰</button></div>`;
-  return `<div style="line-height:1.6;"><div style="display:flex;gap:8px;align-items:center;"><input class="input" id="m-ai-key" type="text" name="ai-k-${Date.now().toString(36)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="貼上${k ? '新的 ' : ' '}API 金鑰（sk-ant-…）" style="flex:1;min-width:0;-webkit-text-security:disc;"><button class="btn btn-sm btn-primary" id="m-ai-key-ok">儲存</button>${k ? '<button class="btn btn-sm" id="m-ai-key-back">取消</button>' : ''}</div>
+  return `<div style="line-height:1.6;"><div style="display:flex;gap:8px;align-items:center;"><input class="input" id="m-ai-key" type="text" name="ai-k-${Date.now().toString(36)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="貼上${k ? '新的 ' : ' '}API 金鑰（${aiW().hint}）" style="flex:1;min-width:0;-webkit-text-security:disc;"><button class="btn btn-sm btn-primary" id="m-ai-key-ok">儲存</button>${k ? '<button class="btn btn-sm" id="m-ai-key-back">取消</button>' : ''}</div>
   <label style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;"><input type="checkbox" id="m-ai-key-rem"${aiKeyRemembered() ? ' checked' : ''}>記在這台電腦（不勾＝關掉分頁就忘記）</label>
-  <div style="font-size:12px;color:var(--text-secondary);">金鑰在 platform.claude.com 的 API Keys 建立。只存在這個瀏覽器，送出時直接傳給 Claude API；同一個網站的其他工具也讀得到，請只在自己的電腦記住金鑰。</div></div>`;
+  <div style="font-size:12px;color:var(--text-secondary);">${aiW().where}只存在這個瀏覽器，送出時直接傳給 ${aiW().api} API；同一個網站的其他工具也讀得到，請只在自己的電腦記住金鑰。</div></div>`;
 }
 function aiBindKey(chg) {
   const box = document.getElementById('m-ai-keybox'); if (!box) return;
   const redo = (c) => { box.innerHTML = aiKeyHtml(c); aiBindKey(c); if (c) document.getElementById('m-ai-key')?.focus(); };
   const ok = document.getElementById('m-ai-key-ok'), inp = document.getElementById('m-ai-key');
   if (ok && inp) {
-    const save = () => { const k = inp.value.trim(); if (!k) { showToast('請先貼上 API 金鑰', 'warning'); inp.focus(); return; } if (!/^sk-ant-/.test(k)) showToast('這看起來不像 Claude 的 API 金鑰（通常以 sk-ant- 開頭），還是先存起來', 'warning'); aiKeySet(k, !!document.getElementById('m-ai-key-rem')?.checked); redo(false); aimKeySync(); document.getElementById('m-ai-ask')?.focus(); };
+    const save = () => { const k = inp.value.trim(); if (!k) { showToast('請先貼上 API 金鑰', 'warning'); inp.focus(); return; } const W = aiW(); if (W.other.test(k)) { showToast(`這是另一家的金鑰，沒有存。${W.name}要用 ${W.co} 的金鑰（${W.hint}）`, 'warning'); inp.select(); return; } if (!W.looks.test(k)) showToast(`這看起來不像 ${W.api} 的 API 金鑰（通常以 ${W.hint.slice(0, -1)} 開頭），還是先存起來`, 'warning'); aiKeySet(k, !!document.getElementById('m-ai-key-rem')?.checked); redo(false); aimKeySync(); document.getElementById('m-ai-ask')?.focus(); };
     ok.onclick = save; inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); save(); } });
   }
   const bc = document.getElementById('m-ai-key-chg'), del = document.getElementById('m-ai-key-del'), back = document.getElementById('m-ai-key-back');
   if (bc) bc.onclick = () => redo(true);
   if (back) back.onclick = () => redo(false);
-  if (del) del.onclick = () => { aiKeySet('', false); try { AI.bc && AI.bc.postMessage('key-clear'); } catch {} redo(false); aimKeySync(); showToast('已清除這個瀏覽器裡的 API 金鑰（其他開著的編輯器分頁也一起清掉）'); };
+  if (del) del.onclick = () => { aiKeySet('', false); try { AI.bc && AI.bc.postMessage(aiW().clear); } catch {} redo(false); aimKeySync(); showToast(`已清除這個瀏覽器裡 ${aiW().api} 的 API 金鑰（其他開著的編輯器分頁也一起清掉）`); };
 }
 function aiResultHtml(r) {
   if (!r) return '';
@@ -7417,13 +7434,13 @@ async function aiSend(ask, shown, followUp, photos = []) {
   if (r.kind === 'ok') document.getElementById('m-ai-result')?.scrollIntoView?.({ block: 'start' }); else document.getElementById('m-ai-ask')?.focus();
   return r;
 }
-function aiSendNote(withCur) { return `送出時會傳給 Anthropic：格式說明書、${withCur ? '目前工項的劇本與檢查報告、房間淨尺寸與模數摘要（不含圖檔）、' : '（不附目前工項）'}你的要求與之前的文字對話。只傳本次手動附上的圖片，不自動附帶工項圖面。每次送出都會使用 API 額度。AI 回覆後先預覽，按「套用」才會改動。`; }
+function aiSendNote(withCur) { return `送出時會傳給 ${aiW().co}：格式說明書、${withCur ? '目前工項的劇本與檢查報告、房間淨尺寸與模數摘要（不含圖檔）、' : '（不附目前工項）'}你的要求與之前的文字對話。只傳本次手動附上的圖片，不自動附帶工項圖面。每次送出都會使用 API 額度。AI 回覆後先預覽，按「套用」才會改動。`; }
 function aiItemNote(cur) { if (!AI.msgs.length || !AI.itemId || !cur || AI.itemId === cur.id) return ''; const o = appState.library.find(x => x.id === AI.itemId); return `這段對話是在${o ? `工項「${o.name}」` : '另一個工項'}開始的；要改目前這個工項，建議先按「新對話」。`; }
 function openAiRun() { closeAllDropdowns(); aimOpen(true); }
 (() => {
   if (!aiEnabled()) return; const pb = document.getElementById('btn-ai-paste'); if (!pb) return;
-  try { AI.bc = new BroadcastChannel('work_item_editor_ai'); AI.bc.onmessage = (e) => { if (e.data !== 'key-clear') return; AI.keyMem = ''; const box = AI.open && document.getElementById('m-ai-keybox'); if (box && !document.getElementById('m-ai-key')) { box.innerHTML = aiKeyHtml(); aiBindKey(); } }; } catch {}
-  pb.insertAdjacentHTML('afterend', '<button class="btn dropdown-item" id="btn-ai-run">問 Claude 娘（AI）…</button>');
+  try { AI.bc = new BroadcastChannel('work_item_editor_ai'); AI.bc.onmessage = (e) => { const w = Object.keys(AI_WHO).find(k => AI_WHO[k].clear === e.data); if (!w) return; if (w !== aiWho()) { if (AI_SIDE[w]) AI_SIDE[w].keyMem = ''; return; } AI.keyMem = ''; const box = AI.open && document.getElementById('m-ai-keybox'); if (box && !document.getElementById('m-ai-key')) { box.innerHTML = aiKeyHtml(); aiBindKey(); } }; } catch {}
+  pb.insertAdjacentHTML('afterend', '<button class="btn dropdown-item" id="btn-ai-run">問 ' + aiW().name + '（AI）…</button>');
   document.getElementById('btn-ai-run').onclick = openAiRun; setTimeout(aimInit, 0);
 })();
 
@@ -12980,7 +12997,7 @@ function aimSync() {
     const t = document.getElementById('aim-say'); if (t) t.textContent = AIM_SAY[st] || '要做什麼？跟我說';
     aimRest();
   }
-  AIM.fab.setAttribute('aria-label', `${AIM_CHAR.name}（AI 助手）：${AI.open ? '關閉對話' : AI.busy ? '處理中，打開對話' : AI.unread === 'done' ? '已回覆，打開對話' : AI.unread === 'error' ? '沒有成功，打開對話' : '打開對話'}`);
+  AIM.fab.setAttribute('aria-label', `${aiW().name}（AI 助手）：${AI.open ? '關閉對話' : AI.busy ? '處理中，打開對話' : AI.unread === 'done' ? '已回覆，打開對話' : AI.unread === 'error' ? '沒有成功，打開對話' : '打開對話'}`);
   AIM.fab.setAttribute('aria-expanded', String(AI.open));
 }
 /* 只有待機時才倒數休息；狀態一變就重算 */
@@ -13016,7 +13033,7 @@ function aimPlace() {
   if (AI.open) Object.entries(aimPanelBox(aimView(), AIM.pos, n, ph, land)).forEach(([k, v]) => { AIM.panel.style[k] = v + 'px'; });
 }
 function aimHelloHtml() {
-  return `<div class="aim-mini" style="padding:2px;">我是 ${AIM_CHAR.name}。先說想做什麼，尺寸還沒定也可以。看完草稿可以接著說「間距改 30 公分，其他照舊」，按「套用」才會改動。</div>${['檢查這個工項，有沒有不合理的地方？', '做一面寬高各 240 公分的隔間，立柱每 40 公分，先不封板', '玄關放一個四格開放櫃，寬 90、高 120、深 30 公分，先不做背板', '怎麼把一支料用同樣間距複製五支？'].map(t => `<button type="button" class="aim-chip" data-aim-fill>${esc(t)}</button>`).join('')}`;
+  return `<div class="aim-mini" style="padding:2px;">我是 ${aiW().name}。先說想做什麼，尺寸還沒定也可以。看完草稿可以接著說「間距改 30 公分，其他照舊」，按「套用」才會改動。</div>${['檢查這個工項，有沒有不合理的地方？', '做一面寬高各 240 公分的隔間，立柱每 40 公分，先不封板', '玄關放一個四格開放櫃，寬 90、高 120、深 30 公分，先不做背板', '怎麼把一支料用同樣間距複製五支？'].map(t => `<button type="button" class="aim-chip" data-aim-fill>${esc(t)}</button>`).join('')}`;
 }
 /* 面板不擋編輯，使用者可能已經切到別的工項：提醒文字隨時更新 */
 function aimNote() {
@@ -13059,7 +13076,7 @@ function aimSubmit() {
   return request;
 }
 function aimPics(box) {
-  const m = {}; for (const [k, v] of Object.entries(box.matches('.aim-full') ? AIM_CHAR.full : AIM_CHAR.frames)) { const im = document.createElement('img'); im.alt = ''; im.draggable = false; im.src = 'data:image/webp;base64,' + v; if (k === 'blink') im.className = 'bk'; box.append(im); m[k] = im; }
+  const m = {}; for (const [k, v] of Object.entries((aiWho() === 'gpt' ? AIM_GPT : AIM_CHAR)[box.matches('.aim-full') ? 'full' : 'frames'])) { const im = document.createElement('img'); im.alt = ''; im.draggable = false; im.src = v.startsWith('data:') ? v : 'data:image/webp;base64,' + v; if (k === 'blink') im.className = 'bk'; box.append(im); m[k] = im; }
   AIM.pics.push(m);
 }
 function aimBlink() {
@@ -13070,19 +13087,19 @@ function aimBlink() {
 }
 function aimInit() {
   if (AIM.fab) return; const cfg = aiCfg(), root = document.createElement('div'); root.id = 'aim-root';
-  root.innerHTML = `<section id="aim-panel" role="dialog" aria-label="${AIM_CHAR.name} AI 對話" hidden>
-    <div class="aim-hd"><span class="aim-pic" aria-hidden="true"></span><div class="aim-nm"><b>${AIM_CHAR.name}</b><span id="aim-say" role="status"></span></div><button type="button" class="btn btn-sm btn-ghost" id="m-ai-new">新對話</button><button type="button" class="btn btn-sm btn-ghost" id="aim-gear" aria-expanded="false" aria-controls="aim-set">設定</button><button type="button" class="btn btn-sm btn-ghost" id="aim-x" aria-label="關閉對話">${ic('close')}</button></div>
-    <div id="aim-set" hidden><div id="m-ai-keybox"></div><label>模型<select class="input" id="m-ai-model" style="width:auto;flex:1;min-width:0;">${Object.entries(AI_MODELS).map(([k, m]) => `<option value="${k}"${k === cfg.model ? ' selected' : ''}>${m.opt}</option>`).join('')}</select></label><label><input type="checkbox" id="m-ai-cur"${cfg.withCur ? ' checked' : ''}><span>參考目前工項<span id="aim-cur"></span></span></label><label><input type="checkbox" id="aim-show"${cfg.fab ? ' checked' : ''}>顯示懸浮角色（關掉後可從「檔案」選單打開）</label><div class="aim-mini" id="m-ai-send-note" style="margin-top:8px;">${aiSendNote(cfg.withCur)}</div></div>
+  root.innerHTML = `<section id="aim-panel" role="dialog" aria-label="${aiW().name} AI 對話" hidden>
+    <div class="aim-hd"><span class="aim-pic" aria-hidden="true"></span><div class="aim-nm"><b>${aiW().name}</b><span id="aim-say" role="status"></span></div><button type="button" class="btn btn-sm btn-ghost" id="aim-morph">變身</button><button type="button" class="btn btn-sm btn-ghost" id="m-ai-new">新對話</button><button type="button" class="btn btn-sm btn-ghost" id="aim-gear" aria-expanded="false" aria-controls="aim-set">設定</button><button type="button" class="btn btn-sm btn-ghost" id="aim-x" aria-label="關閉對話">${ic('close')}</button></div>
+    <div id="aim-set" hidden><div id="m-ai-keybox"></div><label>模型<select class="input" id="m-ai-model" style="width:auto;flex:1;min-width:0;">${aiModelOpts(cfg)}</select></label><label><input type="checkbox" id="m-ai-cur"${cfg.withCur ? ' checked' : ''}><span>參考目前工項<span id="aim-cur"></span></span></label><label><input type="checkbox" id="aim-show"${cfg.fab ? ' checked' : ''}>顯示懸浮角色（關掉後可從「檔案」選單打開）</label><div class="aim-mini" id="m-ai-send-note" style="margin-top:8px;">${aiSendNote(cfg.withCur)}</div></div>
     <div class="aim-bd"><div id="m-ai-note" class="aim-mini" style="color:#8a5d00;margin-bottom:6px;" hidden></div><div id="m-ai-log"></div><div id="m-ai-result" style="margin-top:8px;"></div></div>
     <div class="aim-ft">
       <div id="aim-photos" hidden></div><div class="aim-mini" id="aim-photo-status" role="status" hidden></div>
       <div class="aim-row">
         <input id="aim-photo-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
         <button type="button" class="btn btn-sm" id="aim-photo-add" title="加入圖片，也可以直接貼上截圖" aria-label="選取圖片，每次最多三張">＋圖</button>
-        <textarea id="m-ai-ask" rows="1" aria-label="要跟 ${AIM_CHAR.name} 說的話" placeholder="說說需求，或貼上圖片…"></textarea>
+        <textarea id="m-ai-ask" rows="1" aria-label="要跟 ${aiW().name} 說的話" placeholder="說說需求，或貼上圖片…"></textarea>
         <button type="button" class="btn btn-sm btn-primary" id="m-ai-send">送出</button>
       </div><div id="m-ai-foot" class="aim-mini" style="margin-top:6px;"></div><div class="aim-mini" style="font-size:11px;margin-top:4px;">使用 <span id="aim-model">${AI_MODELS[cfg.model].label}</span>，非官方產品。AI 可能出錯，施工前請自行確認。</div></div></section>
-    <button type="button" class="aim-fab" aria-haspopup="dialog" aria-controls="aim-panel" aria-expanded="false" title="${AIM_CHAR.name}：點一下對話，按住可以拖走"><span class="aim-bob"><span class="aim-pic aim-half"></span><span class="aim-pic aim-full"></span></span><span class="aim-badge" aria-hidden="true"></span></button>`;
+    <button type="button" class="aim-fab" aria-haspopup="dialog" aria-controls="aim-panel" aria-expanded="false" title="${aiW().name}：點一下對話，按住可以拖走"><span class="aim-bob"><span class="aim-pic aim-half"></span><span class="aim-pic aim-full"></span></span><span class="aim-badge" aria-hidden="true"></span></button>`;
   document.body.append(root); AIM.root = root; AIM.panel = root.querySelector('#aim-panel'); const fab = AIM.fab = root.querySelector('.aim-fab'); fab.hidden = !cfg.fab;
   root.querySelectorAll('.aim-pic').forEach(aimPics);
   try { const p = JSON.parse(localStorage.getItem(AIM_POS_LS) || 'null'); if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) AIM.want = { x: p.x, y: p.y }; } catch {}
@@ -13091,6 +13108,7 @@ function aimInit() {
   $('aim-x').onclick = () => aimOpen(false); $('aim-gear').onclick = () => aimSet($('aim-set').hidden);
   $('m-ai-cur').onchange = (e) => { aiCfgSave({ withCur: e.target.checked }); $('m-ai-send-note').textContent = aiSendNote(e.target.checked); };
   $('m-ai-model').onchange = (e) => { aiCfgSave({ model: e.target.value }); const m = AI_MODELS[aiCfg().model].label; $('aim-model').textContent = m; showToast(AI.busy ? `下一則開始用 ${m}` : AI.msgs.length ? `改用 ${m}。要比較兩個模型，請先按「新對話」` : `改用 ${m}`); };
+  $('aim-morph').onclick = aimMorph; root.dataset.who = aiWho(); $('aim-morph').title = `變身成 ${AI_WHO[aiWho() === 'gpt' ? 'claude' : 'gpt'].name}`; $('aim-morph').setAttribute('aria-label', $('aim-morph').title);
   $('aim-show').onchange = (e) => aiCfgSave({ fab: e.target.checked });
   $('m-ai-new').onclick = () => { if (AI.busy) return; aimPhotoClear(); AI.msgs = []; AI.log = []; AI.last = null; AI.applied = null; AI.usd = 0; AI.tok = 0; AI.turn = null; AI.photo = false; AI.itemId = null; AI.sentSig = ''; aimNote(); aiPaint(); aiPaintResult(); ta.focus(); };
   $('m-ai-send').onclick = () => { if (!AI.busy) return aimSubmit(); if (Date.now() - (AI.sentAt || 0) >= 700) aiStop(); }; /* 剛送出 0.7 秒內再按不當成停止（連按兩下） */
@@ -13739,7 +13757,7 @@ function aimPhotoPaint() {
     tray.append(cell);
   });
   const note = document.getElementById('aim-photo-status');
-  note.textContent = aimPhotoError + (AIM_PHOTOS.length ? '送出時才將這 '+AIM_PHOTOS.length+' 張圖傳給 Claude，會使用額度。請先遮蔽個資。' : '');
+  note.textContent = aimPhotoError + (AIM_PHOTOS.length ? '送出時才將這 '+AIM_PHOTOS.length+' 張圖傳給 '+aiW().api+'，會使用額度。請先遮蔽個資。' : '');
   note.hidden = !note.textContent;
   note.classList.toggle('warn',!!aimPhotoError);
   document.getElementById('m-ai-new').disabled = AI.busy || (!AI.log.length && !AIM_PHOTOS.length);
@@ -13872,8 +13890,116 @@ const AI_GUIDE = `
 - 打數字或快捷鍵沒反應：游標還在輸入欄位裡，先點一下 3D 畫面；*5 要緊接著複製完才有效，做了別的就要重新複製。
 - 料拖不動：可能是模數橫撐（先「解除連動」）、前面步驟被鎖定，或被牆、料擋住（按住 Alt）。
 - 「貼牆放」說還沒有牆：先用「現場環境」建房間或加一面牆。
-- 你自己（Claude 娘）：要改目前工項，對話視窗的「設定」裡要勾「參考目前工項」；「＋圖」可以附照片；「新對話」重新開始。草稿按「套用」前不會改到工項，套用後也能復原。`;
+- 你自己（Claude 娘）：要改目前工項，對話視窗的「設定」裡要勾「參考目前工項」；「＋圖」可以附照片；「新對話」重新開始；「變身」可以換成另一位助手（Claude、GPT 各用各的金鑰和額度，對話分開）。草稿按「套用」前不會改到工項，套用後也能復原。`;
 /* ── 121G end ── */
+/* ---------- 121H 🔒 變身：Claude 娘 ⇄ GPT 娘（OpenAI Responses API，瀏覽器直接呼叫） ----------
+   兩邊各有自己的金鑰、模型、額度、對話，互不相通：變身時把這一邊整份收起來，變回來還在。
+   對話不搬過去——搬過去等於把和一家公司的對話傳給另一家。
+   目前是哪一邊記在這個分頁（AI.who）；localStorage 只決定下次開啟時是哪一邊，別的分頁變身不影響這裡。 */
+const AI_SIDE = { claude: null, gpt: null }; /* 沒在用的那一邊收在這裡；正在用的那一邊就是 AI 本身（這裡是 null） */
+const aiFresh = () => ({ msgs: [], log: [], last: null, applied: null, usd: 0, tok: 0, turn: null, photo: false, itemId: null, sentSig: '', keyMem: '' });
+function aimMorph() {
+  if (AI.busy) return; const from = aiWho(), to = from === 'gpt' ? 'claude' : 'gpt', f = aiFresh(), back = AI_SIDE[to] || f;
+  AI_SIDE[from] = Object.fromEntries(Object.keys(f).map(k => [k, AI[k]])); AI_SIDE[to] = null;
+  Object.assign(AI, back, { who: to, unread: '' }); AIM.react = ''; aiCfgSave({ who: to }); aimWhoPaint();
+  AIM.root?.classList.remove('morph'); void AIM.root?.offsetWidth; AIM.root?.classList.add('morph'); setTimeout(() => AIM.root?.classList.remove('morph'), 600);
+  showToast(`變身成 ${AI_WHO[to].name}，改用 ${AI_WHO[to].co} 的額度。${AI_SIDE[from].log.length ? '剛才的對話變回去還在' : ''}`);
+}
+/* 名字、圖、模型、金鑰欄、說明一起換 */
+function aimWhoPaint() {
+  const W = aiW(), cfg = aiCfg(), $ = (id) => document.getElementById(id), run = $('btn-ai-run'); if (run) run.textContent = `問 ${W.name}（AI）…`;
+  if (!AIM.fab) return; const o = AI_WHO[aiWho() === 'gpt' ? 'claude' : 'gpt'].name, mb = $('aim-morph');
+  AIM.pics = []; AIM.root.querySelectorAll('.aim-pic').forEach(b => { b.replaceChildren(); aimPics(b); }); AIM.shown = '';
+  AIM.root.dataset.who = aiWho(); AIM.panel.setAttribute('aria-label', `${W.name} AI 對話`); AIM.panel.querySelector('.aim-nm b').textContent = W.name;
+  mb.title = `變身成 ${o}`; mb.setAttribute('aria-label', mb.title); $('m-ai-ask').setAttribute('aria-label', `要跟 ${W.name} 說的話`); AIM.fab.title = `${W.name}：點一下對話，按住可以拖走`;
+  $('m-ai-model').innerHTML = aiModelOpts(cfg); $('aim-model').textContent = AI_MODELS[cfg.model].label; $('m-ai-send-note').textContent = aiSendNote(cfg.withCur);
+  $('m-ai-keybox').innerHTML = aiKeyHtml(); aiBindKey(); aimKeySync(); aimPhotoPaint(); aimNote(); delete $('m-ai-log').dataset.n; aimSync(); aiPaint(); aiPaintResult();
+}
+
+/* 請求內容。格式說明書放在最前面的 developer 訊息：放 instructions 的話 GPT-6.2 不會進快取，每一則都照全價算。
+   store:false＝不留在 OpenAI 的對話紀錄功能裡；之前的回覆（含加密的思考內容）原樣送回。 */
+function aiGptParams(model, msgs) {
+  const input = [{ role: 'developer', content: [{ type: 'input_text', text: aiSystem()[0].text, prompt_cache_breakpoint: { mode: 'explicit' } }] }];
+  for (const m of msgs) {
+    if (m.role === 'user') input.push({ role: 'user', content: typeof m.content === 'string' ? m.content : m.content.map(b => b.type === 'image' ? { type: 'input_image', image_url: `data:${b.source.media_type};base64,${b.source.data}`, detail: 'high' } : { type: 'input_text', text: b.text }) });
+    else if (typeof m.content === 'string') input.push({ role: 'assistant', content: m.content });
+    else { const g = m.content.find(b => b.type === 'gpt'), t = aiText(m); if (g) input.push(...g.items); else if (t) input.push({ role: 'assistant', content: t }); }
+  }
+  return { model, input, reasoning: { effort: 'medium' }, max_output_tokens: 64000, store: false, stream: true };
+}
+const aiGptFail = (o) => { const e = new Error(o.msg || o.code || 'GPT'); e.gpt = o; return e; };
+const AI_GPT_PAY = /credit_balance|spend_limit|usage_limit|insufficient_quota|billing/; /* 額度問題：重試沒有用 */
+const aiGptWait = (ms, sg) => new Promise((ok, no) => { if (sg.aborted) return no(new Error('CANCEL')); const t = setTimeout(ok, ms); sg.addEventListener('abort', () => { clearTimeout(t); no(new Error('CANCEL')); }, { once: true }); });
+async function aiGptPost(key, body, sg, tries) {
+  for (let i = 0; ; i++) {
+    let r = null, o;
+    try { r = await fetch(AI_GPT_URL, { method: 'POST', signal: sg, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(body) }); }
+    catch { if (sg.aborted) throw new Error('CANCEL'); o = { net: true }; }
+    if (r && r.ok && r.body) return r.body;
+    if (r) { let j = null; try { j = (await r.json())?.error; } catch {} o = { status: r.status, code: `${j?.code || ''} ${j?.type || ''}`.trim(), msg: j?.message || '' }; }
+    const again = o.net || o.status === 408 || o.status === 409 || o.status >= 500 || (o.status === 429 && !AI_GPT_PAY.test(o.code));
+    if (!again || i >= tries) throw aiGptFail(o);
+    await aiGptWait(800 * 2 ** i * (1 + Math.random() / 2), sg);
+  }
+}
+/* 讀 SSE，整理成和 Claude 元件相同的樣子（content、stop_reason、usage），aiRun 兩邊共用 */
+async function aiGptRead(body, sg, onText) {
+  const rd = body.getReader(), td = new TextDecoder(); let buf = '', end = null, no = false; const items = [];
+  const one = (raw) => {
+    const d = raw.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trimStart()).join('\n'); if (!d || d === '[DONE]') return; let ev; try { ev = JSON.parse(d); } catch { return; }
+    if (ev.type === 'response.output_text.delta') onText(ev.delta || '');
+    else if (ev.type === 'response.refusal.delta' || ev.type === 'response.refusal.done') no = true;
+    else if (ev.type === 'response.output_item.done' && ev.item) items.push(ev.item);
+    else if (ev.type === 'response.completed' || ev.type === 'response.incomplete') end = ev.response || {};
+    else if (ev.type === 'response.failed' || ev.type === 'error') { const x = ev.response?.error || ev.error || ev; throw aiGptFail({ code: x.code || '', msg: x.message || '' }); }
+  };
+  try {
+    while (!end) {
+      const { value, done } = await rd.read(); buf = (buf + (done ? td.decode() + '\n\n' : td.decode(value, { stream: true }))).replace(/\r\n/g, '\n');
+      for (let i; !end && (i = buf.indexOf('\n\n')) >= 0;) { const raw = buf.slice(0, i); buf = buf.slice(i + 2); one(raw); }
+      if (done) break;
+    }
+  } catch (e) { if (sg.aborted) throw new Error('CANCEL'); throw e.gpt ? e : aiGptFail({ cut: true }); } finally { try { rd.cancel().catch(() => {}); } catch {} }
+  if (sg.aborted) throw new Error('CANCEL'); if (!end) throw aiGptFail({ cut: true });
+  const out = Array.isArray(end.output) && end.output.length ? end.output : items, parts = out.filter(x => x?.type === 'message').flatMap(x => x.content || []);
+  const cut = end.status === 'incomplete', why = end.incomplete_details?.reason; if (parts.some(c => c.type === 'refusal') || (cut && why === 'content_filter')) no = true;
+  const u = end.usage || {}, d = u.input_tokens_details || {}, cr = d.cached_tokens || 0, cw = d.cache_write_tokens || 0;
+  return { content: [{ type: 'text', text: parts.filter(c => c.type === 'output_text').map(c => c.text).join('') }, ...(cut ? [] : [{ type: 'gpt', items: out }])], /* 沒寫完的只留文字，不送回半截的項目 */
+    stop_reason: no ? 'refusal' : cut ? 'max_tokens' : 'end_turn',
+    usage: { input_tokens: Math.max(0, (u.input_tokens || 0) - cr - cw), output_tokens: u.output_tokens || 0, cache_read_input_tokens: cr, cache_creation_input_tokens: cw } }; /* OpenAI 的 input_tokens 含快取讀寫，要扣掉才不會重複算 */
+}
+function aiGptClient(key, tries) {
+  return { beta: { messages: { stream(q) { const ac = new AbortController(); let cb = () => {};
+    return { on(n, f) { if (n === 'text') cb = f; return this; }, abort() { ac.abort(); }, async finalMessage() { return aiGptRead(await aiGptPost(key, q, ac.signal, tries), ac.signal, (t) => cb(t)); } }; } } } };
+}
+function aiGptErr(o) {
+  const c = o.code || '', m = String(o.msg || '').replace(/sk-[\w*.-]+/g, 'sk-…');
+  if (o.net) return '連不到 OpenAI API：請確認網路，或公司網路／擋廣告外掛是否擋住 api.openai.com。';
+  if (o.cut) return '連線中斷，回覆沒有收完。請再送一次。';
+  if (/credit_balance|insufficient_quota/.test(c)) return 'API 額度用完了，或還沒領取（429）。ChatGPT Pro／Business 每月送的額度要先領：ChatGPT 的「設定 → 帳單」。領過的話，到 platform.openai.com 的 Billing → Credit grants 看剩多少，並確認金鑰是在領取時選的那個組織建立的。';
+  if (AI_GPT_PAY.test(c)) return `已經達到 OpenAI 那邊設的用量上限（429）。可到 platform.openai.com 的 Limits 調整：${m}`;
+  if (/unsupported_country/.test(c)) return 'OpenAI 說目前所在的國家或地區不能使用 API（403）。';
+  if (/model_not_found/.test(c) || o.status === 404) return `這把金鑰目前不能用選的模型（404）。請到 platform.openai.com 確認專案的 Limits 有開放這個模型：${m}`;
+  if (o.status === 401) return /permission|scope/i.test(m) ? `這把金鑰的權限不夠（401）：${m}` : '金鑰不對或已經失效（401）。請按「換金鑰」重新貼上。';
+  if (o.status === 403) return `這把金鑰沒有權限（403）：${m}`;
+  if (o.status === 429 || /rate_limit/.test(c)) return '請求太頻繁（429），請稍等一下再試。';
+  if (o.status >= 500 || /server_error|overloaded/.test(c)) return `OpenAI 那邊忙線中${o.status ? `（${o.status}）` : ''}，請稍後再試。`;
+  return `OpenAI API 回傳錯誤${o.status ? `（${o.status}）` : ''}：${m || c || '沒有說明'}`;
+}
+
+/* GPT 娘的圖：使用者還沒給 10 張圖，先用畫出來的簡單圖示（戴工地安全帽；不是 OpenAI 商標）。
+   圖來了：做成 mascot/gpt.json、mascot/gpt-full.json（格式同 claude.json），post121H.py 會自動改用。 */
+const aimGptSvg = (st) => {
+  const L = (d, w = 4) => `<path d="${d}" fill="none" stroke="#2b3340" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, E = (x, y = 112, r = 8) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r + 3}" fill="#2b3340"/><circle cx="${x + 3}" cy="${y - 4}" r="3" fill="#fff"/>`;
+  const shut = L('M64 113q9 7 18 0M110 113q9 7 18 0'), joy = L('M63 115q10-12 20 0M109 115q10-12 20 0'), open = E(73) + E(119), up = E(76, 106) + E(122, 106), x = L('M65 106l15 12M80 106l-15 12M112 106l15 12M127 106l-15 12');
+  const eyes = { blink: shut, rest: shut, hover: joy, done: joy, think: up, error: x, drag: E(73, 112, 10) + E(119, 112, 10) }[st] || open;
+  const mouth = { done: '<path d="M84 131q12 16 24 0z" fill="#c4544a"/>', hover: '<path d="M86 131q10 12 20 0z" fill="#c4544a"/>', reply: '<ellipse cx="96" cy="135" rx="7" ry="6" fill="#c4544a"/>', drag: '<ellipse cx="96" cy="136" rx="6" ry="8" fill="#c4544a"/>', think: L('M90 135h11'), error: L('M86 138q10-9 20 0'), rest: L('M91 135h10', 3) }[st] || L('M87 132q9 8 18 0');
+  const more = { rest: '<text x="140" y="58" font-size="26" font-weight="700" fill="#2f7f79" font-family="sans-serif">z</text>', error: '<path d="M143 92q9 13 0 17q-9-4 0-17z" fill="#6db7e8"/>' }[st] || '';
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path d="M36 104q0-58 60-58t60 58v48q0 14-14 14h-12l4-40H58l4 40H50q-14 0-14-14z" fill="#37475a"/><path d="M56 186q4-28 40-28t40 28z" fill="#2f7f79"/><path d="M84 146h24v14q-12 10-24 0z" fill="#f3cdb4"/><path d="M52 104q0-30 44-30t44 30q0 48-44 48t-44-48z" fill="#fbdcc6"/><path d="M52 104q2-36 44-36t44 36q-16-4-22-18q-20 16-66 18z" fill="#37475a"/><ellipse cx="64" cy="128" rx="8" ry="5" fill="#f3a99a"/><ellipse cx="128" cy="128" rx="8" ry="5" fill="#f3a99a"/><path d="M44 74q0-50 52-50t52 50z" fill="#3fa79f"/><path d="M86 25q10-3 20 0v49H86z" fill="#58c0b7"/><rect x="34" y="70" width="124" height="11" rx="5.500" fill="#2f7f79"/>${eyes}${mouth}${more}</svg>`);
+};
+const AIM_GPT_ST = ['idle', 'blink', 'hover', 'listen', 'think', 'reply', 'done', 'error', 'drag', 'rest'], aimGptPics = Object.fromEntries(AIM_GPT_ST.map(k => [k, aimGptSvg(k)]));
+const AIM_GPT = { id: 'gpt', name: 'GPT 娘', frames: aimGptPics, full: aimGptPics };
+/* ── 121H end ── */
 </script>
 </body>
 </html>
