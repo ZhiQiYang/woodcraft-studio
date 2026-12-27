@@ -93,15 +93,6 @@ function aiGptErr(o) {
   return `OpenAI API 回傳錯誤${o.status ? `（${o.status}）` : ''}：${m || c || '沒有說明'}`;
 }
 
-/* GPT 娘的圖：使用者還沒給 10 張圖，先用畫出來的簡單圖示（戴工地安全帽；不是 OpenAI 商標）。
-   圖來了：做成 mascot/gpt.json、mascot/gpt-full.json（格式同 claude.json），post121H.py 會自動改用。 */
-const aimGptSvg = (st) => {
-  const L = (d, w = 4) => `<path d="${d}" fill="none" stroke="#2b3340" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, E = (x, y = 112, r = 8) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r + 3}" fill="#2b3340"/><circle cx="${x + 3}" cy="${y - 4}" r="3" fill="#fff"/>`;
-  const shut = L('M64 113q9 7 18 0M110 113q9 7 18 0'), joy = L('M63 115q10-12 20 0M109 115q10-12 20 0'), open = E(73) + E(119), up = E(76, 106) + E(122, 106), x = L('M65 106l15 12M80 106l-15 12M112 106l15 12M127 106l-15 12');
-  const eyes = { blink: shut, rest: shut, hover: joy, done: joy, think: up, error: x, drag: E(73, 112, 10) + E(119, 112, 10) }[st] || open;
-  const mouth = { done: '<path d="M84 131q12 16 24 0z" fill="#c4544a"/>', hover: '<path d="M86 131q10 12 20 0z" fill="#c4544a"/>', reply: '<ellipse cx="96" cy="135" rx="7" ry="6" fill="#c4544a"/>', drag: '<ellipse cx="96" cy="136" rx="6" ry="8" fill="#c4544a"/>', think: L('M90 135h11'), error: L('M86 138q10-9 20 0'), rest: L('M91 135h10', 3) }[st] || L('M87 132q9 8 18 0');
-  const more = { rest: '<text x="140" y="58" font-size="26" font-weight="700" fill="#2f7f79" font-family="sans-serif">z</text>', error: '<path d="M143 92q9 13 0 17q-9-4 0-17z" fill="#6db7e8"/>' }[st] || '';
-  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path d="M36 104q0-58 60-58t60 58v48q0 14-14 14h-12l4-40H58l4 40H50q-14 0-14-14z" fill="#37475a"/><path d="M56 186q4-28 40-28t40 28z" fill="#2f7f79"/><path d="M84 146h24v14q-12 10-24 0z" fill="#f3cdb4"/><path d="M52 104q0-30 44-30t44 30q0 48-44 48t-44-48z" fill="#fbdcc6"/><path d="M52 104q2-36 44-36t44 36q-16-4-22-18q-20 16-66 18z" fill="#37475a"/><ellipse cx="64" cy="128" rx="8" ry="5" fill="#f3a99a"/><ellipse cx="128" cy="128" rx="8" ry="5" fill="#f3a99a"/><path d="M44 74q0-50 52-50t52 50z" fill="#3fa79f"/><path d="M86 25q10-3 20 0v49H86z" fill="#58c0b7"/><rect x="34" y="70" width="124" height="11" rx="5.500" fill="#2f7f79"/>${eyes}${mouth}${more}</svg>`);
-};
-const AIM_GPT_ST = ['idle', 'blink', 'hover', 'listen', 'think', 'reply', 'done', 'error', 'drag', 'rest'], aimGptPics = Object.fromEntries(AIM_GPT_ST.map(k => [k, aimGptSvg(k)]));
+/* GPT 娘的圖：使用者 YangCAD 專案的 6 張（待機、眨眼、滑鼠靠近、拖曳、歡呼、拿著方塊）。還缺 4 個狀態，先借用：
+   聆聽、回覆中＝拿方塊；完成＝歡呼；思考中＝待機；出錯＝拖曳（驚訝）；休息＝眨眼（閉眼）。角標照樣分得出思考、完成、出錯。 */
 const AIM_GPT = { id: 'gpt', name: 'GPT 娘', frames: __GPT_FRAMES__, full: __GPT_FULL__ };

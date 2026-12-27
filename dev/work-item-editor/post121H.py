@@ -3,7 +3,7 @@
 #   - GPT 娘用 GPT-6.2 Sol（單價和 Sonnet 5.5 相同），OpenAI Responses API，瀏覽器直接呼叫、用使用者自己的金鑰。
 #     ChatGPT Pro／Business 每月送的 API 額度會先扣（要先領取；金鑰要在領取時選的組織建立）。
 #   - Claude 娘的請求內容、金鑰存放位置、預設模型（Sonnet 5.5）都沒變。
-#   - 程式在 mascot/gpt.js；圖還沒來，先用畫的圖示（有 mascot/gpt.json＋gpt-full.json 就自動改用）。
+#   - 程式在 mascot/gpt.js；圖在 mascot/gpt.json（半身）、gpt-full.json（全身），使用者 2026-12-27 同意用 YangCAD 的 6 張。
 from pathlib import Path
 import json
 import sys
@@ -80,16 +80,14 @@ assert n == 4, n
 s = h.replace("${AIM_CHAR.name}", "${aiW().name}") + t.replace("${AIM_CHAR.name}", "${aiW().name}")
 assert s.count("AIM_CHAR.name") == 0
 R("Object.entries(box.matches('.aim-full') ? AIM_CHAR.full : AIM_CHAR.frames)", "Object.entries((aiWho() === 'gpt' ? AIM_GPT : AIM_CHAR)[box.matches('.aim-full') ? 'full' : 'frames'])")
-R("im.src = 'data:image/webp;base64,' + v;", "im.src = v.startsWith('data:') ? v : 'data:image/webp;base64,' + v;")
 R("${Object.entries(AI_MODELS).map(([k, m]) => `<option value=\"${k}\"${k === cfg.model ? ' selected' : ''}>${m.opt}</option>`).join('')}</select>", "${aiModelOpts(cfg)}</select>")
 R("<button type=\"button\" class=\"btn btn-sm btn-ghost\" id=\"m-ai-new\">", "<button type=\"button\" class=\"btn btn-sm btn-ghost\" id=\"aim-morph\">變身</button><button type=\"button\" class=\"btn btn-sm btn-ghost\" id=\"m-ai-new\">")
 R("  $('aim-show').onchange =", "  $('aim-morph').onclick = aimMorph; root.dataset.who = aiWho(); $('aim-morph').title = `變身成 ${AI_WHO[aiWho() === 'gpt' ? 'claude' : 'gpt'].name}`; $('aim-morph').setAttribute('aria-label', $('aim-morph').title);\n  $('aim-show').onchange =")
 R("@keyframes aim-bob{", "@media (max-width:350px){.aim-hd .aim-pic{display:none}}\n#aim-root.morph .aim-pic{animation:aim-morph .5s ease-out}\n@keyframes aim-morph{0%{transform:scale(.2) rotate(-200deg);filter:brightness(2.2)}70%{transform:scale(1.12) rotate(8deg)}100%{transform:none}}\n@keyframes aim-bob{")
 
 gj = (M / 'gpt.js').read_text(encoding='utf-8')
-fr, fu = M / 'gpt.json', M / 'gpt-full.json'
-gj = gj.replace('__GPT_FRAMES__', json.dumps(json.loads(fr.read_text('utf-8')), separators=(',', ':')) if fr.exists() else 'aimGptPics')
-gj = gj.replace('__GPT_FULL__', json.dumps(json.loads(fu.read_text('utf-8')), separators=(',', ':')) if fu.exists() else 'aimGptPics')
+gj = gj.replace('__GPT_FRAMES__', json.dumps(json.loads((M / 'gpt.json').read_text('utf-8')), separators=(',', ':')))
+gj = gj.replace('__GPT_FULL__', json.dumps(json.loads((M / 'gpt-full.json').read_text('utf-8')), separators=(',', ':')))
 R("/* ── 121G end ── */", "/* ── 121G end ── */\n" + gj + "/* ── 121H end ── */")
 p.write_text(s, encoding='utf-8')
 print('post121H ok')

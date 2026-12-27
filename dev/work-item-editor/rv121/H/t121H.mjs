@@ -72,6 +72,6 @@ ev('aimMorph()'); ok(AI.log.length === gl && ev('aiKeyGet()') === KEY, 'GPT 的�
 localStorage.setItem('work_item_editor_ai_cfg', JSON.stringify({ who: 'claude' })); ok(ev('aiWho()') === 'gpt' && ev('aiCfg()').model === SOL, '別的分頁變身，這個分頁不跟著變');
 ev('aiCfgSave')({ model: 'claude-sonnet-5-5' }); ok(ev('aiCfg()').model === SOL, '不會拿 Claude 的模型去問 OpenAI');
 /* 圖 */
-const fr = ev('AIM_GPT.frames'), fu = ev('AIM_GPT.full'), names = Object.keys(ev('AIM_CHAR.frames')).sort().join(); ok(Object.keys(fr).sort().join() === names && Object.keys(fu).sort().join() === names && new Set(Object.values(fr)).size >= 9, '10 個狀態都有圖', Object.keys(fr));
+const fr = ev('AIM_GPT.frames'), fu = ev('AIM_GPT.full'), names = Object.keys(ev('AIM_CHAR.frames')).sort().join(); ok(Object.keys(fr).sort().join() === names && Object.keys(fu).sort().join() === names && new Set(Object.values(fr)).size === 6 && [fr, fu].every(o => Object.values(o).every(v => Buffer.from(v, 'base64').subarray(8, 12).toString() === 'WEBP')) && fr.done !== fr.error && fr.think !== fr.done, '10 個狀態都有圖（6 張，缺的借用）', Object.keys(fr));
 ok(JSON.stringify(ev('AI_PRICE')[SOL]) === '[2,10,0.1,2.5]', '單價（2026-12-26 官方頁）');
 console.log('t121H pass', P, 'fail', F); process.exit(0);
