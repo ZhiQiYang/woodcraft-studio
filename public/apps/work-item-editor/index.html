@@ -4978,7 +4978,7 @@ sitePanel.addEventListener('change', (e) => {
 // 37) 材料來源約束：後面步驟用到的東西一定來自前面步驟。需求往前傳——施工用了幾支，加工件就至少幾支；裁切要幾支原料，備料就至少幾支；板材構件也一律登記在步驟 1
 var supplyBusy = false, supplyPending = null;
 function stockFits(l, st) { const a = [l.w, l.h, l.d].sort((x, y) => x - y), b = [st.w, st.h, st.d].sort((x, y) => x - y); return a.every((v, i) => v <= b[i] + 0.01); }
-function stockSame(x, l) { const base = (n) => String(n || '').replace(/\s*#\d+$/, ''); return x.w === l.w && x.h === l.h && x.d === l.d && (base(x.name) === base(l.name) || x.color === l.color); }
+function stockSame(x, l) { const base = (n) => String(n || '構件').replace(/\s*#\d+$/, '').slice(0, 40).trim().replace(/^隔音岩棉塊 \(840×410×24mm\)$/, '隔音岩棉'); return x.w === l.w && x.h === l.h && x.d === l.d && base(x.name) === base(l.name); }
 function stockUsed(item, id) { return item.extraLayers.filter(l => l.stockId === id).length; }
 function stockTotal(item) { return (item.stock || []).reduce((n, x) => n + x.qty, 0); }
 function reconcileSupply(item, detached = false) {
@@ -12962,6 +12962,7 @@ function rfAsk(px) {
 document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-rf]'); if (b) b.closest('.rf-row')?.classList.remove('rf-ask'); });
 /* ── 120L end ── */
 /* ── 120M end ── */
+/* ── 120N end ── */
 /* ---------- 121A 🔒 懸浮角色 Claude 娘＋AI 對話面板（不擋 3D） ----------
    狀態圖：idle 待機、blink 眨眼、hover 滑鼠靠近、listen 面板開著、think 思考中、reply 回覆中、done 完成、error 出錯、drag 拖曳、rest 休息。
    位置記在 work_item_editor_aim_pos：記的是使用者放的位置；視窗縮小時先收進畫面，放大後會回到原位。 */
